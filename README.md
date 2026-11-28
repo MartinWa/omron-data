@@ -28,9 +28,8 @@ on one host, no account anywhere else, and each person's history is their own.
 - Read-only, versioned, owner-scoped API with a contract envelope on every response, where
   a blood-pressure reading is a panel with systolic, diastolic and pulse components,
   matching how it is actually taken
-- [Overlapping windows and the ledger](docs/usage.md#overlapping-windows-and-the-ledger):
-  every import is recorded with its checksum, so importing the same file twice is free and
-  a wrong file can be undone exactly
+- The import ledger records checksums so repeat imports can skip parsing. A purge removes
+  the rows a run created. [Overlapping windows and the ledger](docs/usage.md#overlapping-windows-and-the-ledger)
 - [From the command line](docs/usage.md#from-the-command-line): the same import, coverage,
   purge and token commands run from a working copy or through `docker compose exec omron-data`
 
@@ -48,8 +47,7 @@ docker compose up -d
 `OMRON_TRUSTED_PROXY` must name your proxy, or every browser login fails the CSRF origin
 check — see [proxy headers](docs/deployment.md#proxy-headers). Then attach the proxy to the
 `omron-data` network and [create the first account](docs/deployment.md#accounts-and-tokens).
-Running from a working copy instead of a container is [development setup](docs/development.md#setup),
-with one extra step: [collecting the static files](docs/deployment.md#static-files-and-the-read-only-root).
+To run from a working copy, follow the [development setup](docs/development.md#setup).
 [Deployment](docs/deployment.md) covers every variable, both proxy patterns, upgrades and
 ownership.
 
@@ -89,8 +87,8 @@ commit an export, a database or backup file, a token, a `.env` file or a real ho
 
 PolyForm Noncommercial 1.0.0: source-available, not OSI open source. Run, modify and share it
 for any noncommercial purpose, including a home lab, a nonprofit or research use. Commercial
-use needs a separate license, arranged through this repository's Discussions. See
+use needs a separate license. Direct licensing inquiries to this repository's Discussions. See
 [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-Contributions are accepted under the [CLA](CLA.md), which keeps your copyright and grants
-the project the rights that dual licensing needs.
+You keep your copyright and grant the project the rights to license your contributions
+under other terms when you sign the [CLA](CLA.md).

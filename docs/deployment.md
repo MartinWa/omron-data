@@ -184,6 +184,12 @@ address lock that pair out for up to an hour — a locked-out attempt is answere
 rather than the login form, and a successful login clears the count. The details, and the
 one record the limiter keeps, are in [the security policy](../SECURITY.md#self-hosting).
 
+To clear a lockout before it expires, replace `alice` with the affected username.
+
+```sh
+docker compose exec omron-data python manage.py axes_reset_username alice
+```
+
 Behind the proxy the client address is the connection address the server resolved, never a
 header the caller wrote, and `X-Forwarded-For` is honoured only for a peer named in
 `OMRON_TRUSTED_PROXY`. A wildcard `OMRON_TRUSTED_PROXY=*` trusts every peer, so anything

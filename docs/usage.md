@@ -44,6 +44,14 @@ is refused at upload with the parser's message rather than imported as empty, an
 no rows is refused with *CSV export contains no importable rows*. Nothing is written to the
 database until you confirm the preview.
 
+### Body-composition fields
+
+- OMRON's `Fettfri massa (kg)` column contains fat mass and is imported as `fat_mass`.
+  To calculate fat-free mass, subtract `fat_mass` from `body_weight`.
+- OMRON's `Genomsnittlig vikt (kg)` column can hold an average weight or a weight change.
+  It is imported as `average_weight_reported`. Check which meaning applies before using
+  it as an absolute weight.
+
 ## Import a window
 
 Uploads through the browser never write a reading; they stage the file and show what
@@ -177,12 +185,12 @@ the preview. Nothing is written here.
 | *Covered* | First and last timestamp in that file, or `—` when the file carried none |
 | *Actions* | *Purge*, behind a second confirmation |
 
-**Purge** deletes exactly the measurements one run created, then the run itself, so a
-wrong file is undone without disturbing anything imported before or since. It asks for a
-tick in a confirmation box first, and detaches a component that another run created instead
-of deleting it. Readings shared with a later window stay missing until that window is
-imported again with replay; the command-line equivalent, `purge_import`, prints that as a
-reminder.
+**Purge** deletes the measurements a run created and the ledger entry for that run. It
+asks for confirmation and detaches any components created by other runs. Changes that
+`--overwrite` made to existing rows stay in place after a purge.
+
+Readings shared with a later window stay missing until that window is imported again
+with replay. The command-line equivalent, `purge_import`, prints that as a reminder.
 
 Below the ledger, the **Coverage** card summarises what is stored: readings, events, the
 first and last reading, and one row per metric with its count, its first and last
