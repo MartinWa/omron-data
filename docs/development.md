@@ -24,6 +24,42 @@ gitignored.
 The test suite supplies its own settings through `tests/settings.py`, so `uv run pytest -q`
 needs no environment and never touches `.data/`.
 
+A first local run then imports an export, issues a token and serves the app:
+
+```sh
+export OMRON_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+uv run python manage.py import_omron /path/to/exports --owner alice --create-user --dry-run
+uv run python manage.py make_token --owner alice --name laptop
+uv run python manage.py collectstatic --noinput
+export OMRON_DEBUG=true
+uv run python -m tools.serve
+```
+
+`OMRON_SECRET_KEY` has no default outside `OMRON_DEBUG=1`: a process that forgot it refuses
+to start instead of serving with a published key. Set `OMRON_ALLOWED_HOSTS` too. The import
+and token commands are the same ones a deployed container runs through
+`docker compose exec web` — see [usage](usage.md#from-the-command-line).
+
+To run the app from a working copy, collect the static files first and then serve it with
+the same entry point the image uses:
+
+```sh
+uv run python manage.py collectstatic --noinput
+export OMRON_DEBUG=true
+uv run python -m tools.serve
+```
+
+That verifies the data directory, applies migrations and serves on `OMRON_PORT` (8000) with
+`OMRON_THREADS` workers (8). Set `OMRON_DEBUG=true` for a working copy: with debug off the
+server refuses to start without `OMRON_TRUSTED_PROXY`, which only makes sense behind a
+reverse proxy. While debug is on the server binds `127.0.0.1` only; production binds all
+interfaces, because there the container is reached through the proxy. The entry point also honours `OMRON_TRUSTED_PROXY`, which plain
+`waitress-serve` cannot: served that way, a proxy's `X-Forwarded-Proto` is discarded and
+browser `POST`s fail the CSRF origin check. `collectstatic` is what puts the stylesheet and
+the scripts where the server looks for them — without it the pages render unstyled; see
+[static files and the read-only root](deployment.md#static-files-and-the-read-only-root) for
+the step and for why a container never needs it.
+
 ## Commands
 
 Run from the repository root:
@@ -63,23 +99,6 @@ pwsh tools/tag_release.ps1 -Push
 
 It is a host-side maintainer script and is not copied into the image.
 
-To run the app from a working copy, collect the static files first and then serve it with
-the same entry point the image uses:
-
-```sh
-uv run python manage.py collectstatic --noinput
-export OMRON_DEBUG=true
-uv run python -m tools.serve
-```
-
-That verifies the data directory, applies migrations and serves on `OMRON_PORT` (8000) with
-`OMRON_THREADS` workers (8). Set `OMRON_DEBUG=true` for a working copy: with debug off the
-server refuses to start without `OMRON_TRUSTED_PROXY`, which only makes sense behind a
-reverse proxy. While debug is on the server binds `127.0.0.1` only; production binds all
-interfaces, because there the container is reached through the proxy. The entry point also honours `OMRON_TRUSTED_PROXY`, which plain
-`waitress-serve` cannot: served that way, a proxy's `X-Forwarded-Proto` is discarded and
-browser `POST`s fail the CSRF origin check.
-
 ## Container development
 
 `compose.development.yaml` is a standalone development stack. It builds the `development`
@@ -110,6 +129,14 @@ the image is refreshed.
 | `tests/` | Parser, import, page and API tests with synthetic fixtures |
 | `tools/` | The operational scripts that ship inside the image |
 | `docs/` | This documentation |
+
+On the database: `records/db.py` switches every file database to write-ahead logging on
+connect, so while the database is open an `omron.sqlite3-wal` and an `omron.sqlite3-shm`
+sit next to it and the newest committed rows live in the `-wal` file; the same module sets
+`synchronous=NORMAL`, and the 20-second busy timeout in `omron_data/settings.py` means a
+second writer waits for the first rather than failing with "database is locked". That is
+why a backup uses SQLite's online backup API rather than a file copy — see
+[why not copy the file alone](backup-and-recovery.md#why-not-copy-the-file-alone).
 
 ## The chart convention
 

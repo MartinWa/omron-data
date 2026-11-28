@@ -66,9 +66,9 @@ preview, so a second tab cannot confirm the older file; that case is reported as
 
 The **Replay** checkbox appears on the preview only when it can make a difference: the
 file's checksum is already in the import ledger, or the import found at least one
-skipped or conflicted row. With it ticked, the file is imported again without
-replacing a single stored value, so it can only fill gaps. Without it, confirming an
-export that is already in the ledger changes nothing.
+skipped or conflicted row. Without it, confirming an export that is already in the
+ledger changes nothing; what replay does is described under
+[overlapping windows and the ledger](#overlapping-windows-and-the-ledger).
 
 ## What an import reports
 
@@ -108,7 +108,7 @@ configured zone skipped, such as the hour a daylight-saving change removes. Thos
 are listed with the zone name so you can check that `OMRON_TIME_ZONE` matches the app.
 Each distinct timestamp counts once.
 
-## Overlapping windows and the ledger
+### Overlapping windows and the ledger
 
 Imports are additive and idempotent. One row is stored per owner, metric and timestamp,
 so an export that overlaps an earlier one fills in what is new and leaves the rest
@@ -223,9 +223,8 @@ keyboard-focusable, so the same text is reachable without a mouse.
 Every dashboards page carries a sub-navigation under the page head — *Overview*,
 *Blood pressure*, *Weight & composition* and *Consistency* — drawn with the same segmented
 control as the range chips. Its links keep the current `?range=` and `?metric=` parameters, so
-switching sections does not lose the selected window, and the current page's item is marked
-with `aria-current="page"`. The *Dashboards* item in the main navigation stays active on all
-of these pages.
+switching sections does not lose the selected window. The *Dashboards* item in the main
+navigation stays active on all of these pages.
 
 | Page | Shows |
 | --- | --- |
@@ -253,22 +252,21 @@ chip names it, for example *Custom · 10 – 24 Nov 2026*. The end is clamped to
 today, and a missing, invalid or reversed `from`/`to` falls back to the default window.
 The popover's date fields carry the current window's start and end (last 30 days when no
 window is selected yet), and the other chips drop `from`/`to` from their links. A custom window's KPI
-deltas compare against the window of the same length immediately before `from`, named
-*versus the previous period* for screen readers. A window that holds no readings shows a
+deltas compare against the window of the same length immediately before `from`. A window
+that holds no readings shows a
 notice with a *Show all time* link instead of empty charts, and an account with no readings
-at all is sent to the import page. KPI deltas name their comparison out loud for screen
-readers — *versus the previous 7 days*, *versus the previous 30 days* and so on.
+at all is sent to the import page.
 
 ### What each card shows
 
 | Card | Page | Shows |
 | --- | --- | --- |
-| *Latest blood pressure*, *7-day average*, *Latest weight*, *Weight change*, *Readings*, *Last import* | `/dashboards/` | The KPI row. Every value carries its unit and the precision the metric deserves: whole mmHg for blood pressure, one decimal for kilograms and percentages. The *7-day average* adds a sub-line, *based on N readings*, and compares the systolic 7-day mean with the mean of the last 7 days of the previous window as an absolute `+20 mmHg`-style delta; *Latest weight* and *Weight change* compare kilograms (`−0.4 kg`); *Readings* stays a percentage. A delta is coloured by what it means, not just by its arrow: red when the move is worse (a rise in blood pressure), green when it is better, grey when the metric carries no good or bad direction (weight, counts). The comparison is spelled out for a screen reader. *All time* has no earlier window, and *Weight change* is the first reading against the last inside the range |
+| *Latest blood pressure*, *7-day average*, *Latest weight*, *Weight change*, *Readings*, *Last import* | `/dashboards/` | The KPI row. Every value carries its unit and the precision the metric deserves: whole mmHg for blood pressure, one decimal for kilograms and percentages. The *7-day average* adds a sub-line, *based on N readings*, and compares the systolic 7-day mean with the mean of the last 7 days of the previous window as an absolute `+20 mmHg`-style delta; *Latest weight* and *Weight change* compare kilograms (`−0.4 kg`); *Readings* stays a percentage. A delta is coloured by what it means, not just by its arrow: red when the move is worse (a rise in blood pressure), green when it is better, grey when the metric carries no good or bad direction (weight, counts). *All time* has no earlier window, and *Weight change* is the first reading against the last inside the range |
 | *Blood pressure* | `/dashboards/blood_pressure/` | Two panels sharing one x axis. The first draws systolic and diastolic as lines with a dot per reading — each dot coloured by its AHA category (below), so the axis follows the data alone — a dashed 7-day rolling average of each that starts at the first reading, and a legend naming the lines and the category colours; readings at or above 140 systolic or 90 diastolic also get a ringed outlier dot. The second draws the pulse alone on its own `/min` scale. Axes for whole-number units (mmHg, `/min`, kcal, ohm) tick in whole numbers only. The card head names the latest pair and its AHA category, for example *Latest 129/73 · AHA category: Normal* |
 | *Weight* | `/dashboards/weight/` | One line of daily weigh-ins with a dot per reading, plus the dashed 7-day rolling average, which starts at the first reading in the range (a trailing 7-day window of the available readings), with a legend naming both lines. The last reading gets an emphasised dot. Both lines break only across gaps longer than 7 days |
 | *Body composition* | `/dashboards/weight/` | By default *Body fat* and *Skeletal muscle* are drawn together on one chart — both are percentages, so they share one percent axis, and a percentage never shares an axis with a kilogram. The two lines differ in colour (teal versus amber), dash pattern and dot shape (solid circles versus dashed squares), each is followed by its own dashed, thinner 7-day rolling average line, and the legend names all four (*Body fat 7-day average (%)* and *Skeletal muscle 7-day average (%)* among them), and the table below lists date, body fat, skeletal muscle and note per reading, with links to each metric's readings page filtered to the selected window. The switcher in the card head has one *Body fat & muscle* pill for the pair — marked current whether the URL carries `?metric=body_fat_pct` or `?metric=skeletal_muscle_pct`, both of which show the same combined chart — plus *Visceral fat*, *Resting metabolism* and *Impedance* one at a time; the choice is in the URL (`?metric=`). Each single metric plots against the fixed display domain in the table below with its own dashed *<metric> 7-day average* line named in the legend; when the data falls outside the domain the domain widens instead of clipping the line |
-| *Consistency* | `/dashboards/consistency/` | A full-width heatmap of the selected window — the range chips and custom range reshape it, and *All time* spans the whole history — one cell per day in four levels from none to three or more readings — the square cells grow with the card up to a 26px cap and the grid centers itself when narrower, while a long range keeps the 14px minimum and scrolls horizontally; the grid is capped at 54 week columns (the most recent 378 days of the range), noted in the card head — with a heading above the grid labeling week columns by their week-start date (thinned so the labels never collide, never on adjacent columns of a small grid) and weekday labels (Mon–Sun) on the left. The card head names the window with its counts. Hovering a cell gives its date and count; a visually hidden paragraph summarises the whole heatmap for a screen reader, and the table below lists the days that have readings |
-| *Readings per week* (per month on long ranges) | `/dashboards/consistency/` | One bar per week with the number of readings in it; only the current week, still in progress, is shaded — a week truncated by the range start renders solid, though its title and table note still say how many of its days fall inside the range. Bars keep a zero baseline, because a bar is a magnitude and every bar left on the page is a count. A range longer than 54 weeks aggregates the bars per month — the card heading and table caption then read "Readings per month" and the chart is capped to the most recent 54 months, noted under it. Sits side by side with the weekday card below |
+| *Consistency* | `/dashboards/consistency/` | A full-width heatmap of the selected window — the range chips and custom range reshape it, and *All time* spans the whole history — one cell per day in four levels from none to three or more readings, with week headings above the columns and weekday labels (Mon–Sun) on the left; a long range shows only the most recent weeks, noted in the card head. The card head names the window with its counts. Hovering a cell gives its date and count, and the table below lists the days that have readings |
+| *Readings per week* (per month on long ranges) | `/dashboards/consistency/` | One bar per week with the number of readings in it; only the current week, still in progress, is shaded — a week truncated by the range start renders solid, though its title and table note still say how many of its days fall inside the range. A long range aggregates the bars per month, and the card heading and table caption then read *Readings per month*. Sits side by side with the weekday card below |
 | *Readings per weekday* | `/dashboards/consistency/` | One bar per weekday, Monday to Sunday, with the number of readings taken on that weekday in the selected window, and a table listing the same seven counts |
 | *Extremes* | `/dashboards/` | Latest, high and low for each metric, each value with its unit and its date, plus how many readings it is based on. A metric with a single reading shows only the latest, without repeating it as high and low. Each name links to that metric's drill-down |
 
@@ -308,13 +306,11 @@ not medical norms, and the domain widens when a reading falls outside it.
 
 ### Table caps
 
-Below each chart, *Show the numbers* expands the same data as a table, which is also what
-prints. The blood-pressure, weight, composition and readings-per-week tables list at most the
+Below each chart, *Show the numbers* expands the same data as a table.
+The blood-pressure, weight, composition and readings-per-week tables list at most the
 200 most recent rows and say so (*Showing the 200 most recent of N …*) with a link to the full
 list: the readings page filtered to that metric for blood pressure and weight, the readings
-page for the weekly card, and the readings page filtered to that metric and the selected window for composition. *Print* calls the
-browser's print dialog; printing hides the navigation, the sub-navigation, the toolbar and the
-range chips and opens every data table, so the page prints as a report even in the dark theme.
+page for the weekly card, and the readings page filtered to that metric and the selected window for composition.
 
 ### The metric drill-down
 

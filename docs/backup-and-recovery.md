@@ -35,20 +35,10 @@ still inside the thing you meant to protect.
 
 ## Why not copy the file alone
 
-`cp omron.sqlite3` while the app is running can capture a torn or stale file:
-
-- `records/db.py` switches every file database to write-ahead logging on connect, so an
-  import and an API request can share the file without blocking each other. That means an
-  `omron.sqlite3-wal` and an `omron.sqlite3-shm` sit next to the database while it is open:
-  the newest committed rows live in the `-wal` file and the `-shm` is its index. The main
-  file on its own is missing them, and copying the sidecars without the database is worse,
-  so `cp` is not a backup.
-- The same module sets `synchronous=NORMAL` and the 20-second busy timeout in
-  `omron_data/settings.py` means a second writer waits for the first rather than failing with
-  "database is locked".
-
-The online backup API above reads a consistent snapshot and needs neither. If you must
-take a filesystem-level snapshot instead, stop the container first:
+The live database runs in write-ahead logging mode, so the newest committed rows can sit in
+the `-wal` sidecar file next to it and `cp omron.sqlite3` while the app is running can
+capture a torn or stale copy. Use the online backup API above — never copy a live database
+file alone. If you must take a filesystem-level snapshot instead, stop the container first:
 
 ```sh
 docker compose stop web

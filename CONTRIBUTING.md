@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping. How to run the project and its checks is in the
-[README](README.md#run-it); the layout and the agent rules are in
+[development setup](docs/development.md#setup); the layout and the agent rules are in
 [AGENTS.md](AGENTS.md). This page covers the rules and the paperwork.
 
 ## Before opening a pull request

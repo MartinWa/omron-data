@@ -178,58 +178,18 @@ never sees another account's readings outside the admin.
 
 ## Login rate limiting
 
-The application limits login attempts itself, so a limiter in front of it is defence in depth
-rather than a requirement. The limit is per username **and** client address: five wrong
-passwords for one username from one address lock that pair out, another account at the same
-address is unaffected, and a successful login clears the count for the account. The same limit
-covers `/accounts/login/` and `/admin/login/`, a locked-out attempt is answered with `429`
-rather than the login form, and retrying while locked out does not extend the window.
+The application limits login attempts itself, so a limiter in front of it is defence in
+depth rather than a requirement. Five wrong passwords for one username from one client
+address lock that pair out for up to an hour — a locked-out attempt is answered with `429`
+rather than the login form, and a successful login clears the count. The details, and the
+one record the limiter keeps, are in [the security policy](../SECURITY.md#self-hosting).
 
-The lockout lasts up to one hour, not a guaranteed hour. Expiry runs per counted row rather
-than per failure: each counted failure refreshes the timestamp of its username, address and
-user agent row, so every failure in that row ages out together, one hour after that row's most
-recent counted failure. Two browsers on one address keep their own rows, so the count of one
-browser can expire while the other still holds a fresh one, and the lockout lifts as soon as
-no counted row remains.
-
-The client address is the connection address: the one the server resolved, never a header the
-caller wrote. Behind the proxy that is the visitor's own address, because waitress replaces
-the peer address with the proxy's `X-Forwarded-For` entry for a peer declared in
-`OMRON_TRUSTED_PROXY` and discards both forwarded headers from any other. The development
-entry point is the exception: `runserver` performs no such filtering, so a forwarding header
-sent to it is ignored for this purpose and every caller counts as `127.0.0.1`. A wildcard
-`OMRON_TRUSTED_PROXY=*` trusts every peer, so anything that can reach the published port
-directly can choose the address the limiter counts against: that evades the limit, it does
-not reach another account. It is the same trust the scheme already gets, so keep the port off
-the public network as described in [Proxy headers](#proxy-headers).
-
-Failures and lockouts are logged on the `axes` logger, which reaches the container's log:
-`docker compose logs -f web` shows them as they happen, and the container's own log rotation
-bounds what is kept. A successful sign-in is still announced there at `INFO`, because axes
-emits that event whether or not it stores a row for it.
-
-The retention described here covers Axes records only: Django's own tables are separate and
-still hold sessions and each account's `last_login`. What Axes keeps in the SQLite file while
-a lockout is active is its own counter, one row per username, address and user agent in
-`axes_accessattempt`, with the failure count, the time of the last attempt and the filtered
-request data of the failed submission. Those rows survive a restart, and they are removed when
-they expire during later authentication activity, so a backup taken while a lockout is active
-can contain them. The row expires on its own, so a forgotten password is a wait rather than a
-restart:
-
-```sh
-docker compose exec web python manage.py axes_reset_username <name>
-```
-
-`axes_reset_username` clears that account's counter, which also ends a lockout you do not
-want to wait out.
-
-No other Axes record is kept. `AXES_ENABLE_ACCESS_FAILURE_LOG = False` in the settings stops
-a per-attempt failure table from being written, and `AXES_DISABLE_ACCESS_LOG = True` stops
-successful sign-ins from being stored. The only Axes row outside the container log is the
-counter above, and it disappears when it expires; the `axes_reset_logs` command would only
-clear successful sign-in rows and `axes_reset_failure_logs` only a failure table that is
-switched off here, so neither is needed routinely and the lockout simply expires.
+Behind the proxy the client address is the connection address the server resolved, never a
+header the caller wrote, and `X-Forwarded-For` is honoured only for a peer named in
+`OMRON_TRUSTED_PROXY`. A wildcard `OMRON_TRUSTED_PROXY=*` trusts every peer, so anything
+that can reach the published port directly can choose the address the limiter counts
+against: that evades the limit, it does not reach another account. Keep the port off the
+public network as described in [Proxy headers](#proxy-headers).
 
 ## Connecting a reverse proxy
 
