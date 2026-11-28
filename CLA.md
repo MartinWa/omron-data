@@ -5,13 +5,13 @@ Version 1.0
 This Agreement is between **the Licensor** and **You**, the person or legal entity
 submitting a Contribution to the omron-data project (the "Project").
 
-The Project is published under the PolyForm Noncommercial License 1.0.0 and is also
-licensed commercially. This Agreement gives the Licensor the rights needed to do
+The Project is published under the PolyForm Noncommercial License 1.0.0 and may also be
+licensed under other terms. This Agreement gives the Licensor the rights needed to do
 both. You keep the copyright in Your Contribution.
 
 In structure this follows the Harmony contributor agreement model: one text for
-individuals, one for organisations, contributors keep their copyright, and the
-outbound licence is unrestricted. See <https://www.harmonyagreements.org>.
+individuals, one for organisations, contributors keep their copyright, and the outbound
+licence is unrestricted. See <https://www.harmonyagreements.org>.
 
 ## 1. Definitions
 
@@ -144,7 +144,7 @@ who signs.
 A signature covers every Contribution You submit now and in the future, unless You
 state otherwise in writing when You sign.
 
-Questions about this Agreement, including commercial licensing, go to the
+Questions about this Agreement, including other licensing terms, go to the
 repository's Discussions.
 
 ## 13. Signature records

@@ -38,7 +38,7 @@ uv run python -m tools.serve
 `OMRON_SECRET_KEY` has no default outside `OMRON_DEBUG=1`: a process that forgot it refuses
 to start instead of serving with a published key. Set `OMRON_ALLOWED_HOSTS` too. The import
 and token commands are the same ones a deployed container runs through
-`docker compose exec web` — see [usage](usage.md#from-the-command-line).
+`docker compose exec omron-data` — see [usage](usage.md#from-the-command-line).
 
 To run the app from a working copy, collect the static files first and then serve it with
 the same entry point the image uses:

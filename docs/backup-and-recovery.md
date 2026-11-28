@@ -19,7 +19,7 @@ Use SQLite's online backup API so a consistent copy is taken without stopping an
 Because the database lives on a host directory, the copy appears on the host directly:
 
 ```sh
-docker compose exec -T web python -c "import sqlite3; s = sqlite3.connect('/app/data/omron.sqlite3'); d = sqlite3.connect('/app/data/backup.sqlite3'); s.backup(d); d.close(); s.close()"
+docker compose exec -T omron-data python -c "import sqlite3; s = sqlite3.connect('/app/data/omron.sqlite3'); d = sqlite3.connect('/app/data/backup.sqlite3'); s.backup(d); d.close(); s.close()"
 mv data/backup.sqlite3 ./omron-data-$(date +%F).sqlite3
 ```
 
@@ -41,9 +41,9 @@ capture a torn or stale copy. Use the online backup API above — never copy a l
 file alone. If you must take a filesystem-level snapshot instead, stop the container first:
 
 ```sh
-docker compose stop web
+docker compose stop omron-data
 cp -a data ./omron-data-$(date +%F)
-docker compose start web
+docker compose start omron-data
 ```
 
 Do not point the `data` directory at NFS or SMB: SQLite locking is not safe on a network
@@ -80,11 +80,11 @@ Restoring replaces the live database. Take a current backup first, then stop the
 nothing is writing.
 
 ```sh
-docker compose stop web
+docker compose stop omron-data
 sudo cp ./omron-data-2026-11-26.sqlite3 data/omron.sqlite3
 sudo chown 1000:1000 data/omron.sqlite3
 sudo rm -f data/omron.sqlite3-journal data/omron.sqlite3-wal data/omron.sqlite3-shm
-docker compose start web
+docker compose start omron-data
 ```
 
 Replace `1000:1000` with your `PUID` and `PGID`. The `chown` matters because the container
@@ -100,8 +100,8 @@ The server applies migrations to the restored database on start. Confirm the res
 landed before anyone relies on it:
 
 ```sh
-docker compose exec -T web python tools/check_production.py
-docker compose exec -T web python tools/healthcheck.py
+docker compose exec -T omron-data python tools/check_production.py
+docker compose exec -T omron-data python tools/healthcheck.py
 ```
 
 Then log in and check the readings page, the import ledger and the tokens page. If

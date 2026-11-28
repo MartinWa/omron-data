@@ -333,7 +333,7 @@ weight card on `/dashboards/weight/`.
 ## From the command line
 
 The browser is not the only way in. Every command below is run from the repository root
-of a working copy, or through `docker compose exec web` in a deployed container; see
+of a working copy, or through `docker compose exec omron-data` in a deployed container; see
 [deployment](deployment.md#configuration) for the container form.
 
 | Command | What it does |

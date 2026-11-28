@@ -1,7 +1,7 @@
 # Windows remains the source/editing host; the code is bind mounted read from it.
 name: omron-data-development
 services:
-  web:
+  omron-data:
     build:
       context: .
       target: development

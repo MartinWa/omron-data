@@ -32,7 +32,7 @@ on one host, no account anywhere else, and each person's history is their own.
   every import is recorded with its checksum, so importing the same file twice is free and
   a wrong file can be undone exactly
 - [From the command line](docs/usage.md#from-the-command-line): the same import, coverage,
-  purge and token commands run from a working copy or through `docker compose exec web`
+  purge and token commands run from a working copy or through `docker compose exec omron-data`
 
 ## Quick start
 

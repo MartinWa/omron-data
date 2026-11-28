@@ -1,6 +1,6 @@
 # Installation-specific values come from a private .env file or the shell.
 services:
-  web:
+  omron-data:
     image: "${OMRON_IMAGE:-ghcr.io/martinwa/omron-data:latest}"
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
