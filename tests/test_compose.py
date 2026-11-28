@@ -1,4 +1,4 @@
-"""Compose wiring: the web service hands the operator's settings to the container."""
+"""Compose wiring: the omron-data service hands the operator's settings to the container."""
 
 import re
 from pathlib import Path

@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping. How to run the project and its checks is in the
-[README](README.md#run-it); the layout and the agent rules are in
+[development setup](docs/development.md#setup); the layout and the agent rules are in
 [AGENTS.md](AGENTS.md). This page covers the rules and the paperwork.
 
 ## Before opening a pull request
@@ -42,9 +42,8 @@ this repository, so contributor accounts never enter it; click the signing link
 once and the signature covers your future contributions too. You keep the
 copyright in your contribution.
 
-The agreement matters because the project is dual licensed: it is published under
-the PolyForm Noncommercial License 1.0.0 and also offered commercially, and the
-agreement is what lets a contribution be part of both. If you contribute in the
+The agreement lets the project publish contributions under the PolyForm Noncommercial
+License 1.0.0 and license them under other terms in the future. If you contribute in the
 course of employment, read section 6 first: your employer may own the work, and an
 authorised person has to sign for the entity. There is no Developer Certificate of
 Origin (`Signed-off-by`), because a DCO certifies distribution under the current

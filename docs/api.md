@@ -43,7 +43,8 @@ change from a data change.
 wrong about what the columns carry: `fat_free_mass` became `fat_mass`,
 `average_fat_free_mass` became `average_fat_mass`, and `average_weight` became
 `average_weight_reported`. A request that filters on an old code is a `422`; the payloads
-carry the new codes.
+carry the new codes. For how to interpret `fat_mass` and `average_weight_reported`, see
+[Body-composition fields](usage.md#body-composition-fields).
 
 Collections add `items`, the complete filtered `count`, the `next` and `previous`
 continuation paths and `has_more`. Those paths keep every other query parameter, so

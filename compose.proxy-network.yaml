@@ -1,6 +1,6 @@
 # Join an existing private proxy network instead of creating one.
 services:
-  web:
+  omron-data:
     networks:
       - managed-proxy
 networks:
