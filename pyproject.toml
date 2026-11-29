@@ -9,6 +9,7 @@ dependencies = [
     "django>=5.2.8,<5.3",
     "django-axes[ipware]>=9.1,<10",
     "django-ninja>=1.4,<2",
+    "polib>=1.2,<2",
     "waitress>=3,<4",
     "whitenoise>=6,<7",
 ]

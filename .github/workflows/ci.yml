@@ -59,6 +59,8 @@ jobs:
         env:
           OMRON_SECRET_KEY: synthetic-ci-setting-never-for-runtime-000000000000000000
         run: uv run python manage.py makemigrations --check --dry-run
+      - name: Check the translation catalogue
+        run: uv run python tools/compile_translations.py --check
       - name: Scan for private data
         run: uv run python tools/check_no_private_data.py
       - name: Audit the locked dependencies
@@ -143,6 +145,27 @@ jobs:
           done
           docker exec omron-data-ci python manage.py migrate --check
           docker exec omron-data-ci python tools/check_production.py
+      - name: Check that the image serves the compiled Swedish catalogue
+        run: |
+          docker exec --interactive omron-data-ci python - <<'PY'
+          import os
+
+          import django
+
+          os.environ.setdefault("DJANGO_SETTINGS_MODULE", "omron_data.settings")
+          django.setup()
+
+          from django.test import Client
+
+          client = Client(SERVER_NAME="127.0.0.1")
+          client.cookies["django_language"] = "sv"
+          response = client.get("/accounts/login/")
+          body = response.content.decode()
+          assert response.status_code == 200, response.status_code
+          assert response["Content-Language"] == "sv", response["Content-Language"]
+          assert "Kom ihåg mig" in body, body[:400]
+          print("The image serves the Swedish catalogue.")
+          PY
       - name: Remove the probe container
         if: always()
         run: |

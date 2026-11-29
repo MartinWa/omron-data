@@ -1,12 +1,13 @@
 import pytest
 from django.contrib.auth import get_user_model
 from django.db.models import Max, Min
-from django.test import Client
+from django.test import Client, override_settings
 
 from records.importer import import_readings
 from records.models import ImportRun, Measurement
 from records.tokens import issue
 from tests.test_import import REPORT, parse_text, report
+from tools.compile_translations import compile_catalogs
 
 ALICE_REPORT = report(
     "03 juni 2024,08:00,130,85,70,,",
@@ -15,6 +16,17 @@ ALICE_REPORT = report(
     "01 juli 2024,08:00,133,88,73,,",
 )
 BOB_REPORT = REPORT
+
+
+@pytest.fixture(scope="session", autouse=True)
+def compiled_catalogue(tmp_path_factory):
+    """Compile the maintained catalogue so a clean checkout can render Swedish."""
+    directory = tmp_path_factory.mktemp("locale")
+    if not compile_catalogs(output=directory):
+        yield
+        return
+    with override_settings(LOCALE_PATHS=[directory]):
+        yield
 
 
 def make_owner(username: str, text: str):

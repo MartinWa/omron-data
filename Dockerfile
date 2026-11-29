@@ -47,7 +47,7 @@ RUN useradd --uid 1000 --create-home developer \
     && mkdir -p /app/.data /app/staticfiles && chown -R 1000:1000 /app
 COPY . /app
 USER 1000:1000
-CMD ["sh", "-c", "python manage.py collectstatic --noinput && python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000"]
+CMD ["sh", "-c", "python tools/compile_translations.py && python manage.py collectstatic --noinput && python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000"]
 
 # A plain build produces the production image.
 FROM runtime-base AS production
@@ -68,11 +68,18 @@ COPY omron_data /app/omron_data
 COPY parsing /app/parsing
 COPY records /app/records
 COPY templates /app/templates
+COPY locale /app/locale
 COPY pyproject.toml LICENSE NOTICE /app/
-COPY tools/__init__.py tools/check_production.py tools/healthcheck.py tools/serve.py /app/tools/
-# collectstatic fills /app/staticfiles at build time: WhiteNoise reads that
-# directory from the image layer and the container root stays read-only.
+COPY tools/__init__.py tools/check_production.py tools/compile_translations.py \
+    tools/healthcheck.py tools/serve.py /app/tools/
+# The catalogue is compiled here, and only here, so the image carries the .mo
+# file the running process reads; a host-generated copy is excluded from the
+# build context. collectstatic fills /app/staticfiles at build time: WhiteNoise
+# reads that directory from the image layer and the container root stays
+# read-only.
 RUN OMRON_SECRET_KEY=synthetic-build-key-never-for-runtime-000000000000 \
+    python tools/compile_translations.py \
+    && OMRON_SECRET_KEY=synthetic-build-key-never-for-runtime-000000000000 \
     python manage.py collectstatic --noinput
 USER 1000:1000
 RUN OMRON_SECRET_KEY=synthetic-build-key-never-for-runtime-000000000000 \

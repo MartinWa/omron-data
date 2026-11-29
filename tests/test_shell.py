@@ -24,7 +24,9 @@ LOAD = re.compile(r"{%\s*load\s+([^%]*?)\s*%}")
 ASSET_TAG = re.compile(r"{%\s*(?:asset|static)\s+(['\"])([^'\"]+)\1\s*%}")
 URL = re.compile(r"https?://[^\s\"'<>)]+")
 XMLNS = re.compile(r"xmlns(?::\w+)?=(?:\"[^\"]*\"|'[^']*')")
-CURRENT = re.compile(r'<a [^>]*class="[^"]*\bactive\b[^"]*"[^>]*aria-current="page"[^>]*>([^<]+)</a>')
+CURRENT = re.compile(
+    r'<a [^>]*class="[^"]*\bactive\b[^"]*"[^>]*aria-current="page"[^>]*>([^<]+)</a>'
+)
 
 
 def template_files() -> list[Path]:
@@ -137,7 +139,7 @@ def test_the_account_menu_holds_tokens_the_api_reference_and_a_post_logout():
     assert "{% url 'admin:index' %}" in menu
     assert "{% if user.is_staff %}" in menu
     assert "<span>omron-data {{ app_version }}</span>" in menu
-    assert f'<a href="{{{{ app_repository_url }}}}" rel="noreferrer">GitHub</a>' in menu
+    assert '<a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>' in menu
 
 
 def test_the_footer_keeps_only_the_version_and_the_repository_link():
@@ -145,7 +147,7 @@ def test_the_footer_keeps_only_the_version_and_the_repository_link():
 
     assert '<span class="footer-brand">' in footer
     assert "{{ app_version }}" in footer
-    assert f'<a href="{{{{ app_repository_url }}}}" rel="noreferrer">GitHub</a>' in footer
+    assert '<a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>' in footer
     assert "api_docs_url" not in footer
     assert "admin:index" not in footer
     assert "footer-links" not in footer
