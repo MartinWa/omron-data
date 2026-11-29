@@ -23,8 +23,13 @@ def test_a_fresh_login_lands_on_the_dashboards(client, account):
 def test_a_login_lands_on_the_page_asked_for_before_signing_in(client, account):
     wanted = reverse("readings")
     gate = client.get(wanted)
-    response = client.post(gate.url, {"username": account.username, "password": PASSWORD})
+    form = client.get(gate.url).content.decode()
+    response = client.post(
+        gate.url,
+        {"username": account.username, "password": PASSWORD, "next": wanted},
+    )
 
     assert gate.status_code == 302
+    assert f'<input type="hidden" name="next" value="{wanted}">' in form
     assert response.status_code == 302
     assert response.url == wanted
