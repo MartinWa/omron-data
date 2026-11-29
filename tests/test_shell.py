@@ -144,6 +144,57 @@ def test_the_account_menu_holds_tokens_the_api_reference_and_a_post_logout():
     assert '<a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>' in menu
 
 
+def test_the_account_menu_falls_back_to_the_header_without_the_popover_api():
+    css = APP_CSS.read_text(encoding="utf-8")
+    plain = css[: css.index("@supports selector(:popover-open) {")]
+
+    assert re.search(
+        r"^\.account-toggle \{\n  anchor-name: --account-button;\n  display: none;\n\}$",
+        plain,
+        re.M,
+    )
+    menu = css_block(plain, ".account-menu {\n")
+    assert "position" not in menu
+    assert "overflow" not in menu
+    assert "background: none;" in menu
+    assert "border: 0;" in menu
+    assert "box-shadow: none;" in menu
+
+
+def test_the_popover_api_block_restores_the_trigger_and_the_overlay():
+    css = APP_CSS.read_text(encoding="utf-8")
+    supported = css_block(css, "@supports selector(:popover-open) {")
+
+    assert "display: inline-flex;" in css_block(supported, ".account-toggle {")
+    assert "display: none;" in css_block(supported, ".account-menu:not(:popover-open) {")
+    menu = css_block(supported, ".account-menu {")
+    assert "position: fixed;" in menu
+    assert "inset: 4.25rem 1.25rem auto auto;" in menu
+    assert "inline-size: min(18rem, calc(100dvw - 2.5rem));" in menu
+    assert "max-block-size: calc(100dvh - 6rem);" in menu
+    assert "overflow: auto;" in menu
+    assert "padding: 0.7rem;" in menu
+    assert "background: var(--surface);" in menu
+    assert "border: 1px solid var(--border);" in menu
+    assert "border-radius: var(--radius);" in menu
+    assert "box-shadow: var(--shadow), var(--shadow-pop);" in menu
+
+
+def test_the_anchored_account_menu_still_wins_over_the_fixed_fallback():
+    css = APP_CSS.read_text(encoding="utf-8")
+
+    assert css.index("@supports selector(:popover-open) {") < css.index(
+        "@supports (anchor-name: --account-button) {"
+    )
+    menu = css_block(
+        css_block(css, "@supports (anchor-name: --account-button) {"),
+        ".account-menu {",
+    )
+    assert "position-anchor: --account-button;" in menu
+    assert "inset: auto;" in menu
+    assert "top: anchor(bottom);" in menu
+
+
 def test_the_footer_keeps_only_the_version_and_the_repository_link():
     source = base_source()
     footer = source[source.index('<footer class="site-footer">') : source.index("</footer>")]

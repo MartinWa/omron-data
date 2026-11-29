@@ -312,20 +312,45 @@ pre code {
 
 .account-toggle {
   anchor-name: --account-button;
+  display: none;
 }
 
 .account-menu {
-  position: fixed;
-  inset: 4.25rem 1.25rem auto auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  min-inline-size: 0;
   margin: 0;
-  inline-size: min(18rem, calc(100dvw - 2.5rem));
-  max-block-size: calc(100dvh - 6rem);
-  overflow: auto;
-  padding: 0.7rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow), var(--shadow-pop);
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+@supports selector(:popover-open) {
+  .account-toggle {
+    display: inline-flex;
+  }
+
+  .account-menu:not(:popover-open) {
+    display: none;
+  }
+
+  .account-menu {
+    display: block;
+    position: fixed;
+    inset: 4.25rem 1.25rem auto auto;
+    margin: 0;
+    inline-size: min(18rem, calc(100dvw - 2.5rem));
+    max-block-size: calc(100dvh - 6rem);
+    overflow: auto;
+    padding: 0.7rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow), var(--shadow-pop);
+  }
 }
 
 @supports (anchor-name: --account-button) {
