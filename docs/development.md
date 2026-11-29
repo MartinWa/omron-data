@@ -88,9 +88,11 @@ would hide the string from the extraction. Adding a translated string means addi
 the `.po`. The
 suite compiles the catalogue into a temporary directory of its own, so `uv run pytest -q` renders
 Swedish from a clean checkout without a local `.mo`. `uv run python manage.py check` warns when a
-catalogue has no compiled sibling or when the `.mo` is older than the `.po` it came from, so a
-working copy that forgot the compile says so instead of rendering English under a Swedish
-language header.
+catalogue has no compiled sibling or when the `.mo` is older than the `.po` it came from, and
+`--tag translation` narrows it to that check alone, so a working copy that forgot the compile says
+so instead of rendering English under a Swedish language header. `runserver` shows the same
+warning at startup; nothing in a deployed container runs the check, see
+[Language](deployment.md#language).
 
 ## Commands
 

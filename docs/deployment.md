@@ -384,12 +384,19 @@ shipping half a translation. GNU gettext is absent from the image: the `.po` is 
 hand and compiled with `polib` —
 [the catalogue workflow](development.md#language-and-the-swedish-catalogue).
 
-A running container checks the compiled catalogue rather than trusting it: `manage.py check`
-reports `records.W001` when a `.po` has no `.mo` beside it or when the `.mo` is older than its
-source, which is what a working copy sees after a pull that changed the catalogue and a compile
-it did not run. The warning is not fatal because a checkout legitimately holds no compiled file,
-but a stale one serves English under `lang="sv"` with the Swedish language header, so treat it as
-a step to run rather than noise.
+Nothing checks the compiled catalogue on its own: the container's entry point runs `migrate`
+programmatically, which skips Django's system checks, so a running image trusts the compile the
+build performed. To ask a container anyway, the check answers on demand:
+
+```sh
+docker compose exec omron-data python manage.py check --tag translation
+```
+
+It reports `records.W001` when a `.po` has no `.mo` beside it or when the `.mo` is older than its
+source, and says nothing when the catalogue is current. It is a warning rather than an error
+because a working copy legitimately holds no compiled file. A stale `.mo` is the worse of the two
+for a reader: the entries it already carried keep the older Swedish copy while anything added
+since falls back to English, so one page can mix the two.
 
 A first visit is English whatever the browser's `Accept-Language` asks for, and only the
 language selector in the account menu changes it. The choice lives in the
