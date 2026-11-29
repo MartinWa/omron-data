@@ -4,10 +4,14 @@ from decimal import Decimal
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import translation
 
+from omron_data.views import server_error
 from records.limits import MAX_UPLOAD_BYTES
+from records.queries import owner_tokens
 from records.reports import _tick_label
 from records.templatetags.formatting import num
 
@@ -206,3 +210,62 @@ def test_the_upload_limit_attribute_stays_machine_readable_in_swedish(client, al
     body = with_language(client, SWEDISH).get(reverse("imports")).content.decode()
 
     assert f'data-max-bytes="{MAX_UPLOAD_BYTES}"' in body
+
+
+@pytest.mark.django_db
+def test_a_swedish_flash_message_and_form_copy(client, alice):
+    client.force_login(alice)
+    token = owner_tokens(alice).first()
+
+    revoked = with_language(client, SWEDISH).post(
+        reverse("revoke_token", args=[token.pk]), follow=True
+    )
+
+    assert "Återkallade" in revoked.content.decode()
+    assert "Klienter som använder" in revoked.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_error_pages_are_translated(client):
+    missing = with_language(client, SWEDISH).get("/nowhere/")
+
+    assert missing.status_code == 404
+    assert "Sidan hittades inte" in missing.content.decode()
+
+
+def test_the_server_error_page_is_translated():
+    with translation.override(SWEDISH):
+        body = server_error(RequestFactory().get("/boom/")).content.decode()
+
+    assert "Något gick fel" in body
+    assert "Försök igen eller logga in för att fortsätta." in body
+
+
+@pytest.mark.django_db
+def test_the_swedish_import_page_translates_the_form_and_the_parser_error(client, alice):
+    client.force_login(alice)
+    page = with_language(client, SWEDISH).get(reverse("imports")).content.decode()
+
+    assert "Importera en CSV-export" in page
+    assert "Upp till" in page
+
+    refused = (
+        with_language(client, SWEDISH)
+        .post(
+            reverse("imports"),
+            {"csv_file": SimpleUploadedFile("export.csv", b"Datum,Tid\n2024-06-03,08:00\n")},
+        )
+        .content.decode()
+    )
+
+    assert "Filen ser inte ut som en CSV-export från OMRON connect." in refused
+
+
+@pytest.mark.django_db
+def test_the_selector_carries_the_whole_return_url(client, alice):
+    client.force_login(alice)
+    target = "/readings/?metric=bmi&q=note&page=2&from=2024-01-01&to=2024-02-01"
+
+    body = with_language(client, SWEDISH).get(target).content.decode()
+
+    assert f'name="next" value="{target.replace("&", "&amp;")}"' in body
