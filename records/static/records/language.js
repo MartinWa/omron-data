@@ -9,7 +9,10 @@
   const hint = form.querySelector("[data-language-hint]");
 
   if (submit) submit.hidden = true;
-  if (hint) hint.hidden = false;
+  if (hint) {
+    hint.hidden = false;
+    select.setAttribute("aria-describedby", hint.id);
+  }
 
   select.addEventListener("change", function () {
     form.requestSubmit();

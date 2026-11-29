@@ -149,10 +149,8 @@ def test_the_language_selector_submits_without_a_visible_change_button():
     menu = account_menu_source()
     script = static_source("language.js")
 
-    assert (
-        '<select id="language-select" name="language" data-language-select '
-        'aria-describedby="language-hint">' in menu
-    )
+    assert '<select id="language-select" name="language" data-language-select>' in menu
+    assert "aria-describedby" not in menu
     assert "records/language.js" in base_source()
     assert "submit.hidden = true" in script
     assert "form.requestSubmit();" in script
@@ -167,7 +165,12 @@ def test_the_language_selector_warns_that_choosing_a_language_reloads_the_page()
         '<p class="language-hint" id="language-hint" data-language-hint hidden>'
         '{% translate "Choosing a language reloads the page" %}</p>' in menu
     )
-    assert "if (hint) hint.hidden = false;" in script
+    assert "aria-describedby" not in menu
+    assert "hint.hidden = false;" in script
+    assert 'select.setAttribute("aria-describedby", hint.id);' in script
+    assert script.index("hint.hidden = false;") < script.index(
+        'select.setAttribute("aria-describedby", hint.id);'
+    )
 
 
 def test_the_language_selector_keeps_the_button_where_request_submit_is_missing():
