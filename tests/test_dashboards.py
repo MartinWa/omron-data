@@ -924,6 +924,29 @@ def test_a_week_that_ends_today_is_complete_rather_than_in_progress(signed_in, m
     assert "still in progress" not in content_of(response)
 
 
+def test_an_in_progress_week_without_readings_claims_no_shaded_bar(client, db):
+    user = get_user_model().objects.create_user(username="quiet-week")
+    for offset in (32, 28, 25, 20, 16, 12, 9, 5):
+        Measurement.objects.create(
+            owner=user,
+            metric="body_weight",
+            at=moment(timezone.localdate() - timedelta(days=offset)),
+            value=Decimal("80.5"),
+            unit="kg",
+            note="",
+        )
+    client.force_login(user)
+
+    response = client.get(reverse("dashboard_consistency"), {"range": "30d"})
+    weekly = response.context["weekly"]
+    bars = weekly["chart"]["bars"]
+
+    assert bars[-1]["in_progress"] is True
+    assert bars[-1]["height"] == 0
+    assert weekly["in_progress"] is False
+    assert "still in progress" not in content_of(response)
+
+
 def test_the_heatmap_card_is_full_width_with_thinned_week_headings_above_the_grid(signed_in):
     response = signed_in.get(reverse("dashboard_consistency"), {"range": "all"})
     body = content_of(response)
