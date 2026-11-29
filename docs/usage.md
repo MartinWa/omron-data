@@ -22,7 +22,9 @@ There is no self-service registration and no password reset by e-mail.
 Five wrong passwords for one username from one address pause sign-in from there for up to an
 hour, and the right password is refused until the pause ends. The page that says so is part of
 the app rather than the limiter's own text: it keeps the header, the footer and the language that
-browser last chose. [Login rate limiting](deployment.md#login-rate-limiting) covers the rest.
+browser last chose, and its link goes back to the sign-in form that was interrupted, admin or
+app, with the page you were sent from still attached.
+[Login rate limiting](deployment.md#login-rate-limiting) covers the rest.
 
 **One owner per person.** Readings, import runs and API tokens all belong to an
 account, and no page or endpoint ever returns another account's rows. Import for the

@@ -144,3 +144,53 @@ def test_a_lockout_follows_the_language_the_browser_chose(client, account):
     assert "För många inloggningsförsök" in body
     assert "Inloggning från den här adressen är pausad efter 3 misslyckade försök." in body
     assert "Too many sign-in attempts" not in body
+
+
+@pytest.mark.django_db
+@override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=FAILURES_TO_LOCK)
+def test_a_lockout_links_back_to_the_sign_in_form_it_interrupted(client, account):
+    fail_until_locked(client, "login", account)
+
+    body = sign_in(client, "login", account.username, PASSWORD).content.decode()
+
+    assert f'href="{reverse("login")}"' in body
+
+
+@pytest.mark.django_db
+@override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=FAILURES_TO_LOCK)
+def test_a_lockout_keeps_the_page_the_reader_was_sent_from(client, account):
+    fail_until_locked(client, "login", account)
+    target = reverse("readings")
+
+    body = client.post(
+        f"{reverse('login')}?next={target}",
+        {"username": account.username, "password": PASSWORD},
+        REMOTE_ADDR=CLIENT_ADDRESS,
+    ).content.decode()
+
+    assert f'href="{reverse("login")}?next={target}"' in body
+
+
+@pytest.mark.django_db
+@override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=FAILURES_TO_LOCK)
+def test_an_admin_lockout_returns_staff_to_the_admin_sign_in(client, account):
+    fail_until_locked(client, "admin:login", account)
+
+    body = sign_in(client, "admin:login", account.username, PASSWORD).content.decode()
+
+    assert f'href="{reverse("admin:login")}"' in body
+    assert f'href="{reverse("login")}"' not in body
+
+
+@pytest.mark.django_db
+@override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=FAILURES_TO_LOCK)
+def test_a_lockout_escapes_what_the_sign_in_url_carried(client, account):
+    fail_until_locked(client, "login", account)
+
+    body = client.post(
+        f'{reverse("login")}?next=/"onmouseover="x',
+        {"username": account.username, "password": PASSWORD},
+        REMOTE_ADDR=CLIENT_ADDRESS,
+    ).content.decode()
+
+    assert 'onmouseover="x' not in body
