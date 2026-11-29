@@ -32,8 +32,9 @@
 <div class="notice report-notice">
   <p>{% blocktranslate trimmed with period=period_label %}No readings in {{ period }}.{% endblocktranslate %} <a href="{% querystring range='all' from=None to=None %}">{% translate "Show all time" %}</a></p>
 </div>
-{% else %}
+{% endif %}
 
+{% if consistency.has_heatmap %}
 <section class="card report-card">
     <div class="card-head">
       <h2>{% translate "Consistency" %}</h2>
@@ -87,7 +88,9 @@
       </div>
     </details>
   </section>
+{% endif %}
 
+{% if not range_empty %}
 <div class="report-grid">
   <section class="card report-card">
     <div class="card-head">
@@ -159,7 +162,6 @@
     {% endif %}
   </section>
 </div>
-
 {% endif %}
 {% endif %}
 {% endblock %}

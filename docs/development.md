@@ -311,19 +311,22 @@ page computes a coordinate, and no template does arithmetic.
   resolved end, so the DB fetch covers those days too (every other card still filters with
   `_in_window` over its own resolved range, and the last-reading lookback reads only days up to
   the resolved end); `HEATMAP_DAYS` (`HEATMAP_WEEKS * 7`) stays the start bound. The selection is
-  not the grid but a highlight inside it: the card flags `highlighted` when
-  `resolved["start"] > grid_start`, and only then does every active day outside
-  `[start, end]` render `is-dimmed` — dimming is the whole highlight, there is no separate
+  not the grid but a highlight inside it: the card flags `highlighted` when either bound of the
+  selection falls inside the strip, `resolved["start"] > grid_start or resolved["end"] <
+  last_active`, and only then does every active day outside `[start, end]` render `is-dimmed` —
+  dimming is the whole highlight, there is no separate
   selected marker — and one note under the grid names the highlighted period. `days`, `readings`,
   `window_label`, the summary and the table all describe the painted strip,
   `period_label(grid_start, min(grid_end, today))`, never the toolbar's range.
   Date arithmetic that can approach `date.min` (`resolve_range`'s previous-window subtraction,
   `_bucket_start`, `_fetch_window`, the strip's start) goes through `_days_before`, which
   clamps to `date.min` instead of raising `OverflowError`. The consistency page stacks the heatmap card
-  (`_consistency_card`, full width like the blood-pressure and weight pages, with a heading
-  row above the grid labeling week columns by their week-start date, thinned to every
-  `step`-th column (`step = max(1, ceil(columns / 8))`, eight headings at most on the 53-column
-  strip, so labels never sit on adjacent columns), and the grid stretches to the
+  (`_consistency_card`, full width like the blood-pressure and weight pages, rendered whenever
+  `consistency.has_heatmap` even on an empty selection — the notice then sits above the strip,
+  while the weekly and weekday cards stay inside the non-empty branch because they follow the
+  selection — with a heading row above the grid labeling week columns by their week-start date,
+  thinned to every `step`-th column (`step = max(1, ceil(columns / 8))`, eight headings at most on
+  the 53-column strip, so labels never sit on adjacent columns), and the grid stretches to the
   card width — each week is a `.heatmap-col` flex column (`flex: 1 1 14px; min-width: 14px`)
   of square `.heatmap-grid .heat-cell`s (`aspect-ratio: 1`), so cells grow with the card up to a
   26px `max-width` and the grid centers itself (`justify-content: safe center`) when narrower,
@@ -421,8 +424,11 @@ page computes a coordinate, and no template does arithmetic.
   `_kg_text` with the first-to-last change in kilograms (`harm="none"`) and the same count and
   window; `_composition_summary(series, resolved)` returns one row per metric in
   `COMBINED_COMPOSITION` with `_pct_text`, its own first-to-last change in percent
-  (`harm="none"`), or the empty-window sentence when it has none. The card's foot line is one
-  `_window_note(start, end, count)` over the larger of the two counts — the helper that words the
+  (`harm="none"`), spoken as `percentage points` because the delta is a difference between two
+  percentages, or the empty-window sentence when it has none; `delta(..., spoken_suffix=...)`
+  changes only the aria sentence, never the visible text. The card's foot line is one
+  `_window_note(start, end, count)` over the distinct moments the two series share — the helper
+  that words the
   quiet line under each card as the window and the count, through
   `period_label` and `counts_phrase` and the existing `"%(period)s · %(readings)s"` message — so
   no card can mix two scopes: every figure on it belongs to the selected window, and a change
@@ -436,9 +442,12 @@ page computes a coordinate, and no template does arithmetic.
   row's name sits on its own line above a `report-fact` line, the same value-left/change-right
   pair the weight card uses, so all three changes end on the same right edge. No space is
   reserved for a heading: `.report-metric-row:first-child` drops `.record-row`'s top padding, so
-  the card starts on its first name, level with the `h2` titles beside it. `extra_links`
-  carries *Pulse*, *Visceral fat*, *Resting metabolism* and *Impedance* to their drill-downs
-  and *All readings* to the readings view. The strip's own helpers went with it:
+  the card starts on its first name, level with the `h2` titles beside it. `_extra_links(resolved)`
+  is the closing line, built from the `METRICS` registry rather than a hand-written list so a new
+  metric cannot be orphaned: every stored metric is linked, the ones whose pages are already card
+  heads (`OVERVIEW_CARD_METRICS`) are skipped, `COMPOSITION_METRICS` go to `report_composition`
+  with their own `metric`, the rest to the generic drill-down, each with the selected range, and
+  *All readings* stays last. The strip's own helpers went with it:
   `_kpi_cards`, `_section_cards`, `_extremes_card`, `_latest_window_pair`,
   `_latest_composition`, `_latest_pair`, `_latest_weight`, `_window` and the `RANGE_VERSUS`
   wording have no caller left (`_extreme`, `delta`, `_mean` and `_rolling_average` stay for

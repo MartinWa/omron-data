@@ -510,6 +510,7 @@ COMPOSITION_METRICS = (
     "impedance",
 )
 COMBINED_COMPOSITION = ("body_fat_pct", "skeletal_muscle_pct")
+OVERVIEW_CARD_METRICS = (PANEL, "body_weight", "systolic_bp", "diastolic_bp", *COMBINED_COMPOSITION)
 DEFAULT_COMPOSITION = COMPOSITION_METRICS[0]
 HEATMAP_WEEKS = 53
 HEATMAP_DAYS = HEATMAP_WEEKS * 7
@@ -728,11 +729,22 @@ def _readings_url(metric, resolved):
     )
 
 
-def delta(current, previous, *, absolute=False, suffix="", precision=1, harm="none", comparison=""):
+def delta(
+    current,
+    previous,
+    *,
+    absolute=False,
+    suffix="",
+    spoken_suffix=None,
+    precision=1,
+    harm="none",
+    comparison="",
+):
     if current is None or previous is None:
         return None
     if harm not in {"none", "up", "down"}:
         harm = "none"
+    spoken_unit = suffix if spoken_suffix is None else spoken_suffix
 
     def tone_of(direction):
         if direction == "flat" or harm == "none":
@@ -747,11 +759,15 @@ def delta(current, previous, *, absolute=False, suffix="", precision=1, harm="no
         if change > 0:
             text = f"+{num(change, precision)}{suffix}"
             direction = "up"
-            spoken = gettext("up %(value)s") % {"value": f"{num(abs(change), precision)}{suffix}"}
+            spoken = gettext("up %(value)s") % {
+                "value": f"{num(abs(change), precision)}{spoken_unit}"
+            }
         elif change < 0:
             text = f"−{num(abs(change), precision)}{suffix}"
             direction = "down"
-            spoken = gettext("down %(value)s") % {"value": f"{num(abs(change), precision)}{suffix}"}
+            spoken = gettext("down %(value)s") % {
+                "value": f"{num(abs(change), precision)}{spoken_unit}"
+            }
         else:
             text = "—"
             direction = "flat"
@@ -1451,7 +1467,7 @@ def _consistency_card(series, resolved, today):
     grid_end = _strip_end(end)
     last_active = min(grid_end, today)
     grid_start = _days_before(grid_end, HEATMAP_DAYS - 1)
-    highlighted = start > grid_start
+    highlighted = start > grid_start or end < last_active
     counts = {}
     for point in _range_readings(series, grid_start, last_active):
         counts[point["date"]] = counts.get(point["date"], 0) + 1
@@ -1820,14 +1836,16 @@ def _weight_summary(series, resolved):
 def _composition_summary(series, resolved):
     start = resolved["start"]
     end = resolved["end"]
+    query = _range_query(resolved["key"], start, end)
     rows = []
-    counts = []
+    moments = set()
     for code in COMBINED_COMPOSITION:
         points = _in_window(series.get(code, []), start, end)
-        counts.append(len(points))
+        moments.update(point["at"] for point in points)
         row = {
             "key": code,
             "label": str(METRIC_LABELS[code]),
+            "url": filtered_url(reverse("report_composition"), {**query, "metric": code}),
             "latest": None,
             "change": None,
             "empty": gettext("No readings in %(period)s.") % {"period": period_label(start, end)},
@@ -1841,12 +1859,28 @@ def _composition_summary(series, resolved):
                     points[0]["value"],
                     absolute=True,
                     suffix="%",
+                    spoken_suffix=" percentage points",
                     precision=1,
                     harm="none",
                     comparison=gettext("the first reading in the range"),
                 )
         rows.append(row)
-    return {"rows": rows, "note": _window_note(start, end, max(counts))}
+    return {"rows": rows, "note": _window_note(start, end, len(moments))}
+
+
+def _extra_links(resolved):
+    query = _range_query(resolved["key"], resolved["start"], resolved["end"])
+    links = []
+    for code in METRICS:
+        if code in OVERVIEW_CARD_METRICS:
+            continue
+        if code in COMPOSITION_METRICS:
+            url = filtered_url(reverse("report_composition"), {**query, "metric": code})
+        else:
+            url = filtered_url(reverse("report_metric", kwargs={"metric": code}), query)
+        links.append({"label": str(METRIC_LABELS[code]), "url": url})
+    links.append({"label": gettext("All readings"), "url": reverse("readings")})
+    return links
 
 
 def build_reports(owner, params, today):
@@ -1856,21 +1890,6 @@ def build_reports(owner, params, today):
     context["lede"] = reports_lede(context, last_reading=True, last_import=True)
     if context["range_empty"]:
         return context
-    query = _range_query(resolved["key"], resolved["start"], resolved["end"])
-    extra_links = [
-        {
-            "label": str(METRIC_LABELS["pulse"]),
-            "url": filtered_url(reverse("report_metric", kwargs={"metric": "pulse"}), query),
-        }
-    ]
-    extra_links += [
-        {
-            "label": str(METRIC_LABELS[code]),
-            "url": filtered_url(reverse("report_composition"), {**query, "metric": code}),
-        }
-        for code in ("visceral_fat", "resting_metabolism", "impedance")
-    ]
-    extra_links.append({"label": gettext("All readings"), "url": reverse("readings")})
     context.update(
         {
             "urls": {item["key"]: item["url"] for item in context["report_nav"]},
@@ -1878,7 +1897,7 @@ def build_reports(owner, params, today):
             "weight": _weight_summary(series, resolved),
             "composition": _composition_summary(series, resolved),
             "imports": _imports_card(owner),
-            "extra_links": extra_links,
+            "extra_links": _extra_links(resolved),
         }
     )
     return context

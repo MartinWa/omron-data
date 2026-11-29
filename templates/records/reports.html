@@ -79,7 +79,7 @@
     <ul class="record-list">
       {% for row in composition.rows %}
       <li class="record-row report-metric-row">
-        <a class="record-name" href="{{ urls.composition }}">{{ row.label }}</a>
+        <a class="record-name" href="{{ row.url }}">{{ row.label }}</a>
         {% if row.latest %}
         <p class="report-fact">
           <span>{{ row.latest }}</span>

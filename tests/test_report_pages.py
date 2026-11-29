@@ -535,7 +535,11 @@ def test_every_overview_card_head_links_to_its_page_with_the_selected_range(sign
         "/imports/",
     ):
         assert f'<h2><a href="{href}">' in body
-    assert body.count('<a class="record-name" href="/reports/composition/?range=90d">') == 2
+    for metric in ("body_fat_pct", "skeletal_muscle_pct"):
+        assert (
+            f'<a class="record-name" href="/reports/composition/?range=90d&amp;metric={metric}">'
+            in body
+        )
     assert "<h2>Body composition</h2>" not in body
 
 
@@ -559,7 +563,11 @@ def test_every_overview_card_head_keeps_a_custom_window(client, db):
     assert response.status_code == 200
     for page in ("blood_pressure", "weight"):
         assert f'<h2><a href="/reports/{page}/?{window}">' in body
-    assert body.count(f'<a class="record-name" href="/reports/composition/?{window}">') == 2
+    for metric in ("body_fat_pct", "skeletal_muscle_pct"):
+        assert (
+            f'<a class="record-name" href="/reports/composition/?{window}&amp;metric={metric}">'
+            in body
+        )
 
 
 def test_the_overview_blood_pressure_card_names_the_pair_the_category_and_the_change(signed_in):
@@ -621,12 +629,67 @@ def test_the_overview_composition_card_shows_both_metrics_with_change_and_count(
         f"{response.context['period_label']} · 10 readings"
     )
     assert response.context["composition"]["note"] in body
-    assert '<a class="record-name" href="/reports/composition/?range=30d">Body fat</a>' in body
+    assert rows["body_fat_pct"]["url"] == "/reports/composition/?range=30d&metric=body_fat_pct"
+    assert rows["skeletal_muscle_pct"]["url"] == (
+        "/reports/composition/?range=30d&metric=skeletal_muscle_pct"
+    )
+    assert (
+        '<a class="record-name" href="/reports/composition/?range=30d&amp;metric=body_fat_pct">'
+        "Body fat</a>" in body
+    )
+    assert (
+        '<a class="record-name" href="/reports/composition/?range=30d&amp;metric=skeletal_muscle_pct">'
+        "Skeletal muscle</a>" in body
+    )
     assert "<span>22.0%</span>" in body
     assert '<span class="delta report-change delta-neutral">' in body
     assert '<span class="record-detail muted small">' not in body
     assert 'class="record-value"' not in body
     assert "+0.1%" in body
+
+
+@pytest.mark.django_db
+def test_the_composition_foot_line_counts_the_moments_the_two_metrics_share(client, db):
+    user = get_user_model().objects.create_user(username="shared-moments")
+    today = timezone.localdate()
+    Measurement.objects.bulk_create(
+        [
+            measurement(user, "body_fat_pct", moment(today - timedelta(days=5)), 22.0),
+            measurement(user, "skeletal_muscle_pct", moment(today - timedelta(days=3)), 38.4),
+        ]
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("reports"), {"range": "30d"})
+    note = response.context["composition"]["note"]
+    rows = response.context["composition"]["rows"]
+
+    assert [row["latest"] for row in rows] == ["22.0%", "38.4%"]
+    assert note == f"{response.context['period_label']} · 2 readings"
+    assert note in content_of(response)
+
+
+@pytest.mark.django_db
+def test_the_composition_change_is_spoken_in_percentage_points(client, db):
+    user = get_user_model().objects.create_user(username="percentage-points")
+    today = timezone.localdate()
+    Measurement.objects.bulk_create(
+        [
+            measurement(user, "body_fat_pct", moment(today - timedelta(days=5)), 20.0),
+            measurement(user, "body_fat_pct", moment(today), 25.0),
+        ]
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("reports"), {"range": "30d"})
+    body = content_of(response)
+    change = response.context["composition"]["rows"][0]["change"]
+
+    assert change["text"] == "+5.0%"
+    assert change["aria"] == "up 5.0 percentage points versus the first reading in the range"
+    assert '<span aria-hidden="true">+5.0%</span>' in body
+    assert '<span class="visually-hidden">up 5.0 percentage points' in body
+    assert " pp" not in body
 
 
 @pytest.mark.django_db
@@ -754,17 +817,34 @@ def test_the_overview_imports_card_says_so_when_nothing_was_imported(client, db)
     assert 'class="import-facts"' not in body
 
 
-def test_the_overview_closing_line_reaches_pulse_and_every_composition_metric(signed_in):
-    body = content_of(signed_in.get(reverse("reports"), {"range": "90d"}))
+def test_the_overview_closing_line_reaches_every_metric_the_app_stores(signed_in):
+    response = signed_in.get(reverse("reports"), {"range": "90d"})
+    body = content_of(response)
     line = body.split('<p class="report-more small muted">', -1)[-1]
     targets = hrefs(line)
+    links = {link["label"]: link["url"] for link in response.context["extra_links"]}
 
-    assert "/reports/pulse/?range=90d" in targets
-    for metric in ("visceral_fat", "resting_metabolism", "impedance"):
-        assert f"/reports/composition/?range=90d&amp;metric={metric}" in line
-        assert f"/reports/composition/?range=90d&metric={metric}" in targets
-    assert "/readings/" in targets
-    for label in ("Pulse", "Visceral fat", "Resting metabolism", "Impedance", "All readings"):
+    assert list(links)[-1] == "All readings"
+    for code in METRICS:
+        if code in (PANEL, "body_weight", "systolic_bp", "diastolic_bp"):
+            assert str(METRIC_LABELS[code]) not in links
+            continue
+        if code in ("body_fat_pct", "skeletal_muscle_pct"):
+            continue
+        assert str(METRIC_LABELS[code]) in links
+        if code in ("visceral_fat", "resting_metabolism", "impedance"):
+            assert links[str(METRIC_LABELS[code])] == (
+                f"/reports/composition/?range=90d&metric={code}"
+            )
+        else:
+            assert links[str(METRIC_LABELS[code])] == f"/reports/{code}/?range=90d"
+    assert links["Pulse"] == "/reports/pulse/?range=90d"
+    for label in ("BMI", "Body water", "Fat mass", "Body temperature", "All readings"):
+        assert label in links
+    assert {link["url"] for link in response.context["extra_links"]} <= set(targets) | {
+        "/readings/"
+    }
+    for label in (str(METRIC_LABELS["bmi"]), str(METRIC_LABELS["body_temperature"])):
         assert f">{label}</a>" in line
 
 
@@ -1388,6 +1468,79 @@ def test_the_card_head_names_the_fixed_strip_not_the_toolbar_range(signed_in):
     assert response.context["range"]["label"] not in head
     assert "20 days with readings · 180 readings" in head
     assert "capped to the most recent" not in head
+
+
+def test_the_heatmap_still_renders_when_the_selected_range_holds_nothing(client, db):
+    user = get_user_model().objects.create_user(username="empty-window-strip")
+    today = timezone.localdate()
+    old = today - timedelta(days=10)
+    Measurement.objects.create(
+        owner=user,
+        metric="body_weight",
+        at=moment(old),
+        value=Decimal("72.0"),
+        unit="kg",
+        note="",
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("report_consistency"), {"range": "7d"})
+    body = content_of(response)
+    consistency = response.context["consistency"]
+    grid = heatmap_grid(body)
+    cells = [cell for week in consistency["weeks"] for cell in week["cells"]]
+    reading_day = [cell for cell in cells if cell["date"] == old]
+
+    assert response.context["range_empty"] is True
+    assert "No readings in" in body
+    assert consistency["has_heatmap"] is True
+    assert 'class="card report-card"' in body
+    assert grid.count('<div class="heatmap-col">') == HEATMAP_WEEKS
+    assert len(reading_day) == 1
+    assert reading_day[0]["dimmed"] is True
+    assert 'class="chart-note">Highlighted cells mark ' in body
+    assert [cell["level"] for cell in cells if cell["dimmed"]] and not [
+        cell for cell in cells if not cell["dimmed"] and cell["level"]
+    ]
+    assert "Readings per weekday" not in body
+    assert "Readings per week" not in body
+
+
+def test_a_range_ending_mid_week_in_the_past_dims_the_trailing_days(client, db):
+    user = get_user_model().objects.create_user(username="end-before-today")
+    today = timezone.localdate()
+    end = today - timedelta(days=7)
+    strip_end = end + timedelta(days=6 - end.weekday())
+    Measurement.objects.bulk_create(
+        [
+            measurement(user, "body_weight", moment(end - timedelta(days=offset)), 72.0)
+            for offset in (0, 3)
+        ]
+    )
+    client.force_login(user)
+
+    response = client.get(
+        reverse("report_consistency"),
+        {
+            "range": "custom",
+            "from": (today - timedelta(days=400)).isoformat(),
+            "to": end.isoformat(),
+        },
+    )
+    body = content_of(response)
+    consistency = response.context["consistency"]
+    cells = [cell for week in consistency["weeks"] for cell in week["cells"]]
+
+    assert response.context["range"]["start"] < consistency["weeks"][0]["cells"][0]["date"]
+    assert response.context["range"]["end"] == end
+    assert consistency["highlighted"] is True
+    assert [cell["date"] for cell in cells if cell["dimmed"]] == [
+        end + timedelta(days=offset) for offset in range(1, (strip_end - end).days + 1)
+    ]
+    assert not [cell for cell in cells if cell["date"] <= end and cell["dimmed"]]
+    assert heatmap_grid(body).count("is-dimmed") == (strip_end - end).days
+    assert 'class="chart-note">Highlighted cells mark ' in body
+    assert consistency["weeks"][-1]["cells"][-1]["date"] == strip_end
 
 
 def test_the_weekly_and_weekday_cards_still_follow_the_selected_range(signed_in):
@@ -2720,9 +2873,15 @@ def test_the_builders_return_the_whole_page_without_a_request(owner):
     assert context["urls"]["composition"] == "/reports/composition/?range=30d"
     assert [link["label"] for link in context["extra_links"]] == [
         "Pulse",
+        "BMI",
+        "Body water",
         "Visceral fat",
         "Resting metabolism",
         "Impedance",
+        "Fat mass",
+        "Average weight as reported",
+        "Average fat mass",
+        "Body temperature",
         "All readings",
     ]
     assert [item["key"] for item in context["report_nav"]] == [
