@@ -192,6 +192,62 @@ def test_example_secret_key_cannot_start_a_production_container():
     assert b"OMRON_SECRET_KEY" in result.stderr, result.stderr
 
 
+def test_the_license_is_the_verbatim_polyform_noncommercial_text():
+    text = read("LICENSE")
+    headings = [line[3:] for line in text.splitlines() if line.startswith("## ")]
+
+    assert text.splitlines()[0] == "# PolyForm Noncommercial License 1.0.0", (
+        "LICENSE: title line is not the PolyForm Noncommercial 1.0.0 one"
+    )
+    assert "<https://polyformproject.org/licenses/noncommercial/1.0.0>" in text, (
+        "LICENSE: the canonical polyformproject.org URL is missing"
+    )
+    assert headings == [
+        "Acceptance",
+        "Copyright License",
+        "Distribution License",
+        "Notices",
+        "Changes and New Works License",
+        "Patent License",
+        "Noncommercial Purposes",
+        "Personal Uses",
+        "Noncommercial Organizations",
+        "Fair Use",
+        "No Other Rights",
+        "Patent Defense",
+        "Violations",
+        "No Liability",
+        "Definitions",
+    ], f"LICENSE: section headings differ: {headings}"
+
+
+def test_the_notice_carries_the_trademark_disclaimer():
+    assert "not affiliated with, endorsed by or sponsored by OMRON" in read("NOTICE"), (
+        "NOTICE: the trademark disclaimer is missing"
+    )
+
+
+def test_the_security_policy_names_the_private_advisory_url():
+    assert "https://github.com/MartinWa/omron-data/security/advisories/new" in read(
+        "SECURITY.md"
+    ), "SECURITY.md: the private advisory URL is missing"
+
+
+PLACEHOLDER = re.compile(
+    r"\[\s*(?:full name|name|company|entity|title|date|signature|email|address|x)\s*\]",
+    re.IGNORECASE,
+)
+
+
+def test_the_cla_has_no_unfilled_placeholders():
+    text = read("CLA.md")
+    found = PLACEHOLDER.search(text)
+
+    assert found is None, f"CLA.md: unfilled placeholder {found.group(0)!r}"
+    assert "{{" not in text, "CLA.md: {{ template marker"
+    assert "}}" not in text, "CLA.md: }} template marker"
+
+
 def test_production_compose_passes_environment_names_without_values():
     entries = compose_environment()
 
