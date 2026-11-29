@@ -156,11 +156,13 @@ def test_a_long_export_keeps_only_the_newest_five_hundred_readings(client, alice
     content = client.get(reverse("import_preview")).content.decode()
 
     assert summary["readings_total"] == 1200
+    assert summary["readings_in_file"] == 1200
+    assert summary["readings_shown"] == 500
     assert len(summary["readings"]) == 500
     assert summary["readings"][0]["at"] == "2024-01-17 15:00"
     assert summary["readings"][-1]["at"] == "2024-01-10 17:00"
     assert "Showing the first 10 of 1200 readings." in content
-    assert "<summary>Show all 1200 readings</summary>" in content
+    assert "<summary>Show the first 500 of 1200 readings</summary>" in content
     assert content.count('<td class="muted nowrap">') == 500
 
 
@@ -454,6 +456,25 @@ def test_an_export_that_is_already_stored_offers_the_replay_checkbox(client, ali
     assert "This export was already imported." in content
     assert 'name="replay"' in content
     assert "fill gaps without replacing stored readings" in content
+
+
+@pytest.mark.django_db
+def test_an_export_that_is_already_stored_still_counts_the_readings_it_holds(client, alice):
+    client.force_login(alice)
+    upload(client)
+    confirm(client)
+
+    upload(client)
+    response = client.get(reverse("import_preview"))
+    summary = response.context["summary"]
+    content = response.content.decode()
+
+    assert summary["readings_total"] == 0
+    assert summary["counts"]["created"] == 0
+    assert summary["readings_in_file"] == 6
+    assert summary["readings_shown"] == 6
+    assert '<span class="badge">6</span>' in content
+    assert content.count('<td class="muted nowrap">') == 6
 
 
 @pytest.mark.django_db

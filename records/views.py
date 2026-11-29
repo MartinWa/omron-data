@@ -278,10 +278,13 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
     conflicts = [item for item in rejected if item.kind == CONFLICT]
     invalid = [item for item in rejected if item.kind == INVALID]
     ordered = sorted(readings, key=lambda reading: reading.at, reverse=True)
+    shown = ordered[:PREVIEW_READING_LIMIT]
     return {
         "file_name": file_name,
         "counts": {field: report[field] for field in REPORTED},
         "readings_total": report["readings"],
+        "readings_in_file": len(ordered),
+        "readings_shown": len(shown),
         "already_imported": (
             None if report["already_imported"] is None else _stamp(report["already_imported"])
         ),
@@ -292,7 +295,7 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
                 "unit": _unit(reading.metric),
                 "value": _decimal_text(reading.value),
             }
-            for reading in ordered[:PREVIEW_READING_LIMIT]
+            for reading in shown
         ],
         "conflicts": [
             {
