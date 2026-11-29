@@ -10,14 +10,14 @@ def account(db):
     return get_user_model().objects.create_user(username="alice", password=PASSWORD)
 
 
-def test_a_fresh_login_lands_on_the_dashboards(client, account):
+def test_a_fresh_login_lands_on_the_report_overview(client, account):
     response = client.post(
         reverse("login"),
         {"username": account.username, "password": PASSWORD},
     )
 
     assert response.status_code == 302
-    assert response.url == reverse("dashboards")
+    assert response.url == reverse("reports")
 
 
 def test_a_login_lands_on_the_page_asked_for_before_signing_in(client, account):

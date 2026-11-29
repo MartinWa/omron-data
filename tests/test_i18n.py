@@ -152,7 +152,7 @@ def test_a_swedish_page_translates_the_shell_and_the_page_copy(client, alice):
     body = with_language(client, SWEDISH).get(reverse("readings")).content.decode()
 
     assert "Mätningar" in body
-    assert "Instrumentpaneler" in body
+    assert "Rapporter" in body
     assert "Logga ut" in body
     assert '<span class="visually-hidden">Konto</span>' in body
     assert "Readings" not in body
@@ -204,7 +204,7 @@ def test_swedish_chart_geometry_keeps_decimal_points(client, alice):
     client.force_login(alice)
     body = (
         with_language(client, SWEDISH)
-        .get(reverse("dashboard_metric", kwargs={"metric": "blood_pressure"}), {"range": "all"})
+        .get(reverse("report_metric", kwargs={"metric": "blood_pressure"}), {"range": "all"})
         .content.decode()
     )
 

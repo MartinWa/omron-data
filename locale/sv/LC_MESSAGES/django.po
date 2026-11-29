@@ -245,6 +245,9 @@ msgstr ""
 "Välj din första export ovan: den tolkas och räknas på en förhandsgranskningssida innan något "
 "skrivs."
 
+msgid "Choosing a language reloads the page"
+msgstr "Sidan laddas om när du väljer språk"
+
 msgid "Clear"
 msgstr "Rensa"
 
@@ -325,11 +328,11 @@ msgstr "Daglig vikt och 7-dagarsmedel från %(period)s"
 msgid "Dark theme"
 msgstr "Mörkt tema"
 
-msgid "Dashboard sections"
-msgstr "Instrumentpanelsavsnitt"
+msgid "Report sections"
+msgstr "Rapportavsnitt"
 
-msgid "Dashboards"
-msgstr "Instrumentpaneler"
+msgid "Reports"
+msgstr "Rapporter"
 
 msgid "Date"
 msgstr "Datum"

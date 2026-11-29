@@ -136,7 +136,7 @@ Both probe endpoints are anonymous. `readyz` checks write access to the existing
 and verifies that migration history is complete and consistent. It answers `503` if either
 check fails. `healthz` answers independently of the database.
 `/admin/` exists for an administrator, and a staff account reaches it from *Admin* in the
-account menu. The pages a person uses are *Readings*, *Dashboards* and *Imports* in the
+account menu. The pages a person uses are *Readings*, *Reports* and *Imports* in the
 header; *Tokens*, the API reference and the language selector sit in the same account menu,
 behind the user-icon button at the right of the header.
 

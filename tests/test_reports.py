@@ -28,7 +28,7 @@ from records.reports import (
     nice_domain,
     nice_max,
     nice_step,
-    parse_dashboard_params,
+    parse_report_params,
     partial_buckets,
     resolve_range,
     thin_indexes,
@@ -257,8 +257,8 @@ def test_the_range_keys_offer_last_seven_days_first_and_custom_last():
     assert resolved["previous"] == {"start": date(2026, 1, 13), "end": date(2026, 1, 19)}
 
 
-def test_parse_dashboard_params_reads_from_and_to_as_iso_dates():
-    parsed = parse_dashboard_params(
+def test_parse_report_params_reads_from_and_to_as_iso_dates():
+    parsed = parse_report_params(
         {"range": "custom", "metric": "impedance", "from": "2026-01-05", "to": "2026-01-26"}
     )
 
@@ -267,12 +267,12 @@ def test_parse_dashboard_params_reads_from_and_to_as_iso_dates():
     assert parsed["from"] == date(2026, 1, 5)
     assert parsed["to"] == date(2026, 1, 26)
 
-    fallback = parse_dashboard_params({"range": "custom", "from": "not-a-date", "to": ""})
+    fallback = parse_report_params({"range": "custom", "from": "not-a-date", "to": ""})
     assert fallback["from"] is None
     assert fallback["to"] is None
     assert fallback["range"] == "custom"
 
-    assert parse_dashboard_params(None) == {
+    assert parse_report_params(None) == {
         "range": "30d",
         "metric": "body_fat_pct",
         "from": None,
