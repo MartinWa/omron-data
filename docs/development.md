@@ -467,11 +467,14 @@ for the pixels, then scale back down:
 | File | Page |
 | --- | --- |
 | `readings.png` | `/readings/`, the first screen |
-| `dashboards.png` | `/dashboards/?range=1y`, down to the end of the last card |
-| `blood-pressure.png` | `/dashboards/blood_pressure/?range=1y`, down to the end of the chart card |
+| `dashboards.png` | `/dashboards/?range=custom&from=2025-11-25&to=2026-11-25`, the whole page |
+| `blood-pressure.png` | `/dashboards/blood_pressure/?range=custom&from=2025-11-25&to=2026-11-25`, the chart card |
 | `import-preview.png` | `/imports/` with the held-back report chosen, then the preview |
 | `tokens.png` | `/tokens/` |
 | `api-docs.png` | `/api/v1/docs` |
+
+Name both window ends rather than asking for *1 year*: the reports end on 25 November 2026, so a
+relative range would show less data every month and nothing at all a year after capture.
 
 The two wordmarks are the header brand on the login page, rendered at a font size of 48 pixels
 against a transparent background and cropped to the glyphs, one per theme, so the README's
