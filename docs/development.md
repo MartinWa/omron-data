@@ -76,10 +76,14 @@ uv run python tools/compile_translations.py --check  # reports and writes nothin
 
 Run the compiler after `uv sync` and after every catalogue edit, then restart a running server so
 it reloads the new `.mo`. `--check` writes nothing and fails on a fuzzy, untranslated or
-placeholder-mismatched entry; CI runs it, and the build compiles the catalogue with the same
+placeholder-mismatched entry, on a plural entry missing one of the forms the catalogue's own
+`Plural-Forms` header requires, and on a translation that swaps a `%(name)s` placeholder for a
+`{name}` field; CI runs it, and the build compiles the catalogue with the same
 refusal. `tests/test_translations.py` extracts every marked message from the Python and the
-templates and fails when one has no Swedish translation, or when the catalogue carries an entry
-the source no longer marks, so adding a translated string means adding its entry to the `.po`. The
+templates and fails when one has no Swedish translation, when the catalogue carries an entry
+the source no longer marks, or when a `gettext` call takes its message from a variable, which
+would hide the string from the extraction. Adding a translated string means adding its entry to
+the `.po`. The
 suite compiles the catalogue into a temporary directory of its own, so `uv run pytest -q` renders
 Swedish from a clean checkout without a local `.mo`.
 

@@ -373,7 +373,8 @@ The interface is English and Swedish. The build copies `locale/` and
 `/app/locale/sv/LC_MESSAGES/django.mo`, which is what the read-only container serves from
 `LOCALE_PATHS`. A change to `locale/sv/LC_MESSAGES/django.po` therefore needs a rebuilt
 image, exactly like a stylesheet change, and the compiler refuses a fuzzy, untranslated or
-placeholder-mismatched entry, so an incomplete catalogue fails the build instead of
+placeholder-mismatched entry, and a plural entry that skips a form the catalogue's own
+`Plural-Forms` header requires, so an incomplete catalogue fails the build instead of
 shipping half a translation. GNU gettext is absent from the image: the `.po` is edited by
 hand and compiled with `polib` —
 [the catalogue workflow](development.md#language-and-the-swedish-catalogue).

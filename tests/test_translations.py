@@ -106,6 +106,27 @@ def test_the_catalogue_is_complete_and_clean():
     assert problems == []
 
 
+def test_every_gettext_call_passes_a_literal_message():
+    dynamic = []
+    for folder in SOURCES:
+        for path in (ROOT / folder).rglob("*.py"):
+            if "migrations" in path.parts:
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call) or not node.args:
+                    continue
+                name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+                if name not in PYTHON_CALLS:
+                    continue
+                for argument in node.args[:2]:
+                    literal = isinstance(argument, ast.Constant) and isinstance(argument.value, str)
+                    if not literal:
+                        dynamic.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+
+    assert dynamic == []
+
+
 def plural(msgid, msgid_plural, forms):
     entry = polib.POEntry(msgid=msgid, msgid_plural=msgid_plural)
     entry.msgstr_plural = forms
@@ -128,6 +149,49 @@ def test_the_compiler_rejects_a_plural_entry_that_skips_the_singular_form():
     entry = plural("%(days)s days", "%(days)s days", {1: "%(days)s dagar"})
 
     assert entry_problems(entry) == ["plural form 0 is missing"]
+
+
+def test_the_compiler_rejects_a_plural_entry_that_stops_at_the_singular_form():
+    entry = plural("%(day)s day", "%(days)s days", {0: "%(day)s dag"})
+
+    assert entry_problems(entry) == ["plural form 1 is missing"]
+
+
+def test_the_compiler_rejects_a_format_field_where_the_source_takes_a_percent_placeholder():
+    entry = plural(
+        "%(count)s reading", "%(count)s readings", {0: "{count} mätning", 1: "{count} mätningar"}
+    )
+
+    assert entry_problems(entry) == [
+        "plural form 0 has different placeholders",
+        "plural form 1 has different placeholders",
+    ]
+
+
+def test_the_compiler_asks_for_every_form_the_catalogue_header_declares(tmp_path):
+    source = tmp_path / "sv" / "LC_MESSAGES" / "django.po"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "\n".join(
+            [
+                'msgid ""',
+                'msgstr ""',
+                '"Content-Type: text/plain; charset=UTF-8\\n"',
+                '"Plural-Forms: nplurals=3; plural=(n == 1 ? 0 : n == 2 ? 1 : 2);\\n"',
+                "",
+                'msgid "{count} reading"',
+                'msgid_plural "{count} readings"',
+                'msgstr[0] "{count} mätning"',
+                'msgstr[1] "{count} mätningar"',
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    problems = catalogue_problems(source)
+
+    assert problems == [f"{source}: '{{count}} reading' is plural form 2 is missing"]
 
 
 def test_the_compiler_rejects_a_mistyped_braced_field():

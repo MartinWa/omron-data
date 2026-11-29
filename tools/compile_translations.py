@@ -15,24 +15,36 @@ import polib
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIR = ROOT / "locale"
 PLACEHOLDER = re.compile(r"%\((\w+)\)[sd]|%[sd]|\{(\w+)\}")
+PLURAL_COUNT = re.compile(r"nplurals\s*=\s*(\d+)")
+DEFAULT_PLURALS = 2
 
 
 def catalogue_paths() -> list[Path]:
     return sorted(SOURCE_DIR.glob("*/LC_MESSAGES/*.po"))
 
 
-def _placeholders(text: str) -> tuple[frozenset[str], int]:
+def _plural_forms(catalogue: polib.POFile) -> int:
+    match = PLURAL_COUNT.search(catalogue.metadata.get("Plural-Forms", ""))
+    if not match:
+        return DEFAULT_PLURALS
+    count = int(match.group(1))
+    return count if count > 0 else DEFAULT_PLURALS
+
+
+def _placeholders(text: str) -> tuple[frozenset[tuple[str, str]], int]:
     named = set()
     positional = 0
     for match in PLACEHOLDER.finditer(text):
-        if match.group(1) or match.group(2):
-            named.add(match.group(1) or match.group(2))
+        if match.group(1):
+            named.add(("%", match.group(1)))
+        elif match.group(2):
+            named.add(("{", match.group(2)))
         else:
             positional += 1
     return frozenset(named), positional
 
 
-def entry_problems(entry: polib.POEntry) -> list[str]:
+def entry_problems(entry: polib.POEntry, plurals: int = DEFAULT_PLURALS) -> list[str]:
     """Report every reason this entry cannot be compiled into the catalogue."""
     if entry.obsolete:
         return []
@@ -48,8 +60,13 @@ def entry_problems(entry: polib.POEntry) -> list[str]:
     forms = sorted(entry.msgstr_plural.items(), key=lambda item: int(item[0]))
     if not forms:
         reasons.append("no plural forms")
-    elif 0 not in {int(index) for index, _ in forms}:
-        reasons.append("plural form 0 is missing")
+    else:
+        required = set(range(plurals))
+        present = {int(index) for index, _ in forms}
+        for number in sorted(required - present):
+            reasons.append(f"plural form {number} is missing")
+        for number in sorted(present - required):
+            reasons.append(f"plural form {number} is unexpected")
     for index, text in forms:
         number = int(index)
         source = entry.msgid if number == 0 else entry.msgid_plural
@@ -62,11 +79,13 @@ def entry_problems(entry: polib.POEntry) -> list[str]:
 
 def catalogue_problems(source: Path) -> list[str]:
     catalogue = polib.pofile(str(source), check_for_duplicates=True)
+    plurals = _plural_forms(catalogue)
+    label = source.relative_to(ROOT) if source.is_relative_to(ROOT) else source
     problems = []
     for entry in catalogue:
-        reasons = entry_problems(entry)
+        reasons = entry_problems(entry, plurals)
         if reasons:
-            problems.append(f"{source.relative_to(ROOT)}: {entry.msgid!r} is {', '.join(reasons)}")
+            problems.append(f"{label}: {entry.msgid!r} is {', '.join(reasons)}")
     return problems
 
 
