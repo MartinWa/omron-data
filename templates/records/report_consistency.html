@@ -8,7 +8,6 @@
 {% endblock %}
 {% block content %}
 <div class="page-head report-head">
-  <p class="report-back"><a href="{{ reports_url }}">← {% translate "Reports" %}</a></p>
   <h1>{% translate "Consistency" %}</h1>
   {% if has_data %}
   <p class="lede">{{ lede }}</p>
@@ -54,7 +53,7 @@
             {% for week in consistency.weeks %}
             <div class="heatmap-col">
               {% for cell in week.cells %}
-              <span class="heat-cell{% if cell.level is None %} is-outside{% else %} level-{{ cell.level }}{% endif %}"{% if cell.title %} title="{{ cell.title }}"{% endif %}></span>
+              <span class="heat-cell{% if cell.level is None %} is-outside{% else %} level-{{ cell.level }}{% endif %}{% if cell.dimmed %} is-dimmed{% endif %}"{% if cell.title %} title="{{ cell.title }}"{% endif %}></span>
               {% endfor %}
             </div>
             {% endfor %}
@@ -66,6 +65,9 @@
       <span class="heat-legend" aria-hidden="true"><span class="heat-cell level-0"></span><span class="heat-cell level-1"></span><span class="heat-cell level-2"></span><span class="heat-cell level-3"></span></span>
       {% translate "Less" %} <span aria-hidden="true">→</span> {% translate "More" %}
     </p>
+    {% if consistency.highlighted %}
+    <p class="chart-note">{% blocktranslate trimmed with period=period_label %}Highlighted cells mark {{ period }}.{% endblocktranslate %}</p>
+    {% endif %}
     <details class="data-table" data-print-open>
       <summary>{% translate "Show the numbers" %}</summary>
       <div class="table-wrap">

@@ -27,7 +27,7 @@ else, and each person's history is their own.
 - Merge, never replace: each export is a window, so imports add to the history and skip
   what is already stored
 - Reports over the stored history, each section on its own page behind a sub-navigation:
-  overview with KPIs and extremes, blood pressure (with AHA-category coloured dots), weight,
+  an overview of numbers, blood pressure (with AHA-category coloured dots), weight,
   body composition and consistency, plus a drill-down per metric — drawn as inline SVG in either
   theme, with a title on every line, dot and bar that a pointer shows on hover and the arrow
   keys reach from the chart itself, printable, and each chart carries its numbers in a table
@@ -51,11 +51,12 @@ was taken as — [the readings page](docs/usage.md#the-readings-page).
 
 ![The readings page: the filter bar, then one card per event with a badge per group](docs/images/readings.png)
 
-The reports turn the same rows into numbers you can compare: KPIs and extremes on the
-overview, then a page per section with a chart and the readings behind it —
+The reports turn the same rows into numbers you can compare: last blood pressure, the weight
+and body-composition changes across the window and the last import on the landing overview,
+then a page per section with the chart and the readings behind it —
 [the reports pages](docs/usage.md#the-reports-pages).
 
-![The reports overview: six KPI cards, the range chips, four section cards and the extremes list](docs/images/reports.png)
+![The reports overview: the range chips, then cards of numbers for last blood pressure, the weight change, the body-fat and skeletal-muscle changes, and the last import](docs/images/reports.png)
 
 Each section opens its own report: a chart over the range you pick, the dashed weekly
 average drawn through it, a reference domain where the metric has one, and the readings in a
