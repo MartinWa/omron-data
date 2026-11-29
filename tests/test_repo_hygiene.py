@@ -227,8 +227,9 @@ def test_the_license_is_the_verbatim_polyform_noncommercial_text():
         "Definitions",
     ], f"LICENSE: section headings differ: {headings}"
     assert digest == POLYFORM_NONCOMMERCIAL_1_0_0_SHA256, (
-        "LICENSE: the text is not the verbatim PolyForm Noncommercial 1.0.0 one, "
-        f"which hashes to {POLYFORM_NONCOMMERCIAL_1_0_0_SHA256}"
+        "LICENSE: the stripped text is not the canonical PolyForm Noncommercial 1.0.0 "
+        "one published at polyformproject/polyform-licenses tag 1.0.0, whose sha256 is "
+        f"{POLYFORM_NONCOMMERCIAL_1_0_0_SHA256}"
     )
 
 

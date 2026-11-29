@@ -397,6 +397,9 @@ def test_the_readings_page_renders_the_panels_measurement_page_returns(client):
     assert {len(card) for card in shown} == {2, 3}, (
         "the fixture needs a panel without a pulse next to the complete ones"
     )
+    assert [len(CELL.findall(card)) for card in cards] == [len(card) for card in shown], (
+        "a card renders the same component row twice"
+    )
     assert [list(card) for card in shown] != [list(item) for item in returned], (
         "the fixture needs a panel whose components arrived in separate imports"
     )
