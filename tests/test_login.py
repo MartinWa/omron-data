@@ -25,7 +25,7 @@ def test_a_login_lands_on_the_page_asked_for_before_signing_in(client, account):
     gate = client.get(wanted)
     form = client.get(gate.url).content.decode()
     response = client.post(
-        gate.url,
+        reverse("login"),
         {"username": account.username, "password": PASSWORD, "next": wanted},
     )
 
