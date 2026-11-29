@@ -791,3 +791,23 @@ def test_a_placeholder_assignment_does_not_hide_a_real_one(tmp_path):
     notes.write_text(f"{placeholder} {real}\n", encoding="utf-8")
 
     assert content_violations([str(notes)]) == [f"{notes}:1: assigned secret"]
+
+
+def test_documentation_images_are_small_and_every_named_one_exists():
+    images = {path.name: path for path in (ROOT / "docs" / "images").glob("*.png")}
+    assert images, "docs/images/ holds no picture"
+
+    heavy = {
+        name: path.stat().st_size
+        for name, path in images.items()
+        if path.stat().st_size > 300 * 1024
+    }
+    assert heavy == {}, f"over the 300 KB budget: {heavy}"
+
+    named = set()
+    for page in ("README.md", "docs/usage.md"):
+        named |= set(re.findall(r"images/([A-Za-z0-9._-]+\.png)", read(page)))
+
+    assert named, "no documentation page shows a picture"
+    assert named - set(images) == set(), f"named but missing: {sorted(named - set(images))}"
+    assert set(images) - named == set(), f"present but unused: {sorted(set(images) - named)}"

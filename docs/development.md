@@ -213,8 +213,9 @@ page computes a coordinate, and no template does arithmetic.
 - Geometry is pure Python and stays finite: coordinates are rounded to two decimals, and a
   non-finite or missing value plots as `0` rather than `nan`.
 - A bucket that only partly overlaps the range carries a note in the dict, but only the
-  bucket that contains the range end and is still in progress (`end == today`,
-  `partial`/`in_progress`) renders as `bar-partial`; a bucket truncated by the range start
+  bucket that contains today and has not run out yet (`end == today` and its last day later
+  than that, `partial`/`in_progress`) renders as `bar-partial`; a week that ends today is
+  complete, and a bucket truncated by the range start
   keeps its `partial <bucket>, N of M days` note in the bar's `<title>` and table row yet
   renders solid. The note becomes the bar's `<title>`, which is how a partial period is
   explained without a legend.
@@ -426,6 +427,59 @@ A line that legitimately has to look like private data can opt out by carrying t
 directories are skipped entirely when the tree is walked.
 `tests/test_repo_hygiene.py` runs the same scan over the whole tree, so a commit that
 carries a real export fails the suite rather than the scanner alone.
+
+## Documentation screenshots
+
+`docs/images/` holds the pictures `README.md` and `usage.md` show. Every one of them comes
+from a synthetic history, never from an export: `tools/seed_demo.py` writes four reports with
+the headers, Swedish month names, decimal commas and overlapping windows of a real
+export, from a fixed seed, so the same files and the same pictures come back every time.
+
+```sh
+uv run python tools/seed_demo.py --out /tmp/omron-demo/reports
+export OMRON_DEBUG=true
+export OMRON_DB_PATH=/tmp/omron-demo/db.sqlite3
+export OMRON_SECRET_KEY="$(uv run python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+uv run python manage.py migrate
+```
+
+Import three of the four reports and hold one back: the preview in the documentation opens a
+file the ledger does not know yet, and that partly overlaps the stored history, so it shows
+new readings and skipped ones at once. A file that was already imported reports zero new
+readings and answers with a banner instead.
+
+```sh
+mkdir -p /tmp/omron-demo/imported
+cp /tmp/omron-demo/reports/*.csv /tmp/omron-demo/imported/
+rm "/tmp/omron-demo/imported/Rapport (20 juni 2025 – 14 januari 2026).csv"
+uv run python manage.py import_omron /tmp/omron-demo/imported --owner demo --create-user
+uv run python manage.py changepassword demo
+for name in laptop grafana phone; do
+  uv run python manage.py make_token --owner demo --name "$name"
+done
+uv run python manage.py collectstatic --noinput
+uv run python -m tools.serve
+```
+
+Sign in as `demo`, stay in the light theme, and capture at 1280 CSS pixels wide, twice that
+for the pixels, then scale back down:
+
+| File | Page |
+| --- | --- |
+| `readings.png` | `/readings/`, the first screen |
+| `dashboards.png` | `/dashboards/?range=1y`, down to the end of the last card |
+| `blood-pressure.png` | `/dashboards/blood_pressure/?range=1y`, down to the end of the chart card |
+| `import-preview.png` | `/imports/` with the held-back report chosen, then the preview |
+| `tokens.png` | `/tokens/` |
+| `api-docs.png` | `/api/v1/docs` |
+
+The two wordmarks are the header brand on the login page, rendered at a font size of 48 pixels
+against a transparent background and cropped to the glyphs, one per theme, so the README's
+`<picture>` element can swap them with `prefers-color-scheme`.
+
+Reduce a chart-heavy page to a 256-colour palette and keep every file under 300 KB.
+`tests/test_repo_hygiene.py` fails a heavier file, a picture that `README.md` or `usage.md` names
+but the directory does not hold, and a picture that nothing names.
 
 ## The test suite
 
