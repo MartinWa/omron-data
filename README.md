@@ -27,8 +27,8 @@ else, and each person's history is their own.
 - Merge, never replace: each export is a window, so imports add to the history and skip
   what is already stored
 - Reports over the stored history, each section on its own page behind a sub-navigation:
-  overview with KPIs and extremes, blood pressure (with AHA-category coloured dots), weight &
-  composition, and consistency, plus a drill-down per metric — drawn as inline SVG in either
+  overview with KPIs and extremes, blood pressure (with AHA-category coloured dots), weight,
+  body composition and consistency, plus a drill-down per metric — drawn as inline SVG in either
   theme, with a title on every line, dot and bar that a pointer shows on hover and the arrow
   keys reach from the chart itself, printable, and each chart carries its numbers in a table
 - English and Swedish interface, chosen in the account menu and kept in a cookie: display
@@ -59,8 +59,8 @@ overview, then a page per section with a chart and the readings behind it —
 
 Each section opens its own report: a chart over the range you pick, the dashed weekly
 average drawn through it, a reference domain where the metric has one, and the readings in a
-table under the chart — [blood pressure](docs/usage.md#the-reports-pages),
-[weight and composition](docs/usage.md#composition-display-domains) and consistency.
+table under the chart — [blood pressure](docs/usage.md#the-reports-pages), weight,
+[body composition](docs/usage.md#composition-display-domains) and consistency.
 
 ![The blood-pressure report: the systolic and diastolic chart, its two legend rows, the dashed averages and the AHA category of each dot](docs/images/blood-pressure.png)
 

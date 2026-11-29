@@ -19,8 +19,24 @@
     window.scrollTo(0, Number(saved) || 0);
   }
 
-  document.addEventListener("DOMContentLoaded", restore);
-  window.addEventListener("pageshow", restore);
+  function revealCurrent() {
+    const rows = document.querySelectorAll(".segmented");
+    for (const row of rows) {
+      if (row.scrollWidth <= row.clientWidth) continue;
+      const current = row.querySelector(".segmented-item.is-current");
+      if (!current) continue;
+      const offset = current.getBoundingClientRect().left - row.getBoundingClientRect().left;
+      row.scrollLeft += offset - (row.clientWidth - current.offsetWidth) / 2;
+    }
+  }
+
+  function settle() {
+    revealCurrent();
+    restore();
+  }
+
+  document.addEventListener("DOMContentLoaded", settle);
+  window.addEventListener("pageshow", settle);
 
   const popover = document.getElementById("custom-range-popover");
   const popoverButton = document.querySelector('button[popovertarget="custom-range-popover"]');

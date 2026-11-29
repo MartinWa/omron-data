@@ -1832,27 +1832,27 @@ def _extremes_card(series, resolved):
 REPORT_NAV_ITEMS = (
     ("overview", gettext_lazy("Overview"), "reports"),
     ("blood_pressure", METRIC_LABELS["blood_pressure"], "report_metric"),
-    ("weight", gettext_lazy("Weight & composition"), "report_weight"),
+    ("weight", gettext_lazy("Weight"), "report_weight"),
+    ("composition", gettext_lazy("Body composition"), "report_composition"),
     ("consistency", gettext_lazy("Consistency"), "report_consistency"),
 )
 
 
-def _report_nav(parsed, active):
-    query = {
-        **_range_query(parsed["range"], parsed["from"], parsed["to"]),
-        "metric": parsed["metric"],
-    }
+def _report_nav(parsed, active, composition_metric):
+    query = _range_query(parsed["range"], parsed["from"], parsed["to"])
     items = []
     for key, label, name in REPORT_NAV_ITEMS:
         if name == "report_metric":
             path = reverse("report_metric", kwargs={"metric": PANEL})
         else:
             path = reverse(name)
+        carries_metric = key == "composition" and composition_metric
+        item_query = {**query, "metric": composition_metric} if carries_metric else query
         items.append(
             {
                 "key": key,
                 "label": str(label),
-                "url": filtered_url(path, query),
+                "url": filtered_url(path, item_query),
                 "current": key == active,
             }
         )
@@ -1862,8 +1862,10 @@ def _report_nav(parsed, active):
 def _nav_active_for_metric(metric):
     if metric == PANEL:
         return "blood_pressure"
-    if metric == "body_weight" or metric in COMPOSITION_METRICS:
+    if metric == "body_weight":
         return "weight"
+    if metric in COMPOSITION_METRICS:
+        return "composition"
     return ""
 
 
@@ -1882,22 +1884,23 @@ def _report_scaffold(owner, params, today, active):
         else None
     )
     custom_from, custom_to = _toolbar_dates(resolved, today)
+    query_metric = "" if params is None else str(params.get("metric") or "").strip()
     context = {
         "has_data": earliest is not None,
         "today": today,
         "range_key": parsed["range"],
         "metric": parsed["metric"],
-        "query_metric": "" if params is None else str(params.get("metric") or "").strip(),
+        "query_metric": query_metric,
         "custom_from": custom_from,
         "custom_to": custom_to,
         "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
         "metric_options": _composition_options(parsed["metric"]),
-        "report_nav": _report_nav(parsed, active),
+        "report_nav": _report_nav(parsed, active, parsed["metric"] if query_metric else ""),
         "reports_url": filtered_url(
             reverse("reports"),
             {
                 **_range_query(parsed["range"], parsed["from"], parsed["to"]),
-                "metric": parsed["metric"],
+                "metric": parsed["metric"] if query_metric else "",
             },
         ),
     }
@@ -1934,7 +1937,19 @@ def _latest_window_pair(series, start, end):
     return None
 
 
-def _section_cards(context, pair, weight_text):
+def _latest_composition(series, start, end):
+    for code in COMPOSITION_METRICS:
+        points = _in_window(series.get(code, []), start, end)
+        if points:
+            return (
+                code,
+                str(METRIC_LABELS[code]).lower(),
+                _metric_value_text(METRICS[code].unit, points[-1]["value"]),
+            )
+    return None
+
+
+def _section_cards(context, pair, weight_text, composition_text):
     nav = {item["key"]: item for item in context["report_nav"]}
     kpis = {card["key"]: card for card in context["kpis"]}
     if pair is not None:
@@ -1950,6 +1965,26 @@ def _section_cards(context, pair, weight_text):
         bp_extra_class = ""
     total = context["readings_total"]
     weight_has_points = weight_text is not None
+    if composition_text is not None:
+        code, metric, value = composition_text
+        composition_summary = gettext("Latest %(metric)s %(value)s") % {
+            "metric": metric,
+            "value": value,
+        }
+        composition_url = filtered_url(
+            reverse("report_composition"),
+            {
+                **_range_query(
+                    context["range"]["key"], context["range"]["start"], context["range"]["end"]
+                ),
+                "metric": code,
+            },
+        )
+    else:
+        composition_summary = gettext("No body composition readings in %(period)s") % {
+            "period": context["period_label"]
+        }
+        composition_url = nav["composition"]["url"]
     if weight_has_points:
         weight_summary = gettext("Latest %(weight)s") % {"weight": weight_text}
     else:
@@ -1972,16 +2007,25 @@ def _section_cards(context, pair, weight_text):
         },
         {
             "key": "weight",
-            "label": gettext("Weight & composition"),
+            "label": gettext("Weight"),
             "url": nav["weight"]["url"],
             "blurb": gettext(
-                "Daily weigh-ins with the 7-day rolling average, "
-                "plus body fat and skeletal muscle on one chart, "
-                "or one other composition metric at a time."
+                "Daily weigh-ins with the 7-day rolling average and the readings behind them."
             ),
             "summary": weight_summary,
             "delta": kpis["weight"]["delta"] if weight_has_points else None,
-            "cta": gettext("Open weight & composition"),
+            "cta": gettext("Open weight"),
+        },
+        {
+            "key": "composition",
+            "label": gettext("Body composition"),
+            "url": composition_url,
+            "blurb": gettext(
+                "Body fat and skeletal muscle on one chart, "
+                "or one other composition metric at a time."
+            ),
+            "summary": composition_summary,
+            "cta": gettext("Open body composition"),
         },
         {
             "key": "consistency",
@@ -2009,11 +2053,12 @@ def build_reports(owner, params, today):
     end = resolved["end"]
     weights = _in_window(series.get("body_weight", []), start, end)
     weight_text = _kg_text(weights[-1]["value"]) if weights else None
+    composition_text = _latest_composition(series, start, end)
     context.update(
         {
             "extremes": _extremes_card(series, resolved),
             "sections": _section_cards(
-                context, _latest_window_pair(series, start, end), weight_text
+                context, _latest_window_pair(series, start, end), weight_text, composition_text
             ),
         }
     )
@@ -2021,13 +2066,25 @@ def build_reports(owner, params, today):
 
 
 def build_report_weight(owner, params, today):
-    context, parsed, resolved, series = _report_scaffold(owner, params, today, "weight")
+    context, _, resolved, series = _report_scaffold(owner, params, today, "weight")
     if resolved is None:
         return context
     context.update(
         {
             "lede": reports_lede(context, last_reading=True),
             "weight": _weight_card(series, resolved),
+        }
+    )
+    return context
+
+
+def build_report_composition(owner, params, today):
+    context, parsed, resolved, series = _report_scaffold(owner, params, today, "composition")
+    if resolved is None:
+        return context
+    context.update(
+        {
+            "lede": reports_lede(context, last_reading=True),
             "composition": _composition_card(series, parsed["metric"], resolved),
         }
     )
@@ -2164,18 +2221,23 @@ def build_metric_report(owner, metric, params, today):
             )
         rows.append(row)
     custom_from, custom_to = _toolbar_dates(resolved, today)
+    query_metric = "" if params is None else str(params.get("metric") or "").strip()
     return {
         "has_data": earliest is not None,
         "metric": metric,
         "metric_label": label,
         "unit": unit,
         "range_key": parsed["range"],
-        "query_metric": "" if params is None else str(params.get("metric") or "").strip(),
+        "query_metric": query_metric,
         "custom_from": custom_from,
         "custom_to": custom_to,
         "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
         "metric_options": _composition_options(parsed["metric"]),
-        "report_nav": _report_nav(parsed, _nav_active_for_metric(metric)),
+        "report_nav": _report_nav(
+            parsed,
+            _nav_active_for_metric(metric),
+            metric if metric in COMPOSITION_METRICS else "",
+        ),
         "range": resolved,
         "period_label": resolved["label"],
         "lede": metric_lede(resolved["label"], len(points), unit),
@@ -2184,7 +2246,7 @@ def build_metric_report(owner, metric, params, today):
             reverse("reports"),
             {
                 **_range_query(parsed["range"], parsed["from"], parsed["to"]),
-                "metric": parsed["metric"],
+                "metric": metric if metric in COMPOSITION_METRICS else "",
             },
         ),
         "chart": chart,

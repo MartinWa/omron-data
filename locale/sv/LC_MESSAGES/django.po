@@ -201,6 +201,11 @@ msgstr ""
 "Kroppsfett och skelettmuskel är båda procentandelar och delar därför en axel; en procentandel "
 "delar aldrig axel med ett kilogram."
 
+msgid ""
+"Body fat and skeletal muscle on one chart, or one other composition metric at a time."
+msgstr ""
+"Kroppsfett och skelettmuskel i ett diagram, eller ett annat sammansättningsmått i taget."
+
 msgid "Body fat and skeletal muscle per reading for %(period)s"
 msgstr "Kroppsfett och skelettmuskel per mätning för %(period)s"
 
@@ -302,19 +307,8 @@ msgstr "Anpassat"
 msgid "Daily readings"
 msgstr "Dagliga mätningar"
 
-msgid ""
-"Daily weigh-ins with the 7-day rolling average, plus body fat and skeletal muscle on one "
-"chart, or one other composition metric at a time."
-msgstr ""
-"Dagliga invägningar med 7-dagars glidande medelvärde, plus kroppsfett och skelettmuskel i ett "
-"diagram, eller ett annat sammansättningsmått i taget."
-
-msgid ""
-"Daily weigh-ins, body fat and skeletal muscle on one chart, and the other composition metrics "
-"one at a time."
-msgstr ""
-"Dagliga invägningar, kroppsfett och skelettmuskel i ett diagram, och de övriga "
-"sammansättningsmåtten ett i taget."
+msgid "Daily weigh-ins with the 7-day rolling average and the readings behind them."
+msgstr "Dagliga invägningar med 7-dagars medelvärde och mätningarna bakom dem."
 
 msgid "Daily weight"
 msgstr "Daglig vikt"
@@ -327,6 +321,25 @@ msgstr "Daglig vikt och 7-dagarsmedel från %(period)s"
 
 msgid "Dark theme"
 msgstr "Mörkt tema"
+
+msgid "Import an OMRON connect CSV export to see body composition here."
+msgstr "Importera en CSV-export från OMRON connect för att se kroppssammansättningen här."
+
+msgid "Import an OMRON connect CSV export to see weight here."
+msgstr "Importera en CSV-export från OMRON connect för att se vikten här."
+
+msgid "Latest %(metric)s %(value)s"
+msgstr "Senaste %(metric)s %(value)s"
+
+
+msgid "No body composition readings in %(period)s"
+msgstr "Inga kroppssammansättningsmätningar i %(period)s"
+
+msgid "Open body composition"
+msgstr "Öppna kroppssammansättningen"
+
+msgid "Open weight"
+msgstr "Öppna vikten"
 
 msgid "Report sections"
 msgstr "Rapportavsnitt"
@@ -469,9 +482,6 @@ msgid ""
 msgstr ""
 "Importera en CSV-export från OMRON connect för att se diagram för blodtryck, vikt och "
 "sammansättning här."
-
-msgid "Import an OMRON connect CSV export to see weight and composition here."
-msgstr "Importera en CSV-export från OMRON connect för att se vikt och sammansättning här."
 
 msgid "Import an OMRON connect CSV export to see your consistency here."
 msgstr "Importera en CSV-export från OMRON connect för att se din kontinuitet här."
@@ -681,9 +691,6 @@ msgstr "Öppna appen OMRON connect och parkoppla din blodtrycksmätare eller vå
 
 msgid "Open the blood-pressure page"
 msgstr "Öppna blodtryckssidan"
-
-msgid "Open weight & composition"
-msgstr "Öppna vikt och sammansättning"
 
 msgid "Optional. Leave empty for a token that does not expire on its own."
 msgstr "Valfritt. Lämna tomt för en token som inte går ut av sig själv."
@@ -1073,9 +1080,6 @@ msgstr "Invägning"
 msgid "Weight"
 msgstr "Vikt"
 
-msgid "Weight & composition"
-msgstr "Vikt och sammansättning"
-
 msgid "Weight change"
 msgstr "Viktförändring"
 
@@ -1294,3 +1298,4 @@ msgid "based on %(count)s reading"
 msgid_plural "based on %(count)s readings"
 msgstr[0] "baserat på %(count)s mätning"
 msgstr[1] "baserat på %(count)s mätningar"
+

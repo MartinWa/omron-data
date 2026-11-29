@@ -15,6 +15,7 @@ from django.db.models import F, FloatField, Func, Window
 from django.db.models.functions import Lag
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext
@@ -39,18 +40,23 @@ from .queries import (
     panel_rows,
 )
 from .reports import (
+    COMPOSITION_METRICS,
     METRIC_LABELS,
     _day_start,
     build_metric_report,
+    build_report_composition,
     build_report_consistency,
     build_report_weight,
     build_reports,
+    filtered_url,
 )
 from .templatetags.formatting import num
 from .tokens import issue
 
 PAGE_SIZE = 25
 IMPORTS_PAGE_SIZE = 25
+COMPOSITION_METRIC_COOKIE = "omron_composition_metric"
+YEAR_IN_SECONDS = 365 * 24 * 60 * 60
 WARNING_ROW_LIMIT = 10
 PREVIEW_READING_LIMIT = 500
 PENDING_IMPORT_KEY = "pending_import"
@@ -276,11 +282,36 @@ def reports(request):
 
 @login_required
 def report_weight(request):
+    if request.GET.get("metric") in COMPOSITION_METRICS:
+        return redirect(filtered_url(reverse("report_composition"), request.GET))
     return render(
         request,
         "records/report_weight.html",
         build_report_weight(request.user, request.GET, timezone.localdate()),
     )
+
+
+@login_required
+def report_composition(request):
+    params = request.GET.copy()
+    if params.get("metric") not in COMPOSITION_METRICS:
+        remembered = request.COOKIES.get(COMPOSITION_METRIC_COOKIE)
+        if remembered in COMPOSITION_METRICS:
+            params["metric"] = remembered
+    context = build_report_composition(request.user, params, timezone.localdate())
+    response = render(request, "records/report_composition.html", context)
+    chosen = context.get("metric")
+    if chosen in COMPOSITION_METRICS:
+        response.set_cookie(
+            COMPOSITION_METRIC_COOKIE,
+            chosen,
+            max_age=YEAR_IN_SECONDS,
+            path="/",
+            samesite="Lax",
+            secure=not settings.DEBUG,
+            httponly=True,
+        )
+    return response
 
 
 @login_required
