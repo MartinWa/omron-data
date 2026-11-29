@@ -1,3 +1,4 @@
+import hashlib
 import os
 import re
 import subprocess
@@ -192,9 +193,15 @@ def test_example_secret_key_cannot_start_a_production_container():
     assert b"OMRON_SECRET_KEY" in result.stderr, result.stderr
 
 
+POLYFORM_NONCOMMERCIAL_1_0_0_SHA256 = (
+    "df23779e856a6e0136819f4072e903a9edcd091cbe4526e59e0fa6c4ec44bdd1"
+)
+
+
 def test_the_license_is_the_verbatim_polyform_noncommercial_text():
     text = read("LICENSE")
     headings = [line[3:] for line in text.splitlines() if line.startswith("## ")]
+    digest = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
 
     assert text.splitlines()[0] == "# PolyForm Noncommercial License 1.0.0", (
         "LICENSE: title line is not the PolyForm Noncommercial 1.0.0 one"
@@ -219,6 +226,10 @@ def test_the_license_is_the_verbatim_polyform_noncommercial_text():
         "No Liability",
         "Definitions",
     ], f"LICENSE: section headings differ: {headings}"
+    assert digest == POLYFORM_NONCOMMERCIAL_1_0_0_SHA256, (
+        "LICENSE: the text is not the verbatim PolyForm Noncommercial 1.0.0 one, "
+        f"which hashes to {POLYFORM_NONCOMMERCIAL_1_0_0_SHA256}"
+    )
 
 
 def test_the_notice_carries_the_trademark_disclaimer():
