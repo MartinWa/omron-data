@@ -38,11 +38,11 @@ that browser. The choice is stored in the browser only, not on the account.
 
 The interface is in English and Swedish as well, and the two are chosen in the account
 menu. A first visit is English whatever the browser's `Accept-Language` asks for, and only
-the selector changes it: picking a language takes effect at once, without a confirm button,
-and the page you are on, query string and all, survives the switch, so filters, the page
-number and a custom date range stay.
-A browser without the JavaScript that submits on selection keeps the *Change* button
-instead. The choice is stored in the
+the selector changes it: picking a language takes effect at once, and the menu warns in a line
+under the selector that the page reloads. The switch keeps the page you are on, query string
+and all, so filters, the page number and a custom date range survive. A browser that cannot
+submit the selector on its own — without JavaScript, or without `requestSubmit` — keeps the
+*Change* button instead. The choice is stored in the
 `django_language` cookie for that browser, not on the account, and a cookie that names a
 language the site does not offer is read as English. The login page follows the
 language that browser last chose. Display numbers follow the language — `1 234,5` and

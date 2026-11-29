@@ -245,6 +245,9 @@ msgstr ""
 "Välj din första export ovan: den tolkas och räknas på en förhandsgranskningssida innan något "
 "skrivs."
 
+msgid "Choosing a language reloads the page"
+msgstr "Sidan laddas om när du väljer språk"
+
 msgid "Clear"
 msgstr "Rensa"
 

@@ -62,10 +62,11 @@
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
             <label class="language-label" for="language-select">{% translate "Language" %}</label>
-            <select id="language-select" name="language" data-language-select>
+            <select id="language-select" name="language" data-language-select aria-describedby="language-hint">
               {% for code, name in LANGUAGES %}<option value="{{ code }}" lang="{{ code }}"{% if code == LANGUAGE_CODE %} selected{% endif %}>{{ name }}</option>{% endfor %}
             </select>
             <button class="btn btn-ghost btn-sm" type="submit">{% translate "Change" %}</button>
+            <p class="language-hint" id="language-hint" data-language-hint hidden>{% translate "Choosing a language reloads the page" %}</p>
           </form>
           {% endif %}
           <form class="logout" action="{% url 'logout' %}" method="post">
