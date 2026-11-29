@@ -373,8 +373,11 @@ page computes a coordinate, and no template does arithmetic.
   the three single-metric pills), the
   `report_nav` sub-navigation (whose links keep `range` — and, for a custom range, `from`/`to` —
   via `filtered_url` and `_range_query`; only the *Body composition* item carries `metric`, because
-  a metric on the weight address is what the redirect below answers),
-  the back link and the window bookkeeping. Each of the six report templates loads
+  a metric on the weight address is what the redirect below answers, and only when the page's own
+  address carried one, so the remembered metric in the cookie is not overridden),
+  the back link (which likewise passes `metric` only when the page's address or its own path had
+  one, so the overview's *Body composition* link still falls back to the cookie) and the window
+  bookkeeping. Each of the six report templates loads
   `records/print.js` and `records/scroll.js` in its `{% block scripts %}`; `scroll.js` stores
   `window.scrollY` under `omron-scroll:<pathname>` in `sessionStorage` when a link to the same
   path is clicked and restores it on `DOMContentLoaded`/`pageshow`, so switching range pills

@@ -1900,7 +1900,7 @@ def _report_scaffold(owner, params, today, active):
             reverse("reports"),
             {
                 **_range_query(parsed["range"], parsed["from"], parsed["to"]),
-                "metric": parsed["metric"],
+                "metric": parsed["metric"] if query_metric else "",
             },
         ),
     }
@@ -2246,7 +2246,7 @@ def build_metric_report(owner, metric, params, today):
             reverse("reports"),
             {
                 **_range_query(parsed["range"], parsed["from"], parsed["to"]),
-                "metric": parsed["metric"],
+                "metric": metric if metric in COMPOSITION_METRICS else "",
             },
         ),
         "chart": chart,

@@ -2035,6 +2035,26 @@ def test_a_remembered_metric_comes_back_without_a_metric_in_the_url(signed_in):
     assert 'href="/reports/composition/?range=30d&amp;metric=impedance"' in nav
 
 
+def test_the_weight_back_link_does_not_hand_its_default_metric_to_the_overview(signed_in):
+    signed_in.get(reverse("report_composition"), {"range": "30d", "metric": "impedance"})
+    weight = signed_in.get(reverse("report_weight"), {"range": "30d"})
+    back = content_of(weight).split('class="report-back"', 1)[1].split("</p>", 1)[0]
+    overview = signed_in.get(reverse("reports"), {"range": "30d"})
+    nav = content_of(overview).split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
+
+    assert 'href="/reports/?range=30d"' in back
+    assert 'href="/reports/composition/?range=30d"' in nav
+
+
+def test_the_back_link_keeps_a_metric_the_address_supplied(signed_in):
+    response = signed_in.get(
+        reverse("report_composition"), {"range": "30d", "metric": "visceral_fat"}
+    )
+    back = content_of(response).split('class="report-back"', 1)[1].split("</p>", 1)[0]
+
+    assert 'href="/reports/?range=30d&amp;metric=visceral_fat"' in back
+
+
 def test_an_explicit_metric_wins_over_the_cookie(signed_in):
     signed_in.get(reverse("report_composition"), {"range": "30d", "metric": "impedance"})
     response = signed_in.get(
@@ -2598,7 +2618,7 @@ def test_the_builders_return_the_whole_page_without_a_request(owner):
     drill = build_metric_report(owner, "body_weight", {"range": "all"}, today)
     assert drill["metric_label"] == "Weight"
     assert drill["rows"]
-    assert drill["reports_url"] == "/reports/?range=all&metric=body_fat_pct"
+    assert drill["reports_url"] == "/reports/?range=all"
     assert drill["report_nav"][2]["current"] is True
     assert [line["label"] for line in drill["chart"]["lines"]] == [
         "Daily weight",
