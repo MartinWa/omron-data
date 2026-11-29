@@ -1838,7 +1838,7 @@ REPORT_NAV_ITEMS = (
 )
 
 
-def _report_nav(parsed, active):
+def _report_nav(parsed, active, composition_metric):
     query = _range_query(parsed["range"], parsed["from"], parsed["to"])
     items = []
     for key, label, name in REPORT_NAV_ITEMS:
@@ -1846,7 +1846,8 @@ def _report_nav(parsed, active):
             path = reverse("report_metric", kwargs={"metric": PANEL})
         else:
             path = reverse(name)
-        item_query = {**query, "metric": parsed["metric"]} if key == "composition" else query
+        carries_metric = key == "composition" and composition_metric
+        item_query = {**query, "metric": composition_metric} if carries_metric else query
         items.append(
             {
                 "key": key,
@@ -1883,17 +1884,18 @@ def _report_scaffold(owner, params, today, active):
         else None
     )
     custom_from, custom_to = _toolbar_dates(resolved, today)
+    query_metric = "" if params is None else str(params.get("metric") or "").strip()
     context = {
         "has_data": earliest is not None,
         "today": today,
         "range_key": parsed["range"],
         "metric": parsed["metric"],
-        "query_metric": "" if params is None else str(params.get("metric") or "").strip(),
+        "query_metric": query_metric,
         "custom_from": custom_from,
         "custom_to": custom_to,
         "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
         "metric_options": _composition_options(parsed["metric"]),
-        "report_nav": _report_nav(parsed, active),
+        "report_nav": _report_nav(parsed, active, parsed["metric"] if query_metric else ""),
         "reports_url": filtered_url(
             reverse("reports"),
             {
@@ -1939,8 +1941,10 @@ def _latest_composition(series, start, end):
     for code in COMPOSITION_METRICS:
         points = _in_window(series.get(code, []), start, end)
         if points:
-            return str(METRIC_LABELS[code]).lower(), _metric_value_text(
-                METRICS[code].unit, points[-1]["value"]
+            return (
+                code,
+                str(METRIC_LABELS[code]).lower(),
+                _metric_value_text(METRICS[code].unit, points[-1]["value"]),
             )
     return None
 
@@ -1962,15 +1966,25 @@ def _section_cards(context, pair, weight_text, composition_text):
     total = context["readings_total"]
     weight_has_points = weight_text is not None
     if composition_text is not None:
-        metric, value = composition_text
+        code, metric, value = composition_text
         composition_summary = gettext("Latest %(metric)s %(value)s") % {
             "metric": metric,
             "value": value,
         }
+        composition_url = filtered_url(
+            reverse("report_composition"),
+            {
+                **_range_query(
+                    context["range"]["key"], context["range"]["start"], context["range"]["end"]
+                ),
+                "metric": code,
+            },
+        )
     else:
         composition_summary = gettext("No body composition readings in %(period)s") % {
             "period": context["period_label"]
         }
+        composition_url = nav["composition"]["url"]
     if weight_has_points:
         weight_summary = gettext("Latest %(weight)s") % {"weight": weight_text}
     else:
@@ -2005,7 +2019,7 @@ def _section_cards(context, pair, weight_text, composition_text):
         {
             "key": "composition",
             "label": gettext("Body composition"),
-            "url": nav["composition"]["url"],
+            "url": composition_url,
             "blurb": gettext(
                 "Body fat and skeletal muscle on one chart, "
                 "or one other composition metric at a time."
@@ -2207,18 +2221,23 @@ def build_metric_report(owner, metric, params, today):
             )
         rows.append(row)
     custom_from, custom_to = _toolbar_dates(resolved, today)
+    query_metric = "" if params is None else str(params.get("metric") or "").strip()
     return {
         "has_data": earliest is not None,
         "metric": metric,
         "metric_label": label,
         "unit": unit,
         "range_key": parsed["range"],
-        "query_metric": "" if params is None else str(params.get("metric") or "").strip(),
+        "query_metric": query_metric,
         "custom_from": custom_from,
         "custom_to": custom_to,
         "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
         "metric_options": _composition_options(parsed["metric"]),
-        "report_nav": _report_nav(parsed, _nav_active_for_metric(metric)),
+        "report_nav": _report_nav(
+            parsed,
+            _nav_active_for_metric(metric),
+            metric if metric in COMPOSITION_METRICS else "",
+        ),
         "range": resolved,
         "period_label": resolved["label"],
         "lede": metric_lede(resolved["label"], len(points), unit),

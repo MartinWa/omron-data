@@ -371,8 +371,9 @@ page computes a coordinate, and no template does arithmetic.
   composition switcher (`COMPOSITION_SWITCHER`: one *Body fat & muscle* pill for the
   `COMBINED_COMPOSITION` pair, marked current for either of its two `?metric=` values, plus
   the three single-metric pills), the
-  `report_nav` sub-navigation (whose links keep `range` and
-  `metric` — and, for a custom range, `from`/`to` — via `filtered_url` and `_range_query`),
+  `report_nav` sub-navigation (whose links keep `range` — and, for a custom range, `from`/`to` —
+  via `filtered_url` and `_range_query`; only the *Body composition* item carries `metric`, because
+  a metric on the weight address is what the redirect below answers),
   the back link and the window bookkeeping. Each of the six report templates loads
   `records/print.js` and `records/scroll.js` in its `{% block scripts %}`; `scroll.js` stores
   `window.scrollY` under `omron-scroll:<pathname>` in `sessionStorage` when a link to the same
@@ -388,7 +389,12 @@ page computes a coordinate, and no template does arithmetic.
   special-cased to the blood-pressure panel page, and `body_weight` gets a second,
   `series-2 avg` 7-day-average line with a legend and an `average` column) assemble the whole
   page context without a request object, so a page test and a shell check can call them
-  directly. The overview's `build_reports` stays light: it computes only the KPI cards, the
+  directly. `report_weight` answers a request whose `metric` is a composition metric with a
+  redirect to `report_composition`, keeping the window and the metric, so a link written before
+  the two pages were split still finds its chart; `report_composition` remembers the chosen
+  metric in the `omron_composition_metric` cookie (a year, `httponly`, `Lax`, secure except in
+  development) and uses it when the URL carries none, so leaving the page and coming back shows
+  the same chart. The overview's `build_reports` stays light: it computes only the KPI cards, the
   section summary cards (from the in-window latest BP pair and latest weight) and the extremes
   list — no chart dicts. `last_reading_days` is measured against the real `today`, not the
   range end, so a historical custom range reports the true age. The readings view reuses the

@@ -262,10 +262,13 @@ def test_the_sub_nav_lists_the_five_sections_and_marks_the_active_one(signed_in)
             assert len(marked) == 1
             assert marked[0][1] == active
         queries = {urlparse(href).path: query_of(href) for href in hrefs(nav)}
-        assert queries.pop("/reports/composition/") == {
-            "range": ["90d"],
-            "metric": ["body_fat_pct"],
-        }
+        drilled = {
+            reverse("report_metric", kwargs={"metric": "body_fat_pct"}): "body_fat_pct",
+            reverse("report_metric", kwargs={"metric": "visceral_fat"}): "visceral_fat",
+        }.get(page)
+        assert queries.pop("/reports/composition/") == (
+            {"range": ["90d"], "metric": [drilled]} if drilled else {"range": ["90d"]}
+        )
         assert set(queries) == {
             "/reports/",
             "/reports/blood_pressure/",
@@ -310,7 +313,8 @@ def test_the_section_nav_switches_between_the_weight_and_composition_pages(signe
     assert weight.status_code == 200
     assert weight.context["range_key"] == "1y"
     assert current == [("/reports/weight/?range=1y", "Weight")]
-    assert 'href="/reports/composition/?range=1y&amp;metric=body_fat_pct"' in weight_nav
+    assert 'href="/reports/composition/?range=1y"' in weight_nav
+    assert "metric=" not in weight_nav
 
 
 def test_the_section_nav_keeps_a_custom_window_on_every_item(signed_in):
@@ -558,6 +562,11 @@ def test_the_overview_says_when_a_window_holds_no_composition_readings(client, d
         f"No body composition readings in {response.context['period_label']}"
     )
     assert "No body composition readings in" in content_of(response)
+    assert sections["composition"]["url"] == response.context["report_nav"][3]["url"]
+    assert sections["composition"]["url"] == "/reports/composition/?range=30d"
+    assert '<h2><a href="/reports/composition/?range=30d">Body composition</a></h2>' in content_of(
+        response
+    )
 
 
 @pytest.mark.django_db
@@ -586,6 +595,65 @@ def test_the_overview_composition_card_names_the_first_metric_with_readings(clie
         assert expected in content_of(response)
 
 
+@pytest.mark.django_db
+def test_the_overview_composition_card_links_to_the_metric_it_names(client, db):
+    user = get_user_model().objects.create_user(username="impedance-card")
+    today = timezone.localdate()
+    Measurement.objects.create(
+        owner=user,
+        metric="impedance",
+        at=moment(today),
+        value=Decimal("486"),
+        unit=METRICS["impedance"].unit,
+        note="",
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("reports"))
+    sections = {section["key"]: section for section in response.context["sections"]}
+
+    assert sections["composition"]["summary"] == "Latest impedance 486 ohm"
+    assert sections["composition"]["url"] == "/reports/composition/?range=30d&metric=impedance"
+    assert (
+        '<h2><a href="/reports/composition/?range=30d&amp;metric=impedance">Body composition</a></h2>'
+        in content_of(response)
+    )
+
+
+def test_the_overview_composition_card_links_to_body_fat_by_default(signed_in):
+    response = signed_in.get(reverse("reports"))
+    sections = {section["key"]: section for section in response.context["sections"]}
+
+    assert sections["composition"]["summary"] == "Latest body fat 22.0%"
+    assert sections["composition"]["url"] == "/reports/composition/?range=30d&metric=body_fat_pct"
+    assert (
+        '<a class="btn btn-ghost btn-sm" href="/reports/composition/?range=30d&amp;metric=body_fat_pct">'
+        "Open body composition</a>" in content_of(response)
+    )
+
+
+@pytest.mark.django_db
+def test_the_overview_composition_card_link_keeps_a_custom_window(client, db):
+    user = get_user_model().objects.create_user(username="impedance-window")
+    Measurement.objects.create(
+        owner=user,
+        metric="impedance",
+        at=moment(date(2026, 3, 5)),
+        value=Decimal("486"),
+        unit=METRICS["impedance"].unit,
+        note="",
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("reports"), _custom(date(2026, 3, 1), date(2026, 3, 10)))
+    sections = {section["key"]: section for section in response.context["sections"]}
+
+    assert sections["composition"]["summary"] == "Latest impedance 486 ohm"
+    assert sections["composition"]["url"] == (
+        "/reports/composition/?range=custom&from=2026-03-01&to=2026-03-10&metric=impedance"
+    )
+
+
 def test_the_latest_composition_walks_the_metrics_in_their_declared_order():
     start, end = date(2026, 3, 1), date(2026, 3, 10)
     series = {
@@ -596,8 +664,13 @@ def test_the_latest_composition_walks_the_metrics_in_their_declared_order():
         "impedance": [{"date": date(2026, 3, 7), "value": 486}],
     }
 
-    assert _latest_composition(series, start, end) == ("skeletal muscle", "38.4%")
+    assert _latest_composition(series, start, end) == (
+        "skeletal_muscle_pct",
+        "skeletal muscle",
+        "38.4%",
+    )
     assert _latest_composition({"impedance": series["impedance"]}, start, end) == (
+        "impedance",
         "impedance",
         "486 ohm",
     )
@@ -1930,6 +2003,71 @@ def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_
         label = response.context["composition"]["label"]
         assert label == str(METRIC_LABELS[metric])
         assert f"<h2>{label}</h2>" in content_of(response)
+
+
+def test_choosing_a_metric_remembers_it_in_a_cookie(signed_in):
+    response = signed_in.get(reverse("report_composition"), {"range": "30d", "metric": "impedance"})
+    cookie = response.cookies["omron_composition_metric"]
+
+    assert cookie.value == "impedance"
+    assert cookie["max-age"] == 365 * 24 * 60 * 60
+    assert cookie["path"] == "/"
+    assert cookie["samesite"] == "Lax"
+    assert cookie["httponly"] is True
+    assert cookie["secure"] is True
+    assert cookie["expires"]
+
+
+def test_a_remembered_metric_comes_back_without_a_metric_in_the_url(signed_in):
+    signed_in.get(reverse("report_composition"), {"range": "30d", "metric": "impedance"})
+    response = signed_in.get(reverse("report_composition"), {"range": "30d"})
+    body = content_of(response)
+    nav = body.split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
+
+    assert response.context["composition"]["metric"] == "impedance"
+    assert "<h2>Impedance</h2>" in body
+    assert (
+        '<a class="segmented-item is-current" href="?range=30d&amp;metric=impedance" '
+        'aria-current="true">Impedance</a>' in body
+    )
+    assert response.cookies["omron_composition_metric"].value == "impedance"
+    assert nav.count("metric=") == 1
+    assert 'href="/reports/composition/?range=30d&amp;metric=impedance"' in nav
+
+
+def test_an_explicit_metric_wins_over_the_cookie(signed_in):
+    signed_in.get(reverse("report_composition"), {"range": "30d", "metric": "impedance"})
+    response = signed_in.get(
+        reverse("report_composition"), {"range": "30d", "metric": "visceral_fat"}
+    )
+
+    assert response.context["composition"]["metric"] == "visceral_fat"
+    assert "<h2>Visceral fat</h2>" in content_of(response)
+    assert response.cookies["omron_composition_metric"].value == "visceral_fat"
+
+
+def test_an_unknown_cookie_value_falls_back_to_the_combined_chart(signed_in):
+    signed_in.cookies["omron_composition_metric"] = "bogus"
+    response = signed_in.get(reverse("report_composition"), {"range": "30d"})
+    composition = response.context["composition"]
+
+    assert composition["metric"] == "body_fat_pct"
+    assert composition["combined"] is True
+    assert "<h2>Body fat &amp; skeletal muscle</h2>" in content_of(response)
+    assert response.cookies["omron_composition_metric"].value == "body_fat_pct"
+
+
+def test_a_remembered_metric_does_not_change_the_weight_page(signed_in):
+    signed_in.cookies["omron_composition_metric"] = "impedance"
+    response = signed_in.get(reverse("report_weight"), {"range": "30d"})
+    body = content_of(response)
+
+    assert response.status_code == 200
+    assert "omron_composition_metric" not in response.cookies
+    assert "composition" not in response.context
+    assert response.context["weight"]["has_points"] is True
+    assert "<h1>Weight</h1>" in body
+    assert 'role="group" aria-label="Body composition metric"' not in body
 
 
 def test_the_composition_page_defaults_to_the_combined_fat_and_muscle_chart(signed_in):

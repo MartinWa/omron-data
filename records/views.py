@@ -55,6 +55,8 @@ from .tokens import issue
 
 PAGE_SIZE = 25
 IMPORTS_PAGE_SIZE = 25
+COMPOSITION_METRIC_COOKIE = "omron_composition_metric"
+YEAR_IN_SECONDS = 365 * 24 * 60 * 60
 WARNING_ROW_LIMIT = 10
 PREVIEW_READING_LIMIT = 500
 PENDING_IMPORT_KEY = "pending_import"
@@ -291,11 +293,25 @@ def report_weight(request):
 
 @login_required
 def report_composition(request):
-    return render(
-        request,
-        "records/report_composition.html",
-        build_report_composition(request.user, request.GET, timezone.localdate()),
-    )
+    params = request.GET.copy()
+    if params.get("metric") not in COMPOSITION_METRICS:
+        remembered = request.COOKIES.get(COMPOSITION_METRIC_COOKIE)
+        if remembered in COMPOSITION_METRICS:
+            params["metric"] = remembered
+    context = build_report_composition(request.user, params, timezone.localdate())
+    response = render(request, "records/report_composition.html", context)
+    chosen = context.get("metric")
+    if chosen in COMPOSITION_METRICS:
+        response.set_cookie(
+            COMPOSITION_METRIC_COOKIE,
+            chosen,
+            max_age=YEAR_IN_SECONDS,
+            path="/",
+            samesite="Lax",
+            secure=not settings.DEBUG,
+            httponly=True,
+        )
+    return response
 
 
 @login_required
