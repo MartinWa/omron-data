@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -12,10 +13,14 @@ from django.utils import timezone
 
 from parsing.report import parse_text
 from records.importer import import_readings
-from records.models import METRICS, Measurement
+from records.models import COMPONENTS, METRICS, PANEL, Measurement
+from records.queries import measurement_page, timestamp
+from records.reports import METRIC_LABELS
 from tests.test_import import report
 
 DETAILS = '<details class="card session" data-print-open>'
+CLOCK = re.compile(r'<time datetime="([^"]+)"')
+CELL = re.compile(r"<td>([^<]+)</td>")
 
 
 def zone() -> ZoneInfo:
@@ -45,6 +50,28 @@ def panels(*days: int) -> list[str]:
 
 def events(content: str) -> list[str]:
     return content.split(DETAILS)[1:]
+
+
+def card_time(card: str) -> str:
+    return timestamp(datetime.fromisoformat(CLOCK.search(card)[1]))
+
+
+def component_ids(owner) -> dict[tuple[str, str], int]:
+    return {
+        (timestamp(at), METRIC_LABELS[metric]): component_id
+        for component_id, metric, at in Measurement.objects.filter(
+            owner=owner, parent__isnull=False
+        ).values_list("id", "metric", "at")
+    }
+
+
+def panel_ids(owner) -> dict[str, int]:
+    return {
+        timestamp(at): panel_id
+        for at, panel_id in Measurement.objects.filter(
+            owner=owner, parent__isnull=True
+        ).values_list("at", "id")
+    }
 
 
 def pager_links(content: str) -> list[str]:
@@ -330,3 +357,68 @@ def test_the_last_row_rule_still_draws_lines_between_single_row_groups():
 
     assert "td," in block
     assert "th {" in block
+
+
+@pytest.mark.django_db
+def test_the_readings_page_renders_the_panels_measurement_page_returns(client):
+    owner = owner_with("alice", *panels(9, 10, 11, 12, 13))
+    import_readings(owner, parse_text(report("11 juni 2024,09:00,132,,66,,")))
+    import_readings(owner, parse_text(report("11 juni 2024,09:00,,88,,,")))
+    import_readings(owner, parse_text(report("12 juni 2024,09:00,140,90,,,")))
+    client.force_login(owner)
+    window = {"from": "2024-06-10", "to": "2024-06-12"}
+    since = datetime(2024, 6, 10, tzinfo=zone())
+    until = datetime(2024, 6, 12, 23, 59, tzinfo=zone())
+    api = measurement_page(
+        owner,
+        metric=PANEL,
+        level="panel",
+        include_components=True,
+        since=since,
+        until=until,
+    )
+    by_time = panel_ids(owner)
+    components = component_ids(owner)
+    cards = events(client.get(reverse("readings"), {"metric": PANEL, **window}).content.decode())
+    shown = [
+        {label: components[(card_time(card), label)] for label in CELL.findall(card)}
+        for card in cards
+    ]
+    returned = [
+        {METRIC_LABELS[component["metric"]]: component["id"] for component in item["components"]}
+        for item in api["items"]
+    ]
+
+    assert cards, "the readings page rendered no card in the window"
+    assert len(cards) == len(api["items"])
+    assert [by_time[card_time(card)] for card in cards] == [item["id"] for item in api["items"]]
+    assert shown == returned
+
+    assert {len(card) for card in shown} == {2, 3}, (
+        "the fixture needs a panel without a pulse next to the complete ones"
+    )
+    assert [len(CELL.findall(card)) for card in cards] == [len(card) for card in shown], (
+        "a card renders the same component row twice"
+    )
+    assert [list(card) for card in shown] != [list(item) for item in returned], (
+        "the fixture needs a panel whose components arrived in separate imports"
+    )
+
+    position = {code: index for index, code in enumerate(COMPONENTS)}
+    label_code = {label: code for code, label in METRIC_LABELS.items()}
+    for card in shown:
+        rendered = [position[label_code[label]] for label in card]
+        assert rendered == sorted(rendered)
+    for item in returned:
+        identifiers = list(item.values())
+        assert identifiers == sorted(identifiers)
+
+    pulse = measurement_page(owner, metric="pulse", level="component", since=since, until=until)
+    carrying = {item["parent_id"] for item in pulse["items"]}
+    filtered = events(
+        client.get(reverse("readings"), {"metric": "pulse", **window}).content.decode()
+    )
+
+    assert carrying
+    assert carrying < {item["id"] for item in api["items"]}
+    assert carrying == {by_time[card_time(card)] for card in filtered}

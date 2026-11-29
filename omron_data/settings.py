@@ -199,6 +199,6 @@ STATIC_URL = "static/"
 STATIC_ROOT = Path(read_setting("OMRON_STATIC_ROOT") or BASE_DIR / "staticfiles")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "readings"
+LOGIN_REDIRECT_URL = "dashboards"
 
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000
