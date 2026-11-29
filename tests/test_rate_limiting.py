@@ -1,6 +1,7 @@
 import pytest
 from axes.models import AccessAttempt
 from axes.utils import reset
+from django.conf import settings
 from django.test import override_settings
 from django.urls import reverse
 
@@ -43,6 +44,11 @@ def sign_in(client, route, username, password, address=CLIENT_ADDRESS):
 def fail_until_locked(client, route, account):
     for _ in range(FAILURES_TO_LOCK):
         sign_in(client, route, account.username, WRONG_PASSWORD)
+
+
+def with_language(client, language):
+    client.cookies[settings.LANGUAGE_COOKIE_NAME] = language
+    return client
 
 
 @pytest.mark.django_db
@@ -104,3 +110,37 @@ def test_a_blocked_retry_does_not_move_the_lockout_expiry(client, account):
     retried = AccessAttempt.objects.get(username=account.username)
     assert retried.attempt_time == locked.attempt_time
     assert retried.failures_since_start == locked.failures_since_start
+
+
+@pytest.mark.django_db
+@override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=FAILURES_TO_LOCK)
+def test_a_lockout_renders_the_app_shell_around_the_pause_message(client, account):
+    fail_until_locked(client, "login", account)
+
+    response = sign_in(client, "login", account.username, PASSWORD)
+
+    body = response.content.decode()
+    assert response.status_code == 429
+    assert '<header class="site-header">' in body
+    assert "Too many sign-in attempts" in body
+    assert "Signing in from this address is paused after 3 failed attempts." in body
+    assert f'href="{reverse("login")}"' in body
+
+
+@pytest.mark.django_db
+@override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=FAILURES_TO_LOCK)
+def test_a_lockout_follows_the_language_the_browser_chose(client, account):
+    fail_until_locked(client, "login", account)
+
+    response = with_language(client, "sv").post(
+        reverse("login"),
+        {"username": account.username, "password": PASSWORD},
+        REMOTE_ADDR=CLIENT_ADDRESS,
+    )
+
+    body = response.content.decode()
+    assert response.status_code == 429
+    assert response["Content-Language"] == "sv"
+    assert "För många inloggningsförsök" in body
+    assert "Inloggning från den här adressen är pausad efter 3 misslyckade försök." in body
+    assert "Too many sign-in attempts" not in body
