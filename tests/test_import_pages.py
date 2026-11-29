@@ -825,3 +825,48 @@ def test_the_purge_form_stays_closed_until_that_run_is_asked_for(client, alice):
     assert " data-delete-form hidden>" not in opened
     assert 'name="confirm" value="1" required' in opened
     assert "records/delete.js" in opened
+
+
+@pytest.mark.django_db
+def test_the_preview_is_written_in_the_language_the_reader_switches_to(client, alice):
+    client.force_login(alice)
+    upload(client)
+    import_id = client.session["pending_import"]["id"]
+
+    stored = pending.load_summary(import_id)
+
+    assert "code" in stored["readings"][0]
+    assert "label" not in stored["readings"][0]
+    assert "confirm_summary" not in stored
+
+    client.cookies[settings.LANGUAGE_COOKIE_NAME] = "sv"
+    content = client.get(reverse("import_preview")).content.decode()
+
+    assert "Bekräftelsen sparar 6 nya mätningar och 2 nya paneler." in content
+    assert "Confirming stores" not in content
+    assert "<td>Systoliskt</td>" in content
+    assert "Systolic" not in content
+
+
+@pytest.mark.django_db
+def test_a_summary_staged_before_the_preview_sentences_still_reads_completely(client, alice):
+    client.force_login(alice)
+    upload(client)
+    import_id = client.session["pending_import"]["id"]
+    current = pending.load_summary(import_id)
+    pending.save_summary(
+        import_id,
+        current
+        | {
+            "readings": [
+                {"at": row["at"], "label": row["code"], "unit": "mmHg", "value": row["value"]}
+                for row in current["readings"]
+            ],
+            "conflicts": [],
+        },
+    )
+
+    content = client.get(reverse("import_preview")).content.decode()
+
+    assert "<strong>Confirming stores 6 new readings and 2 new panels.</strong>" in content
+    assert "<td>systolic_bp</td>" in content

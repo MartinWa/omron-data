@@ -180,20 +180,29 @@ def _events(rows) -> list[dict]:
     return [_event(at, members) for at, members in grouped.items()]
 
 
-def _count_phrase(singular: str, plural: str, count: int) -> str:
-    return ngettext(singular, plural, count) % {"count": num(count)}
+def _count_phrase(phrase: str, count: int) -> str:
+    return phrase % {"count": num(count)}
 
 
 def _readings_summary(total_readings: int, total_events: int, matched: int | None) -> str:
-    readings = _count_phrase("%(count)s reading", "%(count)s readings", total_readings)
-    events = _count_phrase("%(count)s event", "%(count)s events", total_events)
+    readings = _count_phrase(
+        ngettext("%(count)s reading", "%(count)s readings", total_readings), total_readings
+    )
+    events = _count_phrase(
+        ngettext("%(count)s event", "%(count)s events", total_events), total_events
+    )
     if matched is None:
         return gettext("%(readings)s in %(events)s stored for your account.") % {
             "readings": readings,
             "events": events,
         }
     match = _count_phrase(
-        "%(count)s event matches these filters.", "%(count)s events match these filters.", matched
+        ngettext(
+            "%(count)s event matches these filters.",
+            "%(count)s events match these filters.",
+            matched,
+        ),
+        matched,
     )
     return gettext("%(readings)s in %(events)s stored for your account; %(match)s") % {
         "readings": readings,
@@ -329,8 +338,12 @@ def _invalid_sentence(stamps: list[str], hidden: int, zone: str) -> str:
 
 
 def _confirm_summary(created: int, panels: int) -> str:
-    readings = _count_phrase("%(count)s new reading", "%(count)s new readings", created)
-    new_panels = _count_phrase("%(count)s new panel", "%(count)s new panels", panels)
+    readings = _count_phrase(
+        ngettext("%(count)s new reading", "%(count)s new readings", created), created
+    )
+    new_panels = _count_phrase(
+        ngettext("%(count)s new panel", "%(count)s new panels", panels), panels
+    )
     return gettext("Confirming stores %(readings)s and %(panels)s.") % {
         "readings": readings,
         "panels": new_panels,
@@ -360,8 +373,7 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
         "readings": [
             {
                 "at": _stamp(reading.at),
-                "label": _label(reading.metric),
-                "unit": _unit(reading.metric),
+                "code": reading.metric,
                 "value": _decimal_text(reading.value),
             }
             for reading in shown
@@ -369,7 +381,7 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
         "conflicts": [
             {
                 "at": _stamp(item.at),
-                "metric": _label(item.metric),
+                "code": item.metric,
                 "stored": _decimal_text(item.stored),
                 "incoming": _decimal_text(item.incoming),
             }
@@ -380,12 +392,6 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
         "invalid": invalid_stamps,
         "invalid_total": len(invalid),
         "invalid_hidden": len(invalid) - len(invalid[:WARNING_ROW_LIMIT]),
-        "invalid_sentence": _invalid_sentence(
-            invalid_stamps,
-            len(invalid) - len(invalid[:WARNING_ROW_LIMIT]),
-            settings.OMRON_TIME_ZONE,
-        ),
-        "confirm_summary": _confirm_summary(report["created"], report["panels"]),
         "replay": _replay_offered(report),
         "time_zone": settings.OMRON_TIME_ZONE,
     }
@@ -406,6 +412,28 @@ def _with_display_counts(summary: dict, content: bytes) -> dict | None:
     except UnknownReportError, UnicodeDecodeError:
         return None
     return summary | {"readings_in_file": total, "readings_shown": len(summary["readings"])}
+
+
+def _display_summary(summary: dict) -> dict:
+    counts = summary["counts"]
+    return summary | {
+        "confirm_summary": _confirm_summary(counts["created"], counts["panels"]),
+        "invalid_sentence": _invalid_sentence(
+            summary["invalid"],
+            summary["invalid_hidden"],
+            summary.get("time_zone") or settings.OMRON_TIME_ZONE,
+        ),
+        "readings": [
+            reading
+            if "code" not in reading
+            else reading | {"label": _label(reading["code"]), "unit": _unit(reading["code"])}
+            for reading in summary["readings"]
+        ],
+        "conflicts": [
+            conflict if "code" not in conflict else conflict | {"metric": _label(conflict["code"])}
+            for conflict in summary["conflicts"]
+        ],
+    }
 
 
 def _imports_page(request, form, too_large=None):
@@ -566,7 +594,11 @@ def import_preview(request):
     return render(
         request,
         "records/import_preview.html",
-        {"summary": summary, "import_id": import_id, "fingerprint": fingerprint},
+        {
+            "summary": _display_summary(summary),
+            "import_id": import_id,
+            "fingerprint": fingerprint,
+        },
     )
 
 

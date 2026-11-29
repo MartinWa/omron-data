@@ -1168,6 +1168,26 @@ msgstr "vecka"
 msgid "weeks"
 msgstr "veckor"
 
+msgid "%(count)s event"
+msgid_plural "%(count)s events"
+msgstr[0] "%(count)s händelse"
+msgstr[1] "%(count)s händelser"
+
+msgid "%(count)s event matches these filters."
+msgid_plural "%(count)s events match these filters."
+msgstr[0] "%(count)s händelse matchar filtren."
+msgstr[1] "%(count)s händelser matchar filtren."
+
+msgid "%(count)s new panel"
+msgid_plural "%(count)s new panels"
+msgstr[0] "%(count)s ny panel"
+msgstr[1] "%(count)s nya paneler"
+
+msgid "%(count)s new reading"
+msgid_plural "%(count)s new readings"
+msgstr[0] "%(count)s ny mätning"
+msgstr[1] "%(count)s nya mätningar"
+
 msgid "%(count)s reading"
 msgid_plural "%(count)s readings"
 msgstr[0] "%(count)s mätning"
