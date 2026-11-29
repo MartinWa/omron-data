@@ -123,7 +123,9 @@ def test_neither_error_page_loads_an_external_script_or_stylesheet():
     ):
         assert re.search(r'<script[^>]*src="https?://', body) is None
         assert re.search(r'<link[^>]*href="https?://', body) is None
-        assert re.findall(r'(?:src|href)="(https?://[^"]+)"', body) == [REPOSITORY_URL]
+        found = re.findall(r'(?:src|href)="(https?://[^"]+)"', body)
+        assert found
+        assert set(found) == {REPOSITORY_URL}
 
 
 @override_settings(**BROWSER)

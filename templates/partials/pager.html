@@ -1,9 +1,9 @@
-{% load formatting %}{% if page.has_other_pages %}
-<nav class="pager" aria-label="Pagination">
+{% load formatting i18n %}{% if page.has_other_pages %}
+<nav class="pager" aria-label="{% translate 'Pagination' %}">
   {% if page.has_previous %}
-  <a class="btn btn-sm" href="{% querystring page=page.previous_page_number %}" rel="prev">Previous</a>
+  <a class="btn btn-sm" href="{% querystring page=page.previous_page_number %}" rel="prev">{% translate "Previous" %}</a>
   {% else %}
-  <a class="btn btn-sm" aria-disabled="true" tabindex="0">Previous</a>
+  <a class="btn btn-sm" aria-disabled="true" tabindex="0">{% translate "Previous" %}</a>
   {% endif %}
   <span class="pager-pages">
     {% for number in page|elided_pages %}
@@ -12,14 +12,14 @@
     {% elif number == page.paginator.ELLIPSIS %}
     <span class="pager-page pager-gap" aria-hidden="true">{{ number }}</span>
     {% else %}
-    <a class="pager-page" href="{% querystring page=number %}" aria-label="Page {{ number }}">{{ number }}</a>
+    <a class="pager-page" href="{% querystring page=number %}" aria-label="{% blocktranslate trimmed with number=number %}Page {{ number }}{% endblocktranslate %}">{{ number }}</a>
     {% endif %}
     {% endfor %}
   </span>
   {% if page.has_next %}
-  <a class="btn btn-sm" href="{% querystring page=page.next_page_number %}" rel="next">Next</a>
+  <a class="btn btn-sm" href="{% querystring page=page.next_page_number %}" rel="next">{% translate "Next" %}</a>
   {% else %}
-  <a class="btn btn-sm" aria-disabled="true" tabindex="0">Next</a>
+  <a class="btn btn-sm" aria-disabled="true" tabindex="0">{% translate "Next" %}</a>
   {% endif %}
 </nav>
 {% endif %}

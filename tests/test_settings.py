@@ -140,18 +140,20 @@ def test_the_secret_is_read_from_a_file(monkeypatch, tmp_path):
     assert module.SECRET_KEY == REAL_KEY
 
 
-def test_the_session_and_csrf_cookies_are_secure_when_debug_is_off(monkeypatch):
+def test_the_session_csrf_and_language_cookies_are_secure_when_debug_is_off(monkeypatch):
     module = reload_settings(monkeypatch, {"OMRON_SECRET_KEY": REAL_KEY})
 
     assert module.SESSION_COOKIE_SECURE is True
     assert module.CSRF_COOKIE_SECURE is True
+    assert module.LANGUAGE_COOKIE_SECURE is True
 
 
-def test_the_session_and_csrf_cookies_are_plain_when_debug_is_on(monkeypatch):
+def test_the_session_csrf_and_language_cookies_are_plain_when_debug_is_on(monkeypatch):
     module = reload_settings(monkeypatch, {"OMRON_DEBUG": "1"})
 
     assert module.SESSION_COOKIE_SECURE is False
     assert module.CSRF_COOKIE_SECURE is False
+    assert module.LANGUAGE_COOKIE_SECURE is False
 
 
 def test_allowed_hosts_defaults_to_loopback(monkeypatch):

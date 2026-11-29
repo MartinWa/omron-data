@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.core.paginator import Paginator
 from django.template.backends.django import get_installed_libraries
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.urls import reverse
 
 from omron_data.context_processors import REPOSITORY_URL
@@ -24,6 +24,9 @@ LOAD = re.compile(r"{%\s*load\s+([^%]*?)\s*%}")
 ASSET_TAG = re.compile(r"{%\s*(?:asset|static)\s+(['\"])([^'\"]+)\1\s*%}")
 URL = re.compile(r"https?://[^\s\"'<>)]+")
 XMLNS = re.compile(r"xmlns(?::\w+)?=(?:\"[^\"]*\"|'[^']*')")
+CURRENT = re.compile(
+    r'<a [^>]*class="[^"]*\bactive\b[^"]*"[^>]*aria-current="page"[^>]*>([^<]+)</a>'
+)
 
 
 def template_files() -> list[Path]:
@@ -36,6 +39,13 @@ def static_files() -> list[Path]:
 
 def base_source() -> str:
     return (TEMPLATES / "base.html").read_text(encoding="utf-8")
+
+
+def account_menu_source() -> str:
+    source = base_source()
+    start = source.index('<div id="account-menu"')
+    end = source.index("</p>", source.index('<p class="account-meta">'))
+    return source[start:end]
 
 
 def static_source(name: str) -> str:
@@ -60,7 +70,9 @@ def declarations(block: str) -> list[str]:
 
 
 def test_base_links_the_skip_link_to_the_main_region():
-    assert '<a class="skip-link" href="#main">Skip to content</a>' in base_source()
+    assert (
+        '<a class="skip-link" href="#main">{% translate "Skip to content" %}</a>' in base_source()
+    )
 
 
 def test_main_is_focusable_so_the_skip_link_lands():
@@ -68,7 +80,7 @@ def test_main_is_focusable_so_the_skip_link_lands():
 
 
 def test_the_navigation_is_labelled_main():
-    assert re.search(r'<nav[^>]*\baria-label="Main"', base_source())
+    assert '<nav class="site-nav" aria-label="{% translate \'Main\' %}">' in base_source()
 
 
 def test_the_messages_list_is_a_polite_status_region():
@@ -80,18 +92,176 @@ def test_the_navigation_marks_the_current_page_and_nothing_else(client):
     visitor = get_user_model().objects.create_user(username="alice")
     client.force_login(visitor)
 
-    for name, title in (("readings", "Readings"), ("imports", "Imports"), ("tokens", "Tokens")):
+    for name, title in (("readings", "Readings"), ("imports", "Imports")):
         body = client.get(reverse(name)).content.decode()
-        marked = re.findall(
-            r'<a href="([^"]+)" class="active" aria-current="page">([^<]+)</a>', body
-        )
-        assert marked == [(reverse(name), title)]
+        nav = re.search(r'<nav class="site-nav"[^>]*>(.*?)</nav>', body, re.S).group(1)
+        assert CURRENT.findall(nav) == [title]
         assert body.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_the_account_menu_marks_the_tokens_page_and_the_navigation_does_not(client):
+    visitor = get_user_model().objects.create_user(username="tokenkeeper")
+    client.force_login(visitor)
+
+    body = client.get(reverse("tokens")).content.decode()
+    nav = re.search(r'<nav class="site-nav"[^>]*>(.*?)</nav>', body, re.S).group(1)
+    menu = re.search(r'<div id="account-menu".*?</div>', body, re.S).group(0)
+
+    assert CURRENT.findall(nav) == []
+    assert CURRENT.findall(menu) == ["Tokens"]
+    assert body.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_the_account_button_is_a_labelled_disclosure_that_opens_the_panel(client):
+    visitor = get_user_model().objects.create_user(username="menukeeper")
+    client.force_login(visitor)
+    body = client.get(reverse("readings")).content.decode()
+    button = re.search(r'<button class="account-toggle".*?</button>', body, re.S).group(0)
+
+    assert 'popovertarget="account-menu"' in button
+    assert 'aria-controls="account-menu"' in button
+    assert '<span class="visually-hidden">Account</span>' in button
+    assert 'aria-hidden="true"' in button
+    assert "aria-haspopup" not in button
+    assert "aria-expanded" not in button
+    assert body.index('popovertarget="account-menu"') < body.index(
+        '<div id="account-menu" popover="auto"'
+    )
+
+
+def test_the_account_menu_holds_tokens_the_api_reference_and_a_post_logout():
+    menu = account_menu_source()
+
+    assert "{% url 'tokens' %}" in menu
+    assert "{{ api_docs_url }}" in menu
+    assert '<form class="logout" action="{% url \'logout\' %}" method="post">' in menu
+    assert "{% csrf_token %}" in menu
+    assert "{% url 'admin:index' %}" in menu
+    assert "{% if user.is_staff %}" in menu
+    assert "<span>omron-data {{ app_version }}</span>" in menu
+    assert '<a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>' in menu
+
+
+def test_the_account_menu_falls_back_to_the_header_without_the_popover_api():
+    css = APP_CSS.read_text(encoding="utf-8")
+    plain = css[: css.index("@supports selector(:popover-open) {")]
+
+    assert re.search(
+        r"^\.account-toggle \{\n  anchor-name: --account-button;\n  display: none;\n\}$",
+        plain,
+        re.M,
+    )
+    menu = css_block(plain, ".account-menu {\n")
+    assert "position" not in menu
+    assert "overflow" not in menu
+    assert "background: none;" in menu
+    assert "border: 0;" in menu
+    assert "box-shadow: none;" in menu
+
+
+def test_the_popover_api_block_restores_the_trigger_and_the_overlay():
+    css = APP_CSS.read_text(encoding="utf-8")
+    supported = css_block(css, "@supports selector(:popover-open) {")
+
+    assert "display: inline-flex;" in css_block(supported, ".account-toggle {")
+    assert "display: none;" in css_block(supported, ".account-menu:not(:popover-open) {")
+    menu = css_block(supported, ".account-menu {")
+    assert "position: fixed;" in menu
+    assert "inset: 4.25rem 1.25rem auto auto;" in menu
+    assert "inline-size: min(18rem, calc(100dvw - 2.5rem));" in menu
+    assert "max-block-size: calc(100dvh - 6rem);" in menu
+    assert "overflow: auto;" in menu
+    assert "padding: 0.7rem;" in menu
+    assert "background: var(--surface);" in menu
+    assert "border: 1px solid var(--border);" in menu
+    assert "border-radius: var(--radius);" in menu
+    assert "box-shadow: var(--shadow), var(--shadow-pop);" in menu
+
+
+def test_the_header_stays_sticky_where_the_popover_api_is_available():
+    css = APP_CSS.read_text(encoding="utf-8")
+    header = css_block(css, ".site-header {")
+
+    assert css.index(".site-header {") < css.index("@supports")
+    assert "position: sticky;" in header
+    assert "top: 0;" in header
+    assert "z-index: 10;" in header
+    assert "background: color-mix(in srgb, var(--surface) 92%, transparent);" in header
+    assert "border-bottom: 1px solid var(--border);" in header
+
+
+def test_the_header_scrolls_away_where_the_popover_api_is_missing():
+    css = APP_CSS.read_text(encoding="utf-8")
+    header = css_block(css_block(css, "@supports not selector(:popover-open) {"), ".site-header {")
+
+    assert css.index("@supports selector(:popover-open) {") < css.index(
+        "@supports not selector(:popover-open) {"
+    )
+    assert declarations(header) == ["position: static;"]
+
+
+def test_the_anchored_account_menu_still_wins_over_the_fixed_fallback():
+    css = APP_CSS.read_text(encoding="utf-8")
+
+    assert css.index("@supports selector(:popover-open) {") < css.index(
+        "@supports (anchor-name: --account-button) {"
+    )
+    menu = css_block(
+        css_block(css, "@supports (anchor-name: --account-button) {"),
+        ".account-menu {",
+    )
+    assert "position-anchor: --account-button;" in menu
+    assert "inset: auto;" in menu
+    assert "top: anchor(bottom);" in menu
+
+
+def test_the_footer_keeps_only_the_version_and_the_repository_link():
+    source = base_source()
+    footer = source[source.index('<footer class="site-footer">') : source.index("</footer>")]
+
+    assert '<span class="footer-brand">' in footer
+    assert "{{ app_version }}" in footer
+    assert '<a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>' in footer
+    assert "api_docs_url" not in footer
+    assert "admin:index" not in footer
+    assert "footer-links" not in footer
+
+
+@pytest.mark.django_db
+def test_the_admin_link_is_offered_to_staff_only(client):
+    assert reverse("admin:index") not in client.get(reverse("login")).content.decode()
+
+    visitor = get_user_model().objects.create_user(username="plainreader")
+    client.force_login(visitor)
+    assert reverse("admin:index") not in client.get(reverse("readings")).content.decode()
+
+    keeper = get_user_model().objects.create_user(username="keeper", is_staff=True)
+    client.force_login(keeper)
+    assert reverse("admin:index") in client.get(reverse("readings")).content.decode()
+
+
+@pytest.mark.django_db
+def test_logging_out_stays_a_csrf_protected_post(client):
+    visitor = get_user_model().objects.create_user(username="leaver")
+    client.force_login(visitor)
+    body = client.get(reverse("readings")).content.decode()
+
+    assert re.search(r'<form class="logout" action="/accounts/logout/" method="post">', body)
+    assert 'name="csrfmiddlewaretoken"' in body
+
+    unchecked = Client(enforce_csrf_checks=True)
+    unchecked.force_login(visitor)
+    assert unchecked.post(reverse("logout")).status_code == 403
+    assert client.get(reverse("logout")).status_code == 405
 
 
 def test_the_site_nav_covers_every_dashboards_route_in_the_base_template():
     anchor = re.search(
-        r'<a href="\{% url \'dashboards\' %\}"(.*?)>Dashboards</a>', base_source(), re.S
+        r"""<a href="\{% url 'dashboards' %\}"(.*?)>\{% translate "Dashboards" %\}</a>""",
+        base_source(),
+        re.S,
     )
 
     assert anchor

@@ -1,76 +1,76 @@
 {% extends "base.html" %}
-{% load assets formatting %}
-{% block title %}Preview import — omron-data{% endblock %}
+{% load assets formatting i18n %}
+{% block title %}{% translate "Preview import" %} — omron-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'records/submit-once.js' %}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>Preview import</h1>
-  <p class="lede">Nothing has been written yet. Check the counts and the warnings, then confirm at the bottom of the page.</p>
+  <h1>{% translate "Preview import" %}</h1>
+  <p class="lede">{% translate "Nothing has been written yet. Check the counts and the warnings, then confirm at the bottom of the page." %}</p>
 </div>
 
 <div class="stat-grid">
   <div class="stat">
-    <span class="stat-label">Readings</span>
+    <span class="stat-label">{% translate "Readings" %}</span>
     <span class="stat-value">{{ summary.readings_total }}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">Created</span>
+    <span class="stat-label">{% translate "Created" %}</span>
     <span class="stat-value">{{ summary.counts.created }}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">Skipped</span>
+    <span class="stat-label">{% translate "Skipped" %}</span>
     <span class="stat-value">{{ summary.counts.skipped }}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">Conflicts</span>
+    <span class="stat-label">{% translate "Conflicts" %}</span>
     <span class="stat-value">{{ summary.counts.conflicts }}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">Overwritten</span>
+    <span class="stat-label">{% translate "Overwritten" %}</span>
     <span class="stat-value">{{ summary.counts.overwritten }}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">New panels</span>
+    <span class="stat-label">{% translate "New panels" %}</span>
     <span class="stat-value">{{ summary.counts.panels }}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">Invalid</span>
+    <span class="stat-label">{% translate "Invalid" %}</span>
     <span class="stat-value">{{ summary.counts.invalid }}</span>
   </div>
 </div>
 
 {% if summary.already_imported %}
 <div class="notice notice-warn">
-  <strong>This export was already imported.</strong>
-  <span>It was imported at {{ summary.already_imported }}. Confirming without replay changes nothing.</span>
+  <strong>{% translate "This export was already imported." %}</strong>
+  <span>{% blocktranslate trimmed with stamp=summary.already_imported %}It was imported at {{ stamp }}. Confirming without replay changes nothing.{% endblocktranslate %}</span>
 </div>
 {% endif %}
 
 {% if summary.conflict_total or summary.invalid_total %}
 <div class="card">
   <div class="card-head">
-    <h2>Warnings</h2>
-    <span class="badge badge-warning">{{ summary.conflict_total|add:summary.invalid_total }} row{{ summary.conflict_total|add:summary.invalid_total|pluralize }} affected</span>
+    <h2>{% translate "Warnings" %}</h2>
+    <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.conflict_total|add:summary.invalid_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
   </div>
   <ul class="warning-groups">
     {% if summary.conflict_total %}
     <li class="warning-group">
       <details>
         <summary>
-          <span class="badge badge-warning">{{ summary.conflict_total }} conflict{{ summary.conflict_total|pluralize }}</span>
-          <span>The file disagrees with a reading you already have</span>
+          <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.conflict_total %}{{ n }} conflict{% plural %}{{ n }} conflicts{% endblocktranslate %}</span>
+          <span>{% translate "The file disagrees with a reading you already have" %}</span>
         </summary>
         <div class="table-wrap">
           <table class="table">
-            <caption class="visually-hidden">Readings that differ from the stored value</caption>
+            <caption class="visually-hidden">{% translate "Readings that differ from the stored value" %}</caption>
             <thead>
               <tr>
-                <th scope="col" class="nowrap">Measured</th>
-                <th scope="col">Reading</th>
-                <th scope="col" class="num">Stored</th>
-                <th scope="col" class="num">In file</th>
+                <th scope="col" class="nowrap">{% translate "Measured" %}</th>
+                <th scope="col">{% translate "Reading" %}</th>
+                <th scope="col" class="num">{% translate "Stored" %}</th>
+                <th scope="col" class="num">{% translate "In file" %}</th>
               </tr>
             </thead>
             <tbody>
@@ -86,7 +86,7 @@
           </table>
         </div>
         <p class="warning-lines">
-          Stored readings are never replaced here.{% if summary.conflict_hidden %} Showing the first {{ summary.conflicts|length }} of {{ summary.conflict_total }}.{% endif %}
+          {% translate "Stored readings are never replaced here." %}{% if summary.conflict_hidden %} {% blocktranslate trimmed with shown=summary.conflicts|length total=summary.conflict_total %}Showing the first {{ shown }} of {{ total }}.{% endblocktranslate %}{% endif %}
         </p>
       </details>
     </li>
@@ -95,11 +95,11 @@
     <li class="warning-group">
       <details>
         <summary>
-          <span class="badge badge-warning">{{ summary.invalid_total }} invalid row{{ summary.invalid_total|pluralize }}</span>
-          <span>The file names a moment that does not exist</span>
+          <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.invalid_total %}{{ n }} invalid row{% plural %}{{ n }} invalid rows{% endblocktranslate %}</span>
+          <span>{% translate "The file names a moment that does not exist" %}</span>
         </summary>
         <p class="warning-lines">
-          {{ summary.invalid|join:", " }}{% if summary.invalid_hidden %}, and {{ summary.invalid_hidden }} more{% endif %} do not exist in {{ summary.time_zone }}, so they are not imported. Check OMRON_TIME_ZONE in settings if the zone is wrong.
+          {{ summary.invalid_sentence }}
         </p>
       </details>
     </li>
@@ -110,15 +110,15 @@
 
 <div class="card">
   <div class="card-head">
-    <h2>Readings in this file</h2>
+    <h2>{% translate "Readings in this file" %}</h2>
     <span class="badge">{{ summary.readings_in_file }}</span>
   </div>
   {% if summary.readings|length > 10 %}
-  <p class="muted small">Showing the first 10 of {{ summary.readings_in_file }} readings.</p>
+  <p class="muted small">{% blocktranslate trimmed with total=summary.readings_in_file %}Showing the first 10 of {{ total }} readings.{% endblocktranslate %}</p>
   {% endif %}
   <div class="table-wrap">
     <table class="table">
-      <caption class="visually-hidden">Readings in this export, newest first</caption>
+      <caption class="visually-hidden">{% translate "Readings in this export, newest first" %}</caption>
       <thead>
         {% include "records/partials/preview_reading_head.html" %}
       </thead>
@@ -131,10 +131,10 @@
   </div>
   {% if summary.readings|length > 10 %}
   <details class="show-all">
-    <summary>{% if summary.readings_shown < summary.readings_in_file %}Show the first {{ summary.readings_shown }} of {{ summary.readings_in_file }} readings{% else %}Show all {{ summary.readings_in_file }} readings{% endif %}</summary>
+    <summary>{% if summary.readings_shown < summary.readings_in_file %}{% blocktranslate trimmed with shown=summary.readings_shown total=summary.readings_in_file %}Show the first {{ shown }} of {{ total }} readings{% endblocktranslate %}{% else %}{% blocktranslate trimmed with total=summary.readings_in_file %}Show all {{ total }} readings{% endblocktranslate %}{% endif %}</summary>
     <div class="table-wrap">
       <table class="table">
-        <caption class="visually-hidden">Remaining readings in this export, newest first</caption>
+        <caption class="visually-hidden">{% translate "Remaining readings in this export, newest first" %}</caption>
         <thead>
           {% include "records/partials/preview_reading_head.html" %}
         </thead>
@@ -151,8 +151,8 @@
 
 <div class="card action-bar">
   <div class="action-summary">
-    <strong>Confirming stores {{ summary.counts.created }} new reading{{ summary.counts.created|pluralize }} and {{ summary.counts.panels }} new panel{{ summary.counts.panels|pluralize }}.</strong>
-    <span class="muted small">Stored readings are never replaced. Anything the file cannot place is reported, not written.</span>
+    <strong>{{ summary.confirm_summary }}</strong>
+    <span class="muted small">{% translate "Stored readings are never replaced. Anything the file cannot place is reported, not written." %}</span>
   </div>
   <form method="post" class="actions">
     {% csrf_token %}
@@ -161,11 +161,11 @@
     {% if summary.replay %}
     <label class="checkbox">
       <input type="checkbox" name="replay" value="1">
-      Replay: fill gaps without replacing stored readings
+      {% translate "Replay: fill gaps without replacing stored readings" %}
     </label>
     {% endif %}
-    <button class="btn btn-primary" type="submit" name="action" value="confirm" data-submit-once>Confirm import</button>
-    <button class="btn btn-ghost" type="submit" name="action" value="cancel">Cancel</button>
+    <button class="btn btn-primary" type="submit" name="action" value="confirm" data-submit-once>{% translate "Confirm import" %}</button>
+    <button class="btn btn-ghost" type="submit" name="action" value="cancel">{% translate "Cancel" %}</button>
   </form>
 </div>
 {% endblock %}

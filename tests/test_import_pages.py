@@ -27,6 +27,7 @@ from records.views import (
     PURGE_UNCONFIRMED_MESSAGE,
     RUN_NOT_FOUND_MESSAGE,
     TOO_LARGE_MESSAGE,
+    UNREADABLE_REPORT_MESSAGE,
 )
 from tests.test_import import report, window
 
@@ -221,7 +222,7 @@ def test_an_oversized_request_body_is_refused_before_the_upload_is_read(client, 
     )
 
     assert response.status_code == 200
-    assert TOO_LARGE_MESSAGE in response.content.decode()
+    assert str(TOO_LARGE_MESSAGE) in response.content.decode()
     assert "pending_import" not in client.session
     assert ImportRun.objects.filter(owner=alice).count() == before
     assert staged(tmp_path) == []
@@ -238,7 +239,7 @@ def test_a_file_that_names_no_omron_section_reports_the_parser_message(client, a
     )
 
     assert response.status_code == 200
-    assert "no recognised section" in response.content.decode()
+    assert str(UNREADABLE_REPORT_MESSAGE) in response.content.decode()
     assert ImportRun.objects.filter(owner=alice).count() == before
     assert staged(tmp_path) == []
     assert "pending_import" not in client.session
@@ -260,7 +261,7 @@ def test_a_file_that_is_not_utf8_is_reported_as_text_the_parser_cannot_read(
     )
 
     assert response.status_code == 200
-    assert NOT_UTF8_MESSAGE in response.content.decode()
+    assert str(NOT_UTF8_MESSAGE) in response.content.decode()
     assert staged(tmp_path) == []
     assert "pending_import" not in client.session
 
@@ -273,7 +274,7 @@ def test_an_export_with_no_data_rows_is_refused_before_anything_is_staged(client
     response = client.post(reverse("imports"), {"csv_file": csv_file(report())})
 
     assert response.status_code == 200
-    assert NO_ROWS_MESSAGE in response.content.decode()
+    assert str(NO_ROWS_MESSAGE) in response.content.decode()
     assert ImportRun.objects.filter(owner=alice).count() == before
     assert staged(tmp_path) == []
     assert "pending_import" not in client.session
@@ -560,7 +561,7 @@ def test_a_preview_without_a_staged_upload_asks_for_the_csv_again(client, alice)
     response = client.get(reverse("import_preview"), follow=True)
 
     assert response.redirect_chain[-1][0] == reverse("imports")
-    assert PREVIEW_MISSING_MESSAGE in response.content.decode()
+    assert str(PREVIEW_MISSING_MESSAGE) in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -605,7 +606,7 @@ def test_a_preview_whose_staged_file_changed_is_called_stale(client, alice, tmp_
     response = client.get(reverse("import_preview"), follow=True)
 
     assert response.redirect_chain[-1][0] == reverse("imports")
-    assert PREVIEW_STALE_MESSAGE in response.content.decode()
+    assert str(PREVIEW_STALE_MESSAGE) in response.content.decode()
     assert staged(tmp_path) == []
     assert "pending_import" not in client.session
 
@@ -625,7 +626,7 @@ def test_a_preview_older_than_an_hour_is_called_expired(client, alice, tmp_path)
     response = client.get(reverse("import_preview"), follow=True)
 
     assert response.redirect_chain[-1][0] == reverse("imports")
-    assert PREVIEW_EXPIRED_MESSAGE in response.content.decode()
+    assert str(PREVIEW_EXPIRED_MESSAGE) in response.content.decode()
     assert staged(tmp_path) == []
 
 
@@ -647,7 +648,7 @@ def test_a_preview_posted_from_an_earlier_tab_cannot_import_the_newer_file(clien
     )
 
     assert response.redirect_chain[-1][0] == reverse("imports")
-    assert PREVIEW_STALE_MESSAGE in response.content.decode()
+    assert str(PREVIEW_STALE_MESSAGE) in response.content.decode()
     assert ImportRun.objects.filter(owner=alice, file_name="export.csv").count() == 0
 
 
@@ -694,7 +695,7 @@ def test_purging_another_owners_run_reports_it_missing_and_deletes_nothing(clien
         reverse("purge_import_run", args=[run.pk]), {"confirm": "1"}, follow=True
     )
 
-    assert RUN_NOT_FOUND_MESSAGE in response.content.decode()
+    assert str(RUN_NOT_FOUND_MESSAGE) in response.content.decode()
     assert ImportRun.objects.filter(pk=run.pk).exists()
     assert Measurement.objects.filter(import_run=run).count() == before
 
@@ -707,7 +708,7 @@ def test_purging_without_ticking_the_box_deletes_nothing(client, alice):
 
     response = client.post(reverse("purge_import_run", args=[run.pk]), follow=True)
 
-    assert PURGE_UNCONFIRMED_MESSAGE in response.content.decode()
+    assert str(PURGE_UNCONFIRMED_MESSAGE) in response.content.decode()
     assert ImportRun.objects.filter(pk=run.pk).exists()
     assert Measurement.objects.count() == before
 
@@ -824,3 +825,48 @@ def test_the_purge_form_stays_closed_until_that_run_is_asked_for(client, alice):
     assert " data-delete-form hidden>" not in opened
     assert 'name="confirm" value="1" required' in opened
     assert "records/delete.js" in opened
+
+
+@pytest.mark.django_db
+def test_the_preview_is_written_in_the_language_the_reader_switches_to(client, alice):
+    client.force_login(alice)
+    upload(client)
+    import_id = client.session["pending_import"]["id"]
+
+    stored = pending.load_summary(import_id)
+
+    assert "code" in stored["readings"][0]
+    assert "label" not in stored["readings"][0]
+    assert "confirm_summary" not in stored
+
+    client.cookies[settings.LANGUAGE_COOKIE_NAME] = "sv"
+    content = client.get(reverse("import_preview")).content.decode()
+
+    assert "Bekräftelsen sparar 6 nya mätningar och 2 nya paneler." in content
+    assert "Confirming stores" not in content
+    assert "<td>Systoliskt</td>" in content
+    assert "Systolic" not in content
+
+
+@pytest.mark.django_db
+def test_a_summary_staged_before_the_preview_sentences_still_reads_completely(client, alice):
+    client.force_login(alice)
+    upload(client)
+    import_id = client.session["pending_import"]["id"]
+    current = pending.load_summary(import_id)
+    pending.save_summary(
+        import_id,
+        current
+        | {
+            "readings": [
+                {"at": row["at"], "label": row["code"], "unit": "mmHg", "value": row["value"]}
+                for row in current["readings"]
+            ],
+            "conflicts": [],
+        },
+    )
+
+    content = client.get(reverse("import_preview")).content.decode()
+
+    assert "<strong>Confirming stores 6 new readings and 2 new panels.</strong>" in content
+    assert "<td>systolic_bp</td>" in content

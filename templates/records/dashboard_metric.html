@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% load assets %}
-{% block title %}{{ metric_label }} — Dashboards — omron-data{% endblock %}
+{% load assets i18n %}
+{% block title %}{{ metric_label }} — {% translate "Dashboards" %} — omron-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'records/print.js' %}" defer></script>
 <script src="{% asset 'records/scroll.js' %}" defer></script>
@@ -8,12 +8,12 @@
 {% endblock %}
 {% block content %}
 <div class="page-head report-head">
-  <p class="report-back"><a href="{{ dashboards_url }}">← Dashboards</a></p>
+  <p class="report-back"><a href="{{ dashboards_url }}">← {% translate "Dashboards" %}</a></p>
   <h1>{{ metric_label }}</h1>
   {% if has_data %}
-  <p class="lede">{{ period_label }} · {{ readings_total }} reading{{ readings_total|pluralize }}{% if unit %} in {{ unit }}{% endif %}</p>
+  <p class="lede">{{ lede }}</p>
   {% else %}
-  <p class="lede">One metric over time, its extremes and every reading behind them.</p>
+  <p class="lede">{% translate "One metric over time, its extremes and every reading behind them." %}</p>
   {% endif %}
 </div>
 {% include "partials/dashboard_nav.html" %}
@@ -21,9 +21,9 @@
 {% if not has_data %}
 <div class="empty">
   <svg class="empty-icon" width="38" height="38" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12.5h4l2-4.5 3 9 2.5-6 1.5 1.5H22"/></svg>
-  <p>No readings yet.</p>
-  <p class="small">Import an OMRON connect CSV export to see {{ metric_label|lower }} here.</p>
-  <a class="btn btn-primary" href="{% url 'imports' %}">Import a CSV export</a>
+  <p>{% translate "No readings yet." %}</p>
+  <p class="small">{% blocktranslate trimmed with metric=metric_label|lower %}Import an OMRON connect CSV export to see {{ metric }} here.{% endblocktranslate %}</p>
+  <a class="btn btn-primary" href="{% url 'imports' %}">{% translate "Import a CSV export" %}</a>
 </div>
 {% else %}
 
@@ -31,7 +31,7 @@
 
 {% if range_empty %}
 <div class="notice report-notice">
-  <p>No {{ metric_label|lower }} readings in {{ period_label }}. <a href="{% querystring range='all' from=None to=None %}">Show all time</a></p>
+  <p>{% blocktranslate trimmed with metric=metric_label|lower period=period_label %}No {{ metric }} readings in {{ period }}.{% endblocktranslate %} <a href="{% querystring range='all' from=None to=None %}">{% translate "Show all time" %}</a></p>
 </div>
 {% else %}
 
@@ -51,15 +51,15 @@
   </ul>
   {% endif %}
   <details class="data-table" data-print-open>
-    <summary>Show the numbers</summary>
+    <summary>{% translate "Show the numbers" %}</summary>
     {% if hidden_rows %}
-    <p class="small muted">The {{ rows|length }} most recent of {{ readings_total }} readings in {{ period_label }}.</p>
+    <p class="small muted">{% blocktranslate trimmed with shown=rows|length total=readings_total period=period_label %}The {{ shown }} most recent of {{ total }} readings in {{ period }}.{% endblocktranslate %}</p>
     {% endif %}
     <div class="table-wrap">
       <table class="table">
-        <caption class="visually-hidden">{{ metric_label }} per reading for {{ period_label }}</caption>
+        <caption class="visually-hidden">{% blocktranslate trimmed with metric=metric_label period=period_label %}{{ metric }} per reading for {{ period }}{% endblocktranslate %}</caption>
         <thead>
-          <tr><th scope="col">Reading</th><th scope="col" class="num">Value</th>{% if metric == "body_weight" %}<th scope="col" class="num">7-day average</th>{% endif %}<th scope="col">Note</th></tr>
+          <tr><th scope="col">{% translate "Reading" %}</th><th scope="col" class="num">{% translate "Value" %}</th>{% if metric == "body_weight" %}<th scope="col" class="num">{% translate "7-day average" %}</th>{% endif %}<th scope="col">{% translate "Note" %}</th></tr>
         </thead>
         <tbody>
           {% for row in rows %}
@@ -73,22 +73,22 @@
 
 <section class="card report-card">
   <div class="card-head">
-    <h2>Extremes</h2>
-    <span class="muted small">In {{ period_label }}</span>
+    <h2>{% translate "Extremes" %}</h2>
+    <span class="muted small">{% blocktranslate trimmed with period=period_label %}In {{ period }}{% endblocktranslate %}</span>
   </div>
   <ul class="record-list">
     <li class="record-row">
-      <span class="record-name">Highest</span>
+      <span class="record-name">{% translate "Highest" %}</span>
       <span class="record-value">{{ extremes.high.value }}</span>
       <span class="record-detail muted small">{{ extremes.high.date }}</span>
     </li>
     <li class="record-row">
-      <span class="record-name">Lowest</span>
+      <span class="record-name">{% translate "Lowest" %}</span>
       <span class="record-value">{{ extremes.low.value }}</span>
       <span class="record-detail muted small">{{ extremes.low.date }}</span>
     </li>
     <li class="record-row">
-      <span class="record-name">Latest</span>
+      <span class="record-name">{% translate "Latest" %}</span>
       <span class="record-value">{{ extremes.latest.value }}</span>
       <span class="record-detail muted small">{{ extremes.latest.date }}</span>
     </li>

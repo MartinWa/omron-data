@@ -63,10 +63,10 @@ directory is not writable by the UID it runs as.
 | `OMRON_TRUSTED_PROXY` | empty | The address of the reverse proxy that may set `X-Forwarded-Proto` and `X-Forwarded-For`, or `*` for any peer. Required for HTTPS behind a proxy: waitress discards both headers unless the peer is named here, and without them every browser `POST` fails the CSRF origin check. See [Proxy headers](#proxy-headers) |
 | `OMRON_CSRF_TRUSTED_ORIGINS` | empty | Comma-separated `https://` origins; needed only when the proxy rewrites the `Host` header. An entry that does not start with `https://` is refused at startup |
 | `OMRON_TIME_ZONE` | `Europe/Stockholm` | IANA zone name. The export records wall-clock times with no offset, so imports are read in this zone, impossible timestamps are reported against it, and every date in the UI is rendered in it, while the API answers in UTC with a `Z` suffix. It applies at import time: changing it later does not rewrite stored rows |
-| `OMRON_DEBUG` | `false` | Set by the development image only. With it on, a fixed development secret is accepted and the session and CSRF cookies are not `Secure`; never enable it on an instance that is reachable |
+| `OMRON_DEBUG` | `false` | Set by the development image only. With it on, a fixed development secret is accepted and the session, CSRF and language cookies are not `Secure`; never enable it on an instance that is reachable |
 | `OMRON_DB_PATH` | `.data/db.sqlite3` in a working copy; `/app/data/omron.sqlite3` in the image | The SQLite file. The image sets it, and the production Compose file passes nothing for it, so the database is always the file behind the `data` mount |
 | `OMRON_STATIC_ROOT` | `staticfiles/` in a working copy; `/app/staticfiles` in the image | Where `collectstatic` writes and where WhiteNoise reads. The image sets it |
-| `OMRON_VERSION` | empty, which falls back to the version in `pyproject.toml`; the image sets it from the build argument, `development` by default | Shown in the footer |
+| `OMRON_VERSION` | empty, which falls back to the version in `pyproject.toml`; the image sets it from the build argument, `development` by default | Shown in the footer and in the account menu |
 | `OMRON_PORT` | `8000` | Listen port inside the container, used by the server and by the health check. Leave it alone: `compose.host-port.yaml` publishes container port 8000 |
 | `OMRON_THREADS` | `8` | Worker threads the server starts |
 | `OMRON_PENDING_DIR` | the system temp directory | Parent of the staging area. The app writes only inside its own `omron-data-pending` subdirectory of it, and cleanup deletes nothing outside that subdirectory: a value such as `/app/data` is safe. Inside the container the default is the `/tmp` tmpfs, so a staged file does not survive a restart |
@@ -135,8 +135,10 @@ curl -fsS https://omron.example.com/api/v1/readyz    # readiness: database and m
 Both probe endpoints are anonymous. `readyz` checks write access to the existing database
 and verifies that migration history is complete and consistent. It answers `503` if either
 check fails. `healthz` answers independently of the database.
-`/admin/` exists for an administrator; the pages a person uses are in the header:
-*Readings*, *Imports* and *Tokens*.
+`/admin/` exists for an administrator, and a staff account reaches it from *Admin* in the
+account menu. The pages a person uses are *Readings*, *Dashboards* and *Imports* in the
+header; *Tokens*, the API reference and the language selector sit in the same account menu,
+behind the user-icon button at the right of the header.
 
 ## Accounts and tokens
 
@@ -312,7 +314,9 @@ None of the cookie flags need a setting at the proxy. Django marks the session c
 `HttpOnly` and gives both the session and the CSRF cookie `SameSite=Lax`, and the app sets
 `Secure` on both whenever `OMRON_DEBUG` is off, so a browser refuses to send either one over
 plain HTTP. `SameSite=Lax` is left alone: every form in the app posts to its own origin, so
-another value would only loosen what the CSRF middleware already checks.
+another value would only loosen what the CSRF middleware already checks. The language cookie,
+`django_language`, is no different: `HttpOnly`, `SameSite=Lax`, and `Secure` whenever
+`OMRON_DEBUG` is off. Having no `Max-Age`, it ends with the browser session.
 
 The app also sends its own security headers, and the proxy should pass them through
 untouched rather than add caching: one `Content-Security-Policy` for every page, built around
@@ -324,6 +328,12 @@ policy does not restrict because nothing executes it. Styles are external only (
 'self'`), so a template that grows a `style="..."` attribute or a `<style>` block would be
 dropped by the policy; Django's admin carries neither on the pages this app serves. Do not
 enable caching for this upstream.
+
+The language is in the headers as well. Every page and API response carries
+`Content-Language`, and a page that varies by the language cookie also carries `Vary: Cookie`;
+the admin and the API paths stay English whatever the cookie says and do not vary with it, and
+API responses keep `Cache-Control: no-store`. Static assets are served ahead of the language
+middleware and carry neither header, which is what a cache in front of the app should expect.
 
 Failed logins and lockouts are logged on the `axes` logger, which reaches the container's
 console: `docker compose logs -f omron-data` shows each attempt as the limiter records it. See
@@ -355,6 +365,29 @@ provide. Without it the pages render unstyled, because the stylesheet is not whe
 for it. WhiteNoise reads the directory once at startup, so re-run `collectstatic` and
 restart the server after changing an asset. `staticfiles/` is gitignored, so a collected
 asset cannot end up in a commit.
+
+## Language
+
+The interface is English and Swedish. The build copies `locale/` and
+`tools/compile_translations.py` and compiles the catalogue into
+`/app/locale/sv/LC_MESSAGES/django.mo`, which is what the read-only container serves from
+`LOCALE_PATHS`. A change to `locale/sv/LC_MESSAGES/django.po` therefore needs a rebuilt
+image, exactly like a stylesheet change, and the compiler refuses a fuzzy, untranslated or
+placeholder-mismatched entry, and a plural entry that skips a form the catalogue's own
+`Plural-Forms` header requires, so an incomplete catalogue fails the build instead of
+shipping half a translation. GNU gettext is absent from the image: the `.po` is edited by
+hand and compiled with `polib` —
+[the catalogue workflow](development.md#language-and-the-swedish-catalogue).
+
+A first visit is English whatever the browser's `Accept-Language` asks for, and only the
+language selector in the account menu changes it. The choice lives in the
+`django_language` cookie and ends with the browser session; a cookie naming a language the
+site does not offer is read as English. The Django admin, the JSON API and the generated
+reference at `/api/v1/docs` stay English, and do not vary by the language cookie.
+
+CI checks the artefact rather than the source: once the image is built, it requests
+`/accounts/login/` with a Swedish cookie and asserts the Swedish copy and
+`Content-Language: sv`.
 
 ## Upgrading
 

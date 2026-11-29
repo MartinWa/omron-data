@@ -35,6 +35,7 @@ __pycache__/
 .coverage
 htmlcov/
 staticfiles/
+*.mo
 dist/
 build/
 *.egg-info/

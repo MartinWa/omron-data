@@ -1,0 +1,1280 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: omron-data\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-29 12:26+0000\n"
+"PO-Revision-Date: 2026-11-29 12:26+0000\n"
+"Last-Translator: \n"
+"Language-Team: Swedish\n"
+"Language: sv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "%(band)s mmHg"
+msgstr "%(band)s mmHg"
+
+msgid "%(change)s versus %(comparison)s"
+msgstr "%(change)s jämfört med %(comparison)s"
+
+msgid "%(date)s: no readings"
+msgstr "%(date)s: inga mätningar"
+
+msgid "%(from)s %(from_year)s – %(to)s %(to_year)s"
+msgstr "%(from)s %(from_year)s – %(to)s %(to_year)s"
+
+msgid "%(from)s – %(to)s %(year)s"
+msgstr "%(from)s – %(to)s %(year)s"
+
+msgid "%(lede)s · last import %(date)s"
+msgstr "%(lede)s · senaste import %(date)s"
+
+msgid "%(lede)s · last reading %(when)s"
+msgstr "%(lede)s · senaste mätning %(when)s"
+
+msgid "%(metric)s (%(unit)s)"
+msgstr "%(metric)s (%(unit)s)"
+
+msgid "%(metric)s 7-day average"
+msgstr "%(metric)s 7-dagarsmedel"
+
+msgid "%(metric)s from %(period)s"
+msgstr "%(metric)s från %(period)s"
+
+msgid "%(metric)s only, so a percentage never shares an axis with a kilogram."
+msgstr "%(metric)s enbart, så en procentandel delar aldrig axel med ett kilogram."
+
+msgid "%(metric)s per reading for %(period)s"
+msgstr "%(metric)s per mätning för %(period)s"
+
+msgid "%(moments)s and %(count)s more"
+msgstr "%(moments)s och %(count)s till"
+
+msgid ""
+"%(moments)s do not exist in %(zone)s, so they are not imported. Check OMRON_TIME_ZONE in "
+"settings if the zone is wrong."
+msgstr ""
+"%(moments)s finns inte i %(zone)s och importeras därför inte. Kontrollera OMRON_TIME_ZONE i "
+"inställningarna om tidszonen är fel."
+
+msgid "%(name)s was already revoked."
+msgstr "%(name)s var redan återkallad."
+
+msgid "%(period)s · %(readings)s"
+msgstr "%(period)s · %(readings)s"
+
+msgid "%(period)s · %(readings)s in %(unit)s"
+msgstr "%(period)s · %(readings)s i %(unit)s"
+
+msgid "%(readings)s in %(events)s stored for your account."
+msgstr "%(readings)s i %(events)s sparade för ditt konto."
+
+msgid "%(readings)s in %(events)s stored for your account; %(match)s"
+msgstr "%(readings)s i %(events)s sparade för ditt konto; %(match)s"
+
+msgid "%(summary)s · capped to the most recent %(days)s"
+msgstr "%(summary)s · begränsat till de senaste %(days)s"
+
+msgid "%(total)s in %(buckets)s"
+msgstr "%(total)s på %(buckets)s"
+
+msgid "%(total)s in %(period)s"
+msgstr "%(total)s i %(period)s"
+
+msgid "%(window)s · %(days)s with readings · %(readings)s"
+msgstr "%(window)s · %(days)s med mätningar · %(readings)s"
+
+msgid "1 year"
+msgstr "1 år"
+
+msgid "30 days"
+msgstr "30 dagar"
+
+msgid "7-day average"
+msgstr "7-dagarsmedel"
+
+msgid "90 days"
+msgstr "90 dagar"
+
+msgid "A name you will recognise, such as the device or script that uses it."
+msgstr "Ett namn du känner igen, till exempel enheten eller skriptet som använder den."
+
+msgid "A token with this name already exists."
+msgstr "Det finns redan en token med det här namnet."
+
+msgid "A year heatmap of reading days and the readings per week."
+msgstr "En årsvärmekarta över mätdagar och antalet mätningar per vecka."
+
+msgid "AHA category: %(category)s"
+msgstr "AHA-kategori: %(category)s"
+
+msgid "API reference"
+msgstr "API-referens"
+
+msgid "API tokens"
+msgstr "API-token"
+
+msgid "Account"
+msgstr "Konto"
+
+msgid "Actions"
+msgstr "Åtgärder"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "All %(metric)s readings"
+msgstr "Alla mätningar av %(metric)s"
+
+msgid "All blood-pressure readings"
+msgstr "Alla blodtrycksmätningar"
+
+msgid "All metrics"
+msgstr "Alla mått"
+
+msgid "All readings"
+msgstr "Alla mätningar"
+
+msgid "All time"
+msgstr "Allt"
+
+msgid "All weight readings"
+msgstr "Alla viktmätningar"
+
+msgid "Apply"
+msgstr "Använd"
+
+msgid "Apr"
+msgstr "apr"
+
+msgid "Aug"
+msgstr "aug"
+
+msgid "Average fat mass"
+msgstr "Genomsnittlig fettmassa"
+
+msgid "Average weight as reported"
+msgstr "Medelvikt enligt rapporten"
+
+msgid "BMI"
+msgstr "BMI"
+
+msgid "Bars aggregated per month and capped to the most recent %(months)s months."
+msgstr "Staplar aggregerade per månad och begränsade till de senaste %(months)s månaderna."
+
+msgid "Bars aggregated per month: the range spans more than %(weeks)s weeks."
+msgstr "Staplar aggregerade per månad: intervallet omfattar mer än %(weeks)s veckor."
+
+msgid "Blood pressure"
+msgstr "Blodtryck"
+
+msgid "Blood pressure, weight, body composition and consistency from your imported readings."
+msgstr "Blodtryck, vikt, kroppssammansättning och kontinuitet från dina importerade mätningar."
+
+msgid "Body composition"
+msgstr "Kroppssammansättning"
+
+msgid "Body composition metric"
+msgstr "Mått för kroppssammansättning"
+
+msgid "Body fat"
+msgstr "Kroppsfett"
+
+msgid "Body fat & muscle"
+msgstr "Kroppsfett och muskler"
+
+msgid "Body fat & skeletal muscle"
+msgstr "Kroppsfett och skelettmuskel"
+
+msgid "Body fat (%)"
+msgstr "Kroppsfett (%)"
+
+msgid ""
+"Body fat and skeletal muscle are both percentages, so they share one axis; a percentage never "
+"shares an axis with a kilogram."
+msgstr ""
+"Kroppsfett och skelettmuskel är båda procentandelar och delar därför en axel; en procentandel "
+"delar aldrig axel med ett kilogram."
+
+msgid "Body fat and skeletal muscle per reading for %(period)s"
+msgstr "Kroppsfett och skelettmuskel per mätning för %(period)s"
+
+msgid "Body fat and skeletal muscle, both in percent, from %(period)s"
+msgstr "Kroppsfett och skelettmuskel, båda i procent, från %(period)s"
+
+msgid "Body temperature"
+msgstr "Kroppstemperatur"
+
+msgid "Body water"
+msgstr "Kroppsvatten"
+
+msgid "CSV export contains no importable rows"
+msgstr "CSV-exporten innehåller inga importerbara rader"
+
+msgid "CSV export must be {size} MB or smaller. Choose a smaller file."
+msgstr "CSV-exporten får vara högst {size} MB. Välj en mindre fil."
+
+msgid "Cancel"
+msgstr "Avbryt"
+
+msgid "Change"
+msgstr "Byt"
+
+msgid "Check the link, or log in to continue."
+msgstr "Kontrollera länken eller logga in för att fortsätta."
+
+msgid "Check the link, or start from your readings."
+msgstr "Kontrollera länken eller börja från dina mätningar."
+
+msgid ""
+"Choose an OMRON connect CSV export to review it, and see every export you have already "
+"imported."
+msgstr ""
+"Välj en CSV-export från OMRON connect för att granska den, och se alla exporter du redan har "
+"importerat."
+
+msgid ""
+"Choose your first export above: it is parsed and counted on a preview page before anything is "
+"written."
+msgstr ""
+"Välj din första export ovan: den tolkas och räknas på en förhandsgranskningssida innan något "
+"skrivs."
+
+msgid "Clear"
+msgstr "Rensa"
+
+msgid "Clear filters"
+msgstr "Rensa filtren"
+
+msgid "Clients using %(name)s stop working immediately."
+msgstr "Klienter som använder %(name)s slutar fungera direkt."
+
+msgid "Confirm import"
+msgstr "Bekräfta import"
+
+msgid "Confirming stores %(readings)s and %(panels)s."
+msgstr "Bekräftelsen sparar %(readings)s och %(panels)s."
+
+msgid "Conflicts"
+msgstr "Konflikter"
+
+msgid "Consistency"
+msgstr "Kontinuitet"
+
+msgid "Copied"
+msgstr "Kopierat"
+
+msgid "Copy"
+msgstr "Kopiera"
+
+msgid "Copy it now. It cannot be recovered; replace a lost secret with a new token."
+msgstr "Kopiera den nu. Den kan inte återskapas; ersätt en förlorad hemlighet med en ny token."
+
+msgid "Coverage"
+msgstr "Täckning"
+
+msgid "Covered"
+msgstr "Täcker"
+
+msgid "Create"
+msgstr "Skapa"
+
+msgid "Create a token"
+msgstr "Skapa en token"
+
+msgid "Created"
+msgstr "Skapad"
+
+msgid "Created %(name)s. Copy the secret now; it is shown only once."
+msgstr "Skapade %(name)s. Kopiera hemligheten nu; den visas bara en gång."
+
+msgid "Custom"
+msgstr "Anpassat"
+
+msgid "Daily readings"
+msgstr "Dagliga mätningar"
+
+msgid ""
+"Daily weigh-ins with the 7-day rolling average, plus body fat and skeletal muscle on one "
+"chart, or one other composition metric at a time."
+msgstr ""
+"Dagliga invägningar med 7-dagars glidande medelvärde, plus kroppsfett och skelettmuskel i ett "
+"diagram, eller ett annat sammansättningsmått i taget."
+
+msgid ""
+"Daily weigh-ins, body fat and skeletal muscle on one chart, and the other composition metrics "
+"one at a time."
+msgstr ""
+"Dagliga invägningar, kroppsfett och skelettmuskel i ett diagram, och de övriga "
+"sammansättningsmåtten ett i taget."
+
+msgid "Daily weight"
+msgstr "Daglig vikt"
+
+msgid "Daily weight and 7-day average for %(period)s"
+msgstr "Daglig vikt och 7-dagarsmedel för %(period)s"
+
+msgid "Daily weight and 7-day average from %(period)s"
+msgstr "Daglig vikt och 7-dagarsmedel från %(period)s"
+
+msgid "Dark theme"
+msgstr "Mörkt tema"
+
+msgid "Dashboard sections"
+msgstr "Instrumentpanelsavsnitt"
+
+msgid "Dashboards"
+msgstr "Instrumentpaneler"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Date range"
+msgstr "Datumintervall"
+
+msgid "Day"
+msgstr "Dag"
+
+msgid "Dec"
+msgstr "dec"
+
+msgid "Delete"
+msgstr "Radera"
+
+msgid "Delete token"
+msgstr "Radera token"
+
+msgid "Deleted %(name)s. That name can be used again."
+msgstr "Raderade %(name)s. Namnet kan användas igen."
+
+msgid "Diastolic"
+msgstr "Diastoliskt"
+
+msgid "Diastolic %(value)s on %(stamp)s"
+msgstr "Diastoliskt %(value)s den %(stamp)s"
+
+msgid "Dot colours by AHA category"
+msgstr "Punktfärger per AHA-kategori"
+
+msgid "Drag a CSV export here, or choose a file below."
+msgstr "Dra en CSV-export hit eller välj en fil nedan."
+
+msgid ""
+"Each dot is coloured by the AHA/ACC 2017 category of its reading, systolic 120–129 elevated, "
+"130–139 stage 1, 140 and above stage 2, with the diastolic equivalents 80/90 mmHg. A home "
+"7-day average of 135/85 mmHg or higher corresponds to an office reading of 140/90 mmHg."
+msgstr ""
+"Varje punkt färgas av mätningens AHA/ACC 2017-kategori: systoliskt 120–129 förhöjt, 130–139 "
+"steg 1, 140 och högre steg 2, med motsvarande diastoliska värden 80/90 mmHg. Ett 7-dagarsmedel"
+" hemma på 135/85 mmHg eller mer motsvarar 140/90 mmHg på mottagningen."
+
+msgid "Elevated"
+msgstr "Förhöjt"
+
+msgid "Elevated 120–129"
+msgstr "Förhöjt 120–129"
+
+msgid "Events"
+msgstr "Tillfällen"
+
+msgid "Expires"
+msgstr "Går ut"
+
+msgid "Expires in days"
+msgstr "Går ut om dagar"
+
+msgid "Extremes"
+msgstr "Extremer"
+
+msgid "Fat mass"
+msgstr "Fettmassa"
+
+msgid "Feb"
+msgstr "feb"
+
+msgid "File"
+msgstr "Fil"
+
+msgid "Filter"
+msgstr "Filtrera"
+
+msgid "Filter readings"
+msgstr "Filtrera mätningar"
+
+msgid "First"
+msgstr "Första"
+
+msgid "First reading"
+msgstr "Första mätningen"
+
+msgid "Fri"
+msgstr "fre"
+
+msgid "From"
+msgstr "Från"
+
+msgid "Gaps"
+msgstr "Luckor"
+
+msgid "Go to readings"
+msgstr "Gå till mätningarna"
+
+msgid ""
+"Heatmap of %(window)s: %(days)s with readings, %(readings)s in total. The table below lists "
+"each day."
+msgstr ""
+"Värmekarta över %(window)s: %(days)s med mätningar, %(readings)s totalt. Tabellen nedan listar"
+" varje dag."
+
+msgid "Hide password"
+msgstr "Dölj lösenordet"
+
+msgid "Highest"
+msgstr "Högsta"
+
+msgid "Highest, lowest and latest per metric"
+msgstr "Högsta, lägsta och senaste per mått"
+
+msgid "How to export from OMRON connect"
+msgstr "Så exporterar du från OMRON connect"
+
+msgid "Hypertensive crisis"
+msgstr "Hypertensiv kris"
+
+msgid "I understand"
+msgstr "Jag förstår"
+
+msgid "Impedance"
+msgstr "Impedans"
+
+msgid "Import a CSV export"
+msgstr "Importera en CSV-export"
+
+msgid "Import an OMRON connect CSV export to see %(metric)s here."
+msgstr "Importera en CSV-export från OMRON connect för att se %(metric)s här."
+
+msgid "Import an OMRON connect CSV export to see blood pressure here."
+msgstr "Importera en CSV-export från OMRON connect för att se blodtryck här."
+
+msgid ""
+"Import an OMRON connect CSV export to see blood pressure, weight and composition charts here."
+msgstr ""
+"Importera en CSV-export från OMRON connect för att se diagram för blodtryck, vikt och "
+"sammansättning här."
+
+msgid "Import an OMRON connect CSV export to see weight and composition here."
+msgstr "Importera en CSV-export från OMRON connect för att se vikt och sammansättning här."
+
+msgid "Import an OMRON connect CSV export to see your consistency here."
+msgstr "Importera en CSV-export från OMRON connect för att se din kontinuitet här."
+
+msgid "Import runs"
+msgstr "Importer"
+
+msgid "Imported"
+msgstr "Importerad"
+
+msgid "Imported %(file)s: %(counts)s."
+msgstr "Importerade %(file)s: %(counts)s."
+
+msgid "Imported CSV exports, newest first"
+msgstr "Importerade CSV-exporter, nyast först"
+
+msgid "Imports"
+msgstr "Importer"
+
+msgid "In %(period)s"
+msgstr "I %(period)s"
+
+msgid "In file"
+msgstr "I filen"
+
+msgid "Invalid"
+msgstr "Ogiltiga"
+
+msgid "It was imported at %(stamp)s. Confirming without replay changes nothing."
+msgstr "Den importerades %(stamp)s. En bekräftelse utan replay ändrar ingenting."
+
+msgid "Jan"
+msgstr "jan"
+
+msgid "Jul"
+msgstr "jul"
+
+msgid "Jun"
+msgstr "jun"
+
+msgid "Language"
+msgstr "Språk"
+
+msgid "Last"
+msgstr "Senaste"
+
+msgid "Last 7 days"
+msgstr "Senaste 7 dagarna"
+
+msgid "Last import"
+msgstr "Senaste importen"
+
+msgid "Last reading"
+msgstr "Senaste mätningen"
+
+msgid "Latest"
+msgstr "Senaste"
+
+msgid "Latest %(latest)s · AHA category:"
+msgstr "Senaste %(latest)s · AHA-kategori:"
+
+msgid "Latest %(pressure)s"
+msgstr "Senaste %(pressure)s"
+
+msgid "Latest %(weight)s"
+msgstr "Senaste %(weight)s"
+
+msgid "Latest %(weight)s on %(date)s"
+msgstr "Senaste %(weight)s den %(date)s"
+
+msgid "Latest blood pressure"
+msgstr "Senaste blodtrycket"
+
+msgid "Latest on %(date)s · 1 reading"
+msgstr "Senaste %(date)s · 1 mätning"
+
+msgid "Latest weight"
+msgstr "Senaste vikten"
+
+msgid "Less"
+msgstr "Mindre"
+
+msgid "Line: 7-day rolling average. The line breaks across gaps longer than 7 days."
+msgstr "Linje: 7-dagars glidande medelvärde. Linjen bryts vid luckor längre än 7 dagar."
+
+msgid "Log in"
+msgstr "Logga in"
+
+msgid "Log out"
+msgstr "Logga ut"
+
+msgid "Lowest"
+msgstr "Lägsta"
+
+msgid "Main"
+msgstr "Huvudmeny"
+
+msgid "Mar"
+msgstr "mar"
+
+msgid "May"
+msgstr "maj"
+
+msgid "Measured"
+msgstr "Mätt"
+
+msgid "Metric"
+msgstr "Mått"
+
+msgid "Mon"
+msgstr "mån"
+
+msgid "More"
+msgstr "Mer"
+
+msgid "Name"
+msgstr "Namn"
+
+msgid "New panels"
+msgstr "Nya paneler"
+
+msgid "Next"
+msgstr "Nästa"
+
+msgid "No %(metric)s readings in %(period)s."
+msgstr "Inga mätningar av %(metric)s i %(period)s."
+
+msgid "No blood pressure readings in %(period)s"
+msgstr "Inga blodtrycksmätningar i %(period)s"
+
+msgid "No blood pressure readings in %(period)s."
+msgstr "Inga blodtrycksmätningar i %(period)s."
+
+msgid "No imports yet."
+msgstr "Inga importer än."
+
+msgid "No readings in %(period)s."
+msgstr "Inga mätningar i %(period)s."
+
+msgid "No readings in %(window)s."
+msgstr "Inga mätningar i %(window)s."
+
+msgid "No readings match these filters."
+msgstr "Inga mätningar matchar filtren."
+
+msgid "No readings yet."
+msgstr "Inga mätningar än."
+
+msgid "No tokens yet. Create one below to read your data over the API."
+msgstr "Inga token än. Skapa en nedan för att läsa dina data via API:et."
+
+msgid "No weight readings in %(period)s"
+msgstr "Inga viktmätningar i %(period)s"
+
+msgid "No weight readings in %(period)s."
+msgstr "Inga viktmätningar i %(period)s."
+
+msgid "None"
+msgstr "Inga"
+
+msgid "Normal"
+msgstr "Normalt"
+
+msgid "Normal <120 mmHg"
+msgstr "Normalt <120 mmHg"
+
+msgid "Not found"
+msgstr "Hittades inte"
+
+msgid "Note"
+msgstr "Anteckning"
+
+msgid ""
+"Nothing has been written yet. Check the counts and the warnings, then confirm at the bottom of"
+" the page."
+msgstr ""
+"Inget har skrivits än. Kontrollera antalen och varningarna och bekräfta sedan längst ned på "
+"sidan."
+
+msgid "Nothing is written until you confirm on the preview page."
+msgstr "Inget skrivs förrän du bekräftar på förhandsgranskningssidan."
+
+msgid "Nov"
+msgstr "nov"
+
+msgid "OMRON connect CSV export"
+msgstr "CSV-export från OMRON connect"
+
+msgid "Oct"
+msgstr "okt"
+
+msgid "One metric over time, its extremes and every reading behind them."
+msgstr "Ett mått över tid, dess extremer och alla mätningar bakom dem."
+
+msgid ""
+"Open <em>Settings</em>, then <em>Data export</em>; some versions label it <em>Export data</em>"
+" or <em>CSV export</em>."
+msgstr ""
+"Öppna <em>Inställningar</em> och sedan <em>Dataexport</em>; vissa versioner kallar det "
+"<em>Exportera data</em> eller <em>CSV-export</em>."
+
+msgid "Open consistency"
+msgstr "Öppna kontinuiteten"
+
+msgid "Open the OMRON connect app and pair your blood pressure monitor or scale."
+msgstr "Öppna appen OMRON connect och parkoppla din blodtrycksmätare eller våg."
+
+msgid "Open the blood-pressure page"
+msgstr "Öppna blodtryckssidan"
+
+msgid "Open weight & composition"
+msgstr "Öppna vikt och sammansättning"
+
+msgid "Optional. Leave empty for a token that does not expire on its own."
+msgstr "Valfritt. Lämna tomt för en token som inte går ut av sig själv."
+
+msgid "Overview"
+msgstr "Översikt"
+
+msgid "Overwritten"
+msgstr "Skrev över"
+
+msgid "Page %(number)s"
+msgstr "Sida %(number)s"
+
+msgid "Page not found"
+msgstr "Sidan hittades inte"
+
+msgid "Pagination"
+msgstr "Bläddring"
+
+msgid "Panels"
+msgstr "Paneler"
+
+msgid "Password"
+msgstr "Lösenord"
+
+msgid "Per-metric coverage and the gaps over %(days)s days"
+msgstr "Täckning per mått och luckorna över %(days)s dagar"
+
+msgid "Period"
+msgstr "Period"
+
+msgid "Prefix"
+msgstr "Prefix"
+
+msgid "Press Ctrl+C"
+msgstr "Tryck Ctrl+C"
+
+msgid "Preview"
+msgstr "Förhandsgranska"
+
+msgid "Preview discarded. Nothing was imported."
+msgstr "Förhandsgranskningen kastades. Inget importerades."
+
+msgid "Preview import"
+msgstr "Förhandsgranska import"
+
+msgid "Previous"
+msgstr "Föregående"
+
+msgid "Print"
+msgstr "Skriv ut"
+
+msgid "Pulse"
+msgstr "Puls"
+
+msgid "Pulse from %(period)s"
+msgstr "Puls från %(period)s"
+
+msgid "Purge"
+msgstr "Radera"
+
+msgid "Purge run"
+msgstr "Radera importen"
+
+msgid "Reading"
+msgstr "Mätning"
+
+msgid "Reading counts per weekday, Monday to Sunday, for %(period)s."
+msgstr "Antal mätningar per veckodag, måndag till söndag, för %(period)s."
+
+msgid "Reading days as a heatmap, plus readings per week and per weekday."
+msgstr "Mätdagar som värmekarta, plus mätningar per vecka och per veckodag."
+
+msgid "Readings"
+msgstr "Mätningar"
+
+msgid "Readings in this export, newest first"
+msgstr "Mätningar i den här exporten, nyast först"
+
+msgid "Readings in this file"
+msgstr "Mätningar i den här filen"
+
+msgid ""
+"Readings leaves out the blood pressure panel, which groups the systolic, diastolic and pulse "
+"values taken at one moment. A gap is more than %(days)s days without a reading of that metric."
+msgstr ""
+"Mätningar räknar inte blodtryckspanelen, som grupperar det systoliska, diastoliska och pulsen "
+"från samma tillfälle. En lucka är mer än %(days)s dagar utan en mätning av det måttet."
+
+msgid "Readings per %(bucket)s"
+msgstr "Mätningar per %(bucket)s"
+
+msgid "Readings per %(bucket)s for %(period)s"
+msgstr "Mätningar per %(bucket)s för %(period)s"
+
+msgid "Readings per %(bucket)s from %(period)s"
+msgstr "Mätningar per %(bucket)s från %(period)s"
+
+msgid "Readings per day for %(window)s"
+msgstr "Mätningar per dag för %(window)s"
+
+msgid "Readings per day from %(window)s"
+msgstr "Mätningar per dag från %(window)s"
+
+msgid "Readings per weekday"
+msgstr "Mätningar per veckodag"
+
+msgid "Readings per weekday for %(period)s"
+msgstr "Mätningar per veckodag för %(period)s"
+
+msgid "Readings per weekday from %(period)s"
+msgstr "Mätningar per veckodag från %(period)s"
+
+msgid "Readings that differ from the stored value"
+msgstr "Mätningar som skiljer sig från det sparade värdet"
+
+msgid "Remaining readings in this export, newest first"
+msgstr "Återstående mätningar i den här exporten, nyast först"
+
+msgid "Remember me"
+msgstr "Kom ihåg mig"
+
+msgid "Removes %(name)s permanently; the name becomes available again."
+msgstr "Tar bort %(name)s permanent; namnet blir ledigt igen."
+
+msgid "Replay: fill gaps without replacing stored readings"
+msgstr "Replay: fyll luckor utan att ersätta sparade mätningar"
+
+msgid "Resting metabolism"
+msgstr "Viloförbränning"
+
+msgid "Revoke"
+msgstr "Återkalla"
+
+msgid "Revoke %(name)s first; a working token cannot be deleted."
+msgstr "Återkalla %(name)s först; en fungerande token kan inte raderas."
+
+msgid "Revoke token"
+msgstr "Återkalla token"
+
+msgid "Revoked %(name)s. Clients using it stop working now."
+msgstr "Återkallade %(name)s. Klienter som använder den slutar fungera nu."
+
+msgid "Sat"
+msgstr "lör"
+
+msgid "Save the CSV file the app hands you, then choose that file above to see the preview."
+msgstr ""
+"Spara CSV-filen som appen ger dig och välj sedan den filen ovan för att se "
+"förhandsgranskningen."
+
+msgid "Search"
+msgstr "Sök"
+
+msgid "Secret for %(name)s — shown only once"
+msgstr "Hemlighet för %(name)s — visas bara en gång"
+
+msgid "Secret — shown only once"
+msgstr "Hemlighet — visas bara en gång"
+
+msgid "Sep"
+msgstr "sep"
+
+msgid "Server error"
+msgstr "Serverfel"
+
+msgid "Shaded bar: the current %(bucket)s, still in progress."
+msgstr "Skuggad stapel: den pågående %(bucket)s."
+
+msgid "Show all %(total)s readings"
+msgstr "Visa alla %(total)s mätningar"
+
+msgid "Show all time"
+msgstr "Visa allt"
+
+msgid "Show password"
+msgstr "Visa lösenordet"
+
+msgid "Show the first %(shown)s of %(total)s readings"
+msgstr "Visa de första %(shown)s av %(total)s mätningar"
+
+msgid "Show the numbers"
+msgstr "Visa siffrorna"
+
+msgid "Showing the %(shown)s most recent of %(total)s"
+msgstr "Visar de %(shown)s senaste av %(total)s"
+
+msgid "Showing the %(shown)s most recent of %(total)s readings."
+msgstr "Visar de %(shown)s senaste av %(total)s mätningar."
+
+msgid "Showing the first %(shown)s of %(total)s."
+msgstr "Visar de första %(shown)s av %(total)s."
+
+msgid "Showing the first 10 of %(total)s readings."
+msgstr "Visar de första 10 av %(total)s mätningar."
+
+msgid "Skeletal muscle"
+msgstr "Skelettmuskel"
+
+msgid "Skeletal muscle (%)"
+msgstr "Skelettmuskel (%)"
+
+msgid "Skip to content"
+msgstr "Hoppa till innehållet"
+
+msgid "Skipped"
+msgstr "Hoppade över"
+
+msgid "Something went wrong"
+msgstr "Något gick fel"
+
+msgid "Stage 1"
+msgstr "Steg 1"
+
+msgid "Stage 1 130–139"
+msgstr "Steg 1 130–139"
+
+msgid "Stage 2"
+msgstr "Steg 2"
+
+msgid "Stage 2 ≥140"
+msgstr "Steg 2 ≥140"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Stored"
+msgstr "Sparat"
+
+msgid "Stored readings are never replaced here."
+msgstr "Sparade mätningar ersätts aldrig här."
+
+msgid ""
+"Stored readings are never replaced. Anything the file cannot place is reported, not written."
+msgstr ""
+"Sparade mätningar ersätts aldrig. Allt filen inte kan placera rapporteras i stället för att "
+"skrivas."
+
+msgid "Sun"
+msgstr "sön"
+
+msgid "Switch to dark theme"
+msgstr "Byt till mörkt tema"
+
+msgid "Switch to light theme"
+msgstr "Byt till ljust tema"
+
+msgid "Systolic"
+msgstr "Systoliskt"
+
+msgid "Systolic %(value)s on %(stamp)s"
+msgstr "Systoliskt %(value)s den %(stamp)s"
+
+msgid "Systolic and diastolic"
+msgstr "Systoliskt och diastoliskt"
+
+msgid "Systolic and diastolic blood pressure from %(period)s"
+msgstr "Systoliskt och diastoliskt blodtryck från %(period)s"
+
+msgid ""
+"Systolic and diastolic with dots coloured by AHA category and outlier rings, pulse on its own "
+"scale, and the readings behind them."
+msgstr ""
+"Systoliskt och diastoliskt med punkter färgade av AHA-kategori och ringar för avvikelser, "
+"pulsen på egen skala, och mätningarna bakom dem."
+
+msgid "Systolic, diastolic and pulse from your imported readings."
+msgstr "Systoliskt, diastoliskt och puls från dina importerade mätningar."
+
+msgid "Systolic, diastolic and pulse per reading for %(period)s"
+msgstr "Systoliskt, diastoliskt och puls per mätning för %(period)s"
+
+msgid "That address does not match anything in this installation."
+msgstr "Adressen matchar inget i den här installationen."
+
+msgid "That file does not look like an OMRON connect CSV export."
+msgstr "Filen ser inte ut som en CSV-export från OMRON connect."
+
+msgid "That import run was not found."
+msgstr "Importen hittades inte."
+
+msgid "That metric is not available."
+msgstr "Det måttet är inte tillgängligt."
+
+msgid "That token was not found."
+msgstr "Token hittades inte."
+
+msgid "The %(shown)s most recent of %(total)s readings in %(period)s."
+msgstr "De %(shown)s senaste av %(total)s mätningar i %(period)s."
+
+msgid ""
+"The JSON API is read-only and authenticated with a bearer token. Only a hash and an "
+"8-character prefix are stored."
+msgstr ""
+"JSON-API:et är skrivskyddat och autentiseras med en bearer-token. Endast en hash och ett 8 "
+"tecken långt prefix sparas."
+
+msgid ""
+"The app exports one date range at a time, so a long history comes out as several files; each "
+"one can be up to %(size)s MB."
+msgstr ""
+"Appen exporterar ett datumintervall i taget, så en lång historik blir flera filer; var och en "
+"kan vara upp till %(size)s MB."
+
+msgid "The file disagrees with a reading you already have"
+msgstr "Filen skiljer sig från en mätning du redan har"
+
+msgid "The file is not UTF-8 text."
+msgstr "Filen är inte UTF-8-text."
+
+msgid "The file names a moment that does not exist"
+msgstr "Filen anger en tidpunkt som inte finns"
+
+msgid "The upload could not be stored. Try again."
+msgstr "Uppladdningen kunde inte sparas. Försök igen."
+
+msgid "This export was already imported."
+msgstr "Den här exporten är redan importerad."
+
+msgid "This page could not be rendered. The error is recorded in the server log."
+msgstr "Sidan kunde inte renderas. Felet finns i serverloggen."
+
+msgid "This preview expired. Upload the CSV again."
+msgstr "Förhandsgranskningen har gått ut. Ladda upp CSV-filen igen."
+
+msgid "This preview is stale. Upload the CSV again."
+msgstr "Förhandsgranskningen är inaktuell. Ladda upp CSV-filen igen."
+
+msgid "Thu"
+msgstr "tors"
+
+msgid "Tick the confirmation box to purge an import run."
+msgstr "Markera bekräftelserutan för att rensa en import."
+
+msgid "To"
+msgstr "Till"
+
+msgid "Tokens"
+msgstr "Token"
+
+msgid "Try again, or log in to continue."
+msgstr "Försök igen eller logga in för att fortsätta."
+
+msgid "Try again, or start from your readings."
+msgstr "Försök igen eller börja från dina mätningar."
+
+msgid "Tue"
+msgstr "tis"
+
+msgid "Unit"
+msgstr "Enhet"
+
+msgid "Up to {size} MB. Nothing is written until you confirm on the next page."
+msgstr "Upp till {size} MB. Inget skrivs förrän du bekräftar på nästa sida."
+
+msgid "Value"
+msgstr "Värde"
+
+msgid "Visceral fat"
+msgstr "Visceralt fett"
+
+msgid "Warnings"
+msgstr "Varningar"
+
+msgid "Wed"
+msgstr "ons"
+
+msgid "Week of %(day)s %(month)s %(year)s"
+msgstr "Vecka med start %(day)s %(month)s %(year)s"
+
+msgid "Weekday"
+msgstr "Veckodag"
+
+msgid "Weigh-in"
+msgstr "Invägning"
+
+msgid "Weight"
+msgstr "Vikt"
+
+msgid "Weight & composition"
+msgstr "Vikt och sammansättning"
+
+msgid "Weight change"
+msgstr "Viktförändring"
+
+msgid "Your administrator creates accounts. There is no open registration."
+msgstr "Din administratör skapar konton. Det finns ingen öppen registrering."
+
+msgid "Your preview expired or was not found. Upload the CSV again."
+msgstr "Din förhandsgranskning har gått ut eller hittades inte. Ladda upp CSV-filen igen."
+
+msgid "Your tokens"
+msgstr "Dina token"
+
+msgid "active"
+msgstr "aktiv"
+
+msgid "conflicts"
+msgstr "konflikter"
+
+msgid "created"
+msgstr "skapade"
+
+msgid "day"
+msgstr "dag"
+
+msgid "days"
+msgstr "dagar"
+
+msgid "down %(percent)s percent"
+msgstr "ned %(percent)s procent"
+
+msgid "down %(value)s"
+msgstr "ned %(value)s"
+
+msgid "expired"
+msgstr "utgången"
+
+msgid "in progress"
+msgstr "pågår"
+
+msgid "month"
+msgstr "månad"
+
+msgid "months"
+msgstr "månader"
+
+msgid "new panels"
+msgstr "nya paneler"
+
+msgid "no reading in %(comparison)s to compare"
+msgstr "ingen mätning i %(comparison)s att jämföra med"
+
+msgid "no unit"
+msgstr "ingen enhet"
+
+msgid "overwritten"
+msgstr "överskrivna"
+
+msgid "partial %(label)s, %(days)s of %(total)s days"
+msgstr "delvis %(label)s, %(days)s av %(total)s dagar"
+
+msgid "reading"
+msgstr "mätning"
+
+msgid "readings"
+msgstr "mätningar"
+
+msgid "revoked"
+msgstr "återkallad"
+
+msgid "skipped"
+msgstr "överhoppade"
+
+msgid "the first reading in the range"
+msgstr "den första mätningen i intervallet"
+
+msgid "the previous 30 days"
+msgstr "de föregående 30 dagarna"
+
+msgid "the previous 7 days"
+msgstr "de föregående 7 dagarna"
+
+msgid "the previous 90 days"
+msgstr "de föregående 90 dagarna"
+
+msgid "the previous period"
+msgstr "föregående period"
+
+msgid "the previous year"
+msgstr "föregående år"
+
+msgid "today"
+msgstr "idag"
+
+msgid "unchanged"
+msgstr "oförändrat"
+
+msgid "up %(percent)s percent"
+msgstr "upp %(percent)s procent"
+
+msgid "up %(value)s"
+msgstr "upp %(value)s"
+
+msgid "week"
+msgstr "vecka"
+
+msgid "weeks"
+msgstr "veckor"
+
+msgid "%(count)s event"
+msgid_plural "%(count)s events"
+msgstr[0] "%(count)s händelse"
+msgstr[1] "%(count)s händelser"
+
+msgid "%(count)s event matches these filters."
+msgid_plural "%(count)s events match these filters."
+msgstr[0] "%(count)s händelse matchar filtren."
+msgstr[1] "%(count)s händelser matchar filtren."
+
+msgid "%(count)s new panel"
+msgid_plural "%(count)s new panels"
+msgstr[0] "%(count)s ny panel"
+msgstr[1] "%(count)s nya paneler"
+
+msgid "%(count)s new reading"
+msgid_plural "%(count)s new readings"
+msgstr[0] "%(count)s ny mätning"
+msgstr[1] "%(count)s nya mätningar"
+
+msgid "%(count)s reading"
+msgid_plural "%(count)s readings"
+msgstr[0] "%(count)s mätning"
+msgstr[1] "%(count)s mätningar"
+
+msgid "%(count)s reading in %(period)s"
+msgid_plural "%(count)s readings in %(period)s"
+msgstr[0] "%(count)s mätning i %(period)s"
+msgstr[1] "%(count)s mätningar i %(period)s"
+
+msgid "%(date)s: %(count)s reading"
+msgid_plural "%(date)s: %(count)s readings"
+msgstr[0] "%(date)s: %(count)s mätning"
+msgstr[1] "%(date)s: %(count)s mätningar"
+
+msgid "%(days)s day ago"
+msgid_plural "%(days)s days ago"
+msgstr[0] "%(days)s dag sedan"
+msgstr[1] "%(days)s dagar sedan"
+
+msgid "%(n)s conflict"
+msgid_plural "%(n)s conflicts"
+msgstr[0] "%(n)s konflikt"
+msgstr[1] "%(n)s konflikter"
+
+msgid "%(n)s gap"
+msgid_plural "%(n)s gaps"
+msgstr[0] "%(n)s lucka"
+msgstr[1] "%(n)s luckor"
+
+msgid "%(n)s invalid row"
+msgid_plural "%(n)s invalid rows"
+msgstr[0] "%(n)s ogiltig rad"
+msgstr[1] "%(n)s ogiltiga rader"
+
+msgid "%(n)s reading"
+msgid_plural "%(n)s readings"
+msgstr[0] "%(n)s mätning"
+msgstr[1] "%(n)s mätningar"
+
+msgid "%(n)s row affected"
+msgid_plural "%(n)s rows affected"
+msgstr[0] "%(n)s rad berörd"
+msgstr[1] "%(n)s rader berörda"
+
+msgid "%(readings)s reading, %(counts)s"
+msgid_plural "%(readings)s readings, %(counts)s"
+msgstr[0] "%(readings)s mätning, %(counts)s"
+msgstr[1] "%(readings)s mätningar, %(counts)s"
+
+msgid "%(title)s on %(date)s: %(n)s reading"
+msgid_plural "%(title)s on %(date)s: %(n)s readings"
+msgstr[0] "%(title)s den %(date)s: %(n)s mätning"
+msgstr[1] "%(title)s den %(date)s: %(n)s mätningar"
+
+msgid ""
+"Deletes the %(n)s measurement this run created from %(file)s, then the run itself. Other runs "
+"and the readings they share stay untouched."
+msgid_plural ""
+"Deletes the %(n)s measurements this run created from %(file)s, then the run itself. Other runs"
+" and the readings they share stay untouched."
+msgstr[0] ""
+"Raderar den %(n)s mätning som importen skapade från %(file)s och sedan själva importen. Andra "
+"importer och mätningarna de delar rörs inte."
+msgstr[1] ""
+"Raderar de %(n)s mätningar som importen skapade från %(file)s och sedan själva importen. Andra"
+" importer och mätningarna de delar rörs inte."
+
+msgid ""
+"Latest on %(date)s · High %(high)s on %(high_date)s · Low %(low)s on %(low_date)s · %(n)s "
+"reading"
+msgid_plural ""
+"Latest on %(date)s · High %(high)s on %(high_date)s · Low %(low)s on %(low_date)s · %(n)s "
+"readings"
+msgstr[0] ""
+"Senaste %(date)s · Högst %(high)s den %(high_date)s · Lägst %(low)s den %(low_date)s · %(n)s "
+"mätning"
+msgstr[1] ""
+"Senaste %(date)s · Högst %(high)s den %(high_date)s · Lägst %(low)s den %(low_date)s · %(n)s "
+"mätningar"
+
+msgid "Purged %(file)s: %(count)s measurement deleted."
+msgid_plural "Purged %(file)s: %(count)s measurements deleted."
+msgstr[0] "Rensade %(file)s: %(count)s mätning raderad."
+msgstr[1] "Rensade %(file)s: %(count)s mätningar raderade."
+
+msgid "based on %(count)s reading"
+msgid_plural "based on %(count)s readings"
+msgstr[0] "baserat på %(count)s mätning"
+msgstr[1] "baserat på %(count)s mätningar"

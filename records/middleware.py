@@ -1,3 +1,5 @@
+from django.conf import settings
+
 from .contract import API_PREFIX, STATUS_CODES, error_response, is_api_path
 
 CONVERTED_STATUSES = (400, 403, 404, 405, 500)
@@ -22,6 +24,7 @@ class ApiResponseMiddleware:
 
         response = self._api_response(request)
         response["Cache-Control"] = "no-store"
+        response["Content-Language"] = settings.LANGUAGE_CODE
         return response
 
     def _api_response(self, request):

@@ -2,6 +2,7 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django import template
+from django.utils.formats import number_format
 
 register = template.Library()
 
@@ -18,12 +19,6 @@ def _decimal(value):
     return number if number.is_finite() else None
 
 
-def _group(text):
-    whole, _, fraction = text.partition(".")
-    whole = f"{int(whole):,}"
-    return f"{whole}.{fraction}" if fraction else whole
-
-
 @register.filter
 def num(value, decimals=None):
     number = _decimal(value)
@@ -33,11 +28,11 @@ def num(value, decimals=None):
         text = f"{number.normalize():f}"
         if "." in text:
             text = text.rstrip("0").rstrip(".")
+        number = Decimal(text)
     else:
         places = int(decimals)
-        quantized = number.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
-        text = f"{quantized:f}"
-    return _group(text)
+        number = number.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    return number_format(number, force_grouping=True)
 
 
 @register.filter
