@@ -56,6 +56,33 @@ local URL is `http://127.0.0.1:8000`. Production mode binds all interfaces and r
 `collectstatic` puts the stylesheets and scripts where the server looks for them.
 See [Static files and the read-only root](deployment.md#static-files-and-the-read-only-root).
 
+## Language and the Swedish catalogue
+
+The interface is English and Swedish. `UiLocaleMiddleware` in `omron_data/middleware.py` reads the
+language from the `django_language` cookie alone: `Accept-Language` is ignored, a missing or
+unsupported cookie means English, and `/admin/` and `/api/v1/` are forced to English. It sets
+`Content-Language` on every response and adds `Vary: Cookie` to the responses that actually vary by
+the cookie.
+
+GNU gettext is not installed here or in the image, so there is no `makemessages` and no
+`compilemessages`: the catalogue is maintained by hand in `locale/sv/LC_MESSAGES/django.po` and
+compiled with `tools/compile_translations.py`, which uses `polib`. Only the `.po` is in Git and
+`*.mo` is ignored.
+
+```sh
+uv run python tools/compile_translations.py          # writes the .mo beside the .po
+uv run python tools/compile_translations.py --check  # reports and writes nothing
+```
+
+Run the compiler after `uv sync` and after every catalogue edit, then restart a running server so
+it reloads the new `.mo`. `--check` writes nothing and fails on a fuzzy, untranslated or
+placeholder-mismatched entry; CI runs it, and the build compiles the catalogue with the same
+refusal. `tests/test_translations.py` extracts every marked message from the Python and the
+templates and fails when one has no Swedish translation, or when the catalogue carries an entry
+the source no longer marks, so adding a translated string means adding its entry to the `.po`. The
+suite compiles the catalogue into a temporary directory of its own, so `uv run pytest -q` renders
+Swedish from a clean checkout without a local `.mo`.
+
 ## Commands
 
 Run from the repository root:
@@ -113,15 +140,19 @@ with every capability dropped and `no-new-privileges`, so a file it creates is o
 1000 on the host. Rebuild after a dependency change so the virtual environment baked into
 the image is refreshed.
 
+It also compiles the translation catalogue at startup, after the bind mount has put your
+working copy at `/app`, so an edited `.po` needs a restart and no rebuild.
+
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `omron_data/` | Settings, URLs, WSGI entry point, context processors |
+| `omron_data/` | Settings, URLs, the locale and security-header middleware, WSGI entry point, context processors |
 | `parsing/` | The OMRON connect report parser, with no Django imports |
 | `records/` | Models, metric registry, importer, management commands, JSON API, pages |
 | `templates/` | The shell, the pages and their partials |
 | `records/static/records/` | The stylesheet and the scripts, copied to `staticfiles/` by `collectstatic` |
+| `locale/sv/LC_MESSAGES/django.po` | The Swedish catalogue, maintained by hand and compiled to a `.mo` that Git ignores |
 | `tests/` | Parser, import, page and API tests with synthetic fixtures |
 | `tools/` | The operational scripts that ship inside the image |
 | `docs/` | This documentation |
@@ -164,6 +195,13 @@ page computes a coordinate, and no template does arithmetic.
   `reports.py` formats a value with the per-unit precision map (`mmHg` 0, `kg` 1, `%` 1,
   `°C` 1) plus that unit, and is what extremes, KPI texts and table rows use, so a rendered
   number never shows raw float precision.
+- **Display numbers follow the language; machine-readable values do not.** `num` in
+  `records/templatetags/formatting.py` formats through Django's `number_format` with
+  `force_grouping=True`, so one value reads `1 234,5` in Swedish and `1,234.5` in English, and
+  the chart ticks, KPI texts, deltas and table cells all go through it. Anything a browser or a
+  script reads back stays unlocalised — SVG coordinates keep `width="9.25"` and the upload card
+  keeps `data-max-bytes="..."`, so a Swedish page never renders a decimal comma where a number
+  is a number. Dates stay ISO in both languages.
 - **Domains.** A bar chart keeps a zero baseline, because every bar left on the page is a
   count and a bar is a magnitude from zero. A line chart derives its domain from the data —
   `lo = min(values + [y_min])`, `hi = max(values + [y_max])` — and `nice_domain` pads it
@@ -461,8 +499,8 @@ uv run python manage.py collectstatic --noinput
 uv run python -m tools.serve
 ```
 
-Sign in as `demo`, stay in the light theme, and capture at 1280 CSS pixels wide, twice that
-for the pixels, then scale back down:
+Sign in as `demo`, stay in the light theme and in English, and capture at 1280 CSS pixels wide,
+twice that for the pixels, then scale back down:
 
 | File | Page |
 | --- | --- |
@@ -501,7 +539,9 @@ but the directory does not hold, and a picture that nothing names.
 | `test_admin.py` | The read-only admin for measurements, runs and tokens |
 | `test_api_auth.py` | Bearer tokens, revoked and expired tokens, deactivated owners, shared prefixes |
 | `test_api_contract.py` | The envelope, every parameter guardrail, level and include, paging, `Cache-Control` |
-| `test_shell.py` | The base template, the navigation, the theme bootstrap, static assets, formatting filters |
+| `test_shell.py` | The base template, the navigation, the account menu, the theme bootstrap, static assets, formatting filters |
+| `test_i18n.py` | The language cookie in both directions, the English-only admin and API, the number formatting per language, and the machine-readable values that stay unlocalised |
+| `test_translations.py` | Every marked message against the Swedish catalogue in both directions, and that the catalogue is complete and compiles |
 | `test_error_pages.py` | The 404 and 500 pages |
 | `test_login.py` | That a fresh login lands on the dashboards, and that a page asked for before signing in is where the login returns |
 | `test_settings.py` | Every setting's parsing and its fail-loud default, the host and origin validator, the middleware order |
@@ -516,7 +556,8 @@ database file or a token.
 
 ## Definition of done
 
-`uv run pytest -q`, `uv run ruff check .` and `uv run ruff format --check .` pass, no private
+`uv run pytest -q`, `uv run ruff check .` and `uv run ruff format --check .` pass,
+`uv run python tools/compile_translations.py --check` finds no incomplete entry, no private
 data is present in the tree, and `README.md` and `docs/` describe the behaviour that is
 actually there. [CONTRIBUTING.md](../CONTRIBUTING.md) has the paperwork, including the
 contributor agreement, and [AGENTS.md](../AGENTS.md) has the rules for an automated change.

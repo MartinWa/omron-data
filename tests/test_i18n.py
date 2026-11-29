@@ -79,6 +79,7 @@ def test_posting_a_language_sets_a_private_cookie_and_keeps_the_whole_return_url
         assert cookie.value == expected
         assert cookie["httponly"] is True
         assert cookie["samesite"] == "Lax"
+        assert cookie["secure"] is True
 
 
 @pytest.mark.django_db

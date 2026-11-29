@@ -29,6 +29,24 @@ The UI is available in a light and a dark theme. It follows your operating-syste
 setting until you use the sun or moon button in the header, which pins one theme for
 that browser. The choice is stored in the browser only, not on the account.
 
+The interface is in English and Swedish as well, and the two are chosen in the account
+menu. A first visit is English whatever the browser's `Accept-Language` asks for, and only
+the selector changes it: it keeps the page you are on, query string and all, so filters, the
+page number and a custom date range survive the switch. The choice is stored in the
+`django_language` cookie for that browser, not on the account, and a cookie that names a
+language the site does not offer is read as English. The login page follows the
+language that browser last chose. Display numbers follow the language — `1 234,5` and
+`72,4` in Swedish, `1,234.5` and `72.4` in English — while dates stay ISO (`2024-06-10`, and
+`2024-06-10 08:30` with the time). The Django admin, the JSON API and the generated
+reference stay English in either language.
+
+The user-icon button at the right of the header, named *Account*, opens the account menu:
+the signed-in username, *Tokens*, *API reference*, *Admin* for staff accounts, the
+language selector, *Log out* and the version with the GitHub link. A click outside or
+Escape closes it, its links and controls stay in the normal Tab order, and it still opens
+without JavaScript because the panel is a native popover. The navigation next to the
+brand is *Readings*, *Dashboards* and *Imports*.
+
 ## Get the export out of the app
 
 1. Open the OMRON connect app and pair your blood pressure monitor or scale.
@@ -344,8 +362,8 @@ taken at one moment.
 
 ## The tokens page
 
-`/tokens/` creates and manages the secrets the API accepts. Only a SHA-256 digest and
-the first eight characters are stored.
+`/tokens/`, opened from *Tokens* in the account menu, creates and manages the secrets the
+API accepts. Only a SHA-256 digest and the first eight characters are stored.
 
 ![The tokens page: named tokens with prefix, creation date, expiry and status, above the create form](images/tokens.png)
 
@@ -358,6 +376,9 @@ the first eight characters are stored.
 A working token cannot be deleted: revoke it first. An expired token needs no revoke; it
 is refused by the API and can be deleted straight away. Replace a lost secret with a new
 token rather than trying to recover the old one.
+
+While a newly created secret is on the screen the language selector is hidden, so a switch
+cannot discard a secret you have not copied yet; the next visit to the page brings it back.
 
 ## From a token
 
@@ -380,7 +401,8 @@ covers the parameters, the guardrails and every derived number.
 
 The reference is generated from the code and served by the app: `/api/v1/docs` renders the
 OpenAPI schema at `/api/v1/openapi.json`, path by path with its parameters and response
-shapes, and both are anonymous so a browser can fetch them.
+shapes, and both are anonymous so a browser can fetch them. The *API reference* link in the
+account menu points there.
 
 ![The API reference at /api/v1/docs: the endpoints grouped by tag, and the schema list below them](images/api-docs.png)
 
@@ -388,7 +410,8 @@ shapes, and both are anonymous so a browser can fetch them.
 
 The browser is not the only way in. Every command below is run from the repository root
 of a working copy, or through `docker compose exec omron-data` in a deployed container; see
-[deployment](deployment.md#configuration) for the container form.
+[deployment](deployment.md#configuration) for the container form. Their output is English
+whatever the UI language is.
 
 | Command | What it does |
 | --- | --- |
