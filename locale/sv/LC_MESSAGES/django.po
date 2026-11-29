@@ -138,7 +138,7 @@ msgid "All readings"
 msgstr "Alla mätningar"
 
 msgid "All time"
-msgstr "All tid"
+msgstr "Allt"
 
 msgid "All weight readings"
 msgstr "Alla viktmätningar"
@@ -285,7 +285,7 @@ msgid "Create a token"
 msgstr "Skapa en token"
 
 msgid "Created"
-msgstr "Skapade"
+msgstr "Skapad"
 
 msgid "Created %(name)s. Copy the secret now; it is shown only once."
 msgstr "Skapade %(name)s. Kopiera hemligheten nu; den visas bara en gång."
@@ -441,7 +441,7 @@ msgid "How to export from OMRON connect"
 msgstr "Så exporterar du från OMRON connect"
 
 msgid "Hypertensive crisis"
-msgstr "Hyperton kris"
+msgstr "Hypertensiv kris"
 
 msgid "I understand"
 msgstr "Jag förstår"
@@ -737,10 +737,10 @@ msgid "Pulse from %(period)s"
 msgstr "Puls från %(period)s"
 
 msgid "Purge"
-msgstr "Rensa"
+msgstr "Radera"
 
 msgid "Purge run"
-msgstr "Rensa importen"
+msgstr "Radera importen"
 
 msgid "Reading"
 msgstr "Mätning"
@@ -851,7 +851,7 @@ msgid "Show all %(total)s readings"
 msgstr "Visa alla %(total)s mätningar"
 
 msgid "Show all time"
-msgstr "Visa all tid"
+msgstr "Visa allt"
 
 msgid "Show password"
 msgstr "Visa lösenordet"

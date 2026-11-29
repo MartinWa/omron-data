@@ -36,9 +36,10 @@ page number and a custom date range survive the switch. The choice is stored in 
 `django_language` cookie for that browser, not on the account, and a cookie that names a
 language the site does not offer is read as English. The login page follows the
 language that browser last chose. Display numbers follow the language — `1 234,5` and
-`72,4` in Swedish, `1,234.5` and `72.4` in English — while dates stay ISO (`2024-06-10`, and
-`2024-06-10 08:30` with the time). The Django admin, the JSON API and the generated
-reference stay English in either language.
+`72,4` in Swedish, `1,234.5` and `72.4` in English — and so do the month and weekday names
+in the dashboard and chart copy, which read `3 jun 2024` and `mån` in Swedish. Table cells
+and the API keep ISO dates (`2024-06-10`, and `2024-06-10 08:30` with the time). The Django
+admin, the JSON API and the generated reference stay English in either language.
 
 The user-icon button at the right of the header, named *Account*, opens the account menu:
 the signed-in username, *Tokens*, *API reference*, *Admin* for staff accounts, the

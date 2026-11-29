@@ -63,7 +63,7 @@ directory is not writable by the UID it runs as.
 | `OMRON_TRUSTED_PROXY` | empty | The address of the reverse proxy that may set `X-Forwarded-Proto` and `X-Forwarded-For`, or `*` for any peer. Required for HTTPS behind a proxy: waitress discards both headers unless the peer is named here, and without them every browser `POST` fails the CSRF origin check. See [Proxy headers](#proxy-headers) |
 | `OMRON_CSRF_TRUSTED_ORIGINS` | empty | Comma-separated `https://` origins; needed only when the proxy rewrites the `Host` header. An entry that does not start with `https://` is refused at startup |
 | `OMRON_TIME_ZONE` | `Europe/Stockholm` | IANA zone name. The export records wall-clock times with no offset, so imports are read in this zone, impossible timestamps are reported against it, and every date in the UI is rendered in it, while the API answers in UTC with a `Z` suffix. It applies at import time: changing it later does not rewrite stored rows |
-| `OMRON_DEBUG` | `false` | Set by the development image only. With it on, a fixed development secret is accepted and the session and CSRF cookies are not `Secure`; never enable it on an instance that is reachable |
+| `OMRON_DEBUG` | `false` | Set by the development image only. With it on, a fixed development secret is accepted and the session, CSRF and language cookies are not `Secure`; never enable it on an instance that is reachable |
 | `OMRON_DB_PATH` | `.data/db.sqlite3` in a working copy; `/app/data/omron.sqlite3` in the image | The SQLite file. The image sets it, and the production Compose file passes nothing for it, so the database is always the file behind the `data` mount |
 | `OMRON_STATIC_ROOT` | `staticfiles/` in a working copy; `/app/staticfiles` in the image | Where `collectstatic` writes and where WhiteNoise reads. The image sets it |
 | `OMRON_VERSION` | empty, which falls back to the version in `pyproject.toml`; the image sets it from the build argument, `development` by default | Shown in the footer and in the account menu |
@@ -329,10 +329,11 @@ policy does not restrict because nothing executes it. Styles are external only (
 dropped by the policy; Django's admin carries neither on the pages this app serves. Do not
 enable caching for this upstream.
 
-The language is in the headers as well. Every response carries `Content-Language`, and a
-page that varies by the language cookie also carries `Vary: Cookie`; the admin and the API
-paths stay English whatever the cookie says and do not vary with it, and API responses keep
-`Cache-Control: no-store`.
+The language is in the headers as well. Every page and API response carries
+`Content-Language`, and a page that varies by the language cookie also carries `Vary: Cookie`;
+the admin and the API paths stay English whatever the cookie says and do not vary with it, and
+API responses keep `Cache-Control: no-store`. Static assets are served ahead of the language
+middleware and carry neither header, which is what a cache in front of the app should expect.
 
 Failed logins and lockouts are logged on the `axes` logger, which reaches the container's
 console: `docker compose logs -f omron-data` shows each attempt as the limiter records it. See

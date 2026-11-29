@@ -32,7 +32,8 @@ else, and each person's history is their own.
   theme, with a title on every line, dot and bar that a pointer shows on hover and the arrow
   keys reach from the chart itself, printable, and each chart carries its numbers in a table
 - English and Swedish interface, chosen in the account menu and kept in a cookie: display
-  numbers follow the language, dates stay ISO, and the admin and the API stay English
+  numbers and the month names in dashboard and chart copy follow the language, table dates
+  stay ISO, and the admin and the API stay English
 - Read-only, versioned, owner-scoped API with a contract envelope on every response, where
   a blood-pressure reading is a panel with systolic, diastolic and pulse components,
   matching how it is actually taken

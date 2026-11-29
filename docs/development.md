@@ -61,8 +61,8 @@ See [Static files and the read-only root](deployment.md#static-files-and-the-rea
 The interface is English and Swedish. `UiLocaleMiddleware` in `omron_data/middleware.py` reads the
 language from the `django_language` cookie alone: `Accept-Language` is ignored, a missing or
 unsupported cookie means English, and `/admin/` and `/api/v1/` are forced to English. It sets
-`Content-Language` on every response and adds `Vary: Cookie` to the responses that actually vary by
-the cookie.
+`Content-Language` on every page and API response and adds `Vary: Cookie` to the responses that
+actually vary by the cookie.
 
 GNU gettext is not installed here or in the image, so there is no `makemessages` and no
 `compilemessages`: the catalogue is maintained by hand in `locale/sv/LC_MESSAGES/django.po` and
@@ -201,7 +201,8 @@ page computes a coordinate, and no template does arithmetic.
   the chart ticks, KPI texts, deltas and table cells all go through it. Anything a browser or a
   script reads back stays unlocalised — SVG coordinates keep `width="9.25"` and the upload card
   keeps `data-max-bytes="..."`, so a Swedish page never renders a decimal comma where a number
-  is a number. Dates stay ISO in both languages.
+  is a number. Table cells and API responses keep ISO dates; the short dates in dashboard and
+  chart copy take their month and weekday names from the catalogue.
 - **Domains.** A bar chart keeps a zero baseline, because every bar left on the page is a
   count and a bar is a magnitude from zero. A line chart derives its domain from the data —
   `lo = min(values + [y_min])`, `hi = max(values + [y_max])` — and `nice_domain` pads it
