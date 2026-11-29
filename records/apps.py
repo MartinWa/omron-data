@@ -6,6 +6,7 @@ class RecordsConfig(AppConfig):
     name = "records"
 
     def ready(self):
+        from . import checks  # noqa: F401
         from .db import connect
 
         connect()

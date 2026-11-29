@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Too many sign-in attempts" %} — omron-data{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{% translate "Too many sign-in attempts" %}</h1>
+  <p class="lede">{% blocktranslate with limit=failure_limit %}Signing in from this address is paused after {{ limit }} failed attempts. The pause lifts on its own, so you can try again later.{% endblocktranslate %}</p>
+</div>
+
+<div class="empty">
+  <a class="btn btn-primary" href="{{ request.get_full_path }}">{% translate "Back to log in" %}</a>
+</div>
+{% endblock %}

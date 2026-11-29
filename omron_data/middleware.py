@@ -21,11 +21,8 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
-def add_cache_control(request, response) -> None:
+def add_cache_control(response) -> None:
     if response.has_header("Cache-Control"):
-        return
-    user = getattr(request, "user", None)
-    if not getattr(user, "is_authenticated", False):
         return
     if response.get("Content-Type", "").startswith("text/html"):
         response["Cache-Control"] = "no-store"
@@ -41,7 +38,7 @@ class ContentSecurityPolicyMiddleware:
         response["Content-Security-Policy"] = CONTENT_SECURITY_POLICY.format(
             nonce=request.csp_nonce
         )
-        add_cache_control(request, response)
+        add_cache_control(response)
         return response
 
 

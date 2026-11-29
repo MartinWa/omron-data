@@ -183,8 +183,12 @@ never sees another account's readings outside the admin.
 The application limits login attempts itself, so a limiter in front of it is defence in
 depth rather than a requirement. Five wrong passwords for one username from one client
 address lock that pair out for up to an hour — a locked-out attempt is answered with `429`
-rather than the login form, and a successful login clears the count. The details, and the
-one record the limiter keeps, are in [the security policy](../SECURITY.md#self-hosting).
+and the app's own lockout page, header, footer and the language that browser chose, rather
+than the login form, and a successful login clears the count. The page is
+`templates/lockout.html`, which axes renders because `AXES_LOCKOUT_TEMPLATE` points at it,
+so it carries the usual shell, the CSP nonce and the language middleware. The details, and
+the one record the limiter keeps, are in
+[the security policy](../SECURITY.md#self-hosting).
 
 To clear a lockout before it expires, replace `alice` with the affected username.
 
@@ -320,9 +324,10 @@ another value would only loosen what the CSRF middleware already checks. The lan
 
 The app also sends its own security headers, and the proxy should pass them through
 untouched rather than add caching: one `Content-Security-Policy` for every page, built around
-a fresh nonce that each inline script carries, and `Cache-Control: no-store` on every
-authenticated page and every API response, so a cache in front of the app can never hand one
-account's readings to another. The generated API reference at `/api/v1/docs` needs no
+a fresh nonce that each inline script carries, and `Cache-Control: no-store` on every HTML
+page, signed in or not, and on every API response, so a cache in front of the app can never
+hand one account's readings to another, nor keep a sign-in form that carries a CSRF token.
+The generated API reference at `/api/v1/docs` needs no
 exemption: its only inline script is a `type="application/json"` data block, which the nonce
 policy does not restrict because nothing executes it. Styles are external only (`style-src
 'self'`), so a template that grows a `style="..."` attribute or a `<style>` block would be
@@ -378,6 +383,20 @@ placeholder-mismatched entry, and a plural entry that skips a form the catalogue
 shipping half a translation. GNU gettext is absent from the image: the `.po` is edited by
 hand and compiled with `polib` —
 [the catalogue workflow](development.md#language-and-the-swedish-catalogue).
+
+Nothing checks the compiled catalogue on its own: the container's entry point runs `migrate`
+programmatically, which skips Django's system checks, so a running image trusts the compile the
+build performed. To ask a container anyway, the check answers on demand:
+
+```sh
+docker compose exec omron-data python manage.py check --tag translation
+```
+
+It reports `records.W001` when a `.po` has no `.mo` beside it or when the `.mo` is older than its
+source, and says nothing when the catalogue is current. It is a warning rather than an error
+because a working copy legitimately holds no compiled file. A stale `.mo` is the worse of the two
+for a reader: the entries it already carried keep the older Swedish copy while anything added
+since falls back to English, so one page can mix the two.
 
 A first visit is English whatever the browser's `Accept-Language` asks for, and only the
 language selector in the account menu changes it. The choice lives in the

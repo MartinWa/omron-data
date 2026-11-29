@@ -2,7 +2,7 @@ import re
 
 from django.contrib.auth import get_user_model
 from django.http import HttpResponse
-from django.test import Client, RequestFactory, override_settings
+from django.test import Client, override_settings
 from django.urls import path, reverse
 
 from omron_data.middleware import add_cache_control
@@ -79,13 +79,16 @@ def test_an_authenticated_page_is_never_stored(client, alice):
     assert client.get(reverse("readings"))["Cache-Control"] == "no-store"
 
 
-def test_a_response_that_already_sets_cache_control_keeps_it(db):
-    request = RequestFactory().get("/readings/")
-    request.user = get_user_model().objects.create_user(username="cache")
+def test_an_anonymous_page_is_never_stored_either(client):
+    for url in (reverse("login"), "/no-such-page/"):
+        assert "no-store" in client.get(url)["Cache-Control"], url
+
+
+def test_a_response_that_already_sets_cache_control_keeps_it():
     response = HttpResponse("body", content_type="text/html")
     response["Cache-Control"] = "private, max-age=60"
 
-    add_cache_control(request, response)
+    add_cache_control(response)
 
     assert response["Cache-Control"] == "private, max-age=60"
 

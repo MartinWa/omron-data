@@ -161,6 +161,9 @@ msgstr "Medelvikt enligt rapporten"
 msgid "BMI"
 msgstr "BMI"
 
+msgid "Back to log in"
+msgstr "Tillbaka till inloggningen"
+
 msgid "Bars aggregated per month and capped to the most recent %(months)s months."
 msgstr "Staplar aggregerade per månad och begränsade till de senaste %(months)s månaderna."
 
@@ -874,6 +877,13 @@ msgstr "Visar de första %(shown)s av %(total)s."
 msgid "Showing the first 10 of %(total)s readings."
 msgstr "Visar de första 10 av %(total)s mätningar."
 
+msgid ""
+"Signing in from this address is paused after %(limit)s failed attempts. The pause lifts on "
+"its own, so you can try again later."
+msgstr ""
+"Inloggning från den här adressen är pausad efter %(limit)s misslyckade försök. Pausen hävs av "
+"sig själv, så du kan försöka igen senare."
+
 msgid "Skeletal muscle"
 msgstr "Skelettmuskel"
 
@@ -1017,6 +1027,9 @@ msgstr "Till"
 
 msgid "Tokens"
 msgstr "Token"
+
+msgid "Too many sign-in attempts"
+msgstr "För många inloggningsförsök"
 
 msgid "Try again, or log in to continue."
 msgstr "Försök igen eller logga in för att fortsätta."
