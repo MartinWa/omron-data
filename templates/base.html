@@ -37,7 +37,6 @@
         <a href="{% url 'readings' %}"{% if request.resolver_match.url_name == 'readings' %} class="active" aria-current="page"{% endif %}>Readings</a>
         <a href="{% url 'dashboards' %}"{% if request.resolver_match.url_name == 'dashboards' or request.resolver_match.url_name == 'dashboard_metric' or request.resolver_match.url_name == 'dashboard_weight' or request.resolver_match.url_name == 'dashboard_consistency' %} class="active" aria-current="page"{% endif %}>Dashboards</a>
         <a href="{% url 'imports' %}"{% if request.resolver_match.url_name == 'imports' or request.resolver_match.url_name == 'import_preview' %} class="active" aria-current="page"{% endif %}>Imports</a>
-        <a href="{% url 'tokens' %}"{% if request.resolver_match.url_name == 'tokens' %} class="active" aria-current="page"{% endif %}>Tokens</a>
       </nav>
       {% endif %}
       <div class="header-tools">
@@ -47,10 +46,26 @@
           <span class="visually-hidden">Dark theme</span>
         </button>
         {% if user.is_authenticated %}
-        <form class="logout" action="{% url 'logout' %}" method="post">
-          {% csrf_token %}
-          <button class="btn btn-ghost btn-sm" type="submit">Log out</button>
-        </form>
+        <button class="account-toggle" type="button" popovertarget="account-menu" aria-controls="account-menu">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg>
+          <span class="visually-hidden">Account</span>
+        </button>
+        <div id="account-menu" popover="auto" class="account-menu">
+          <p class="account-name">{{ user.get_username }}</p>
+          <ul class="account-links">
+            <li><a class="account-link{% if request.resolver_match.url_name == 'tokens' %} active{% endif %}" href="{% url 'tokens' %}"{% if request.resolver_match.url_name == 'tokens' %} aria-current="page"{% endif %}>Tokens</a></li>
+            <li><a class="account-link" href="{{ api_docs_url }}">API reference</a></li>
+            {% if user.is_staff %}<li><a class="account-link" href="{% url 'admin:index' %}">Admin</a></li>{% endif %}
+          </ul>
+          <form class="logout" action="{% url 'logout' %}" method="post">
+            {% csrf_token %}
+            <button class="btn btn-ghost btn-sm" type="submit">Log out</button>
+          </form>
+          <p class="account-meta">
+            <span>omron-data {{ app_version }}</span>
+            <a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>
+          </p>
+        </div>
         {% endif %}
       </div>
     </div>
@@ -75,12 +90,6 @@
         <span aria-hidden="true">·</span>
         <a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>
       </span>
-      {% if user.is_authenticated %}
-      <span class="footer-links">
-        <a href="{{ api_docs_url }}">API reference</a>
-        {% if user.is_staff %}<a href="{% url 'admin:index' %}">Admin</a>{% endif %}
-      </span>
-      {% endif %}
     </div>
   </footer>
   {% block scripts %}{% endblock %}

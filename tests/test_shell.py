@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.core.paginator import Paginator
 from django.template.backends.django import get_installed_libraries
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.urls import reverse
 
 from omron_data.context_processors import REPOSITORY_URL
@@ -24,6 +24,7 @@ LOAD = re.compile(r"{%\s*load\s+([^%]*?)\s*%}")
 ASSET_TAG = re.compile(r"{%\s*(?:asset|static)\s+(['\"])([^'\"]+)\1\s*%}")
 URL = re.compile(r"https?://[^\s\"'<>)]+")
 XMLNS = re.compile(r"xmlns(?::\w+)?=(?:\"[^\"]*\"|'[^']*')")
+CURRENT = re.compile(r'<a [^>]*class="[^"]*\bactive\b[^"]*"[^>]*aria-current="page"[^>]*>([^<]+)</a>')
 
 
 def template_files() -> list[Path]:
@@ -36,6 +37,13 @@ def static_files() -> list[Path]:
 
 def base_source() -> str:
     return (TEMPLATES / "base.html").read_text(encoding="utf-8")
+
+
+def account_menu_source() -> str:
+    source = base_source()
+    start = source.index('<div id="account-menu"')
+    end = source.index("</p>", source.index('<p class="account-meta">'))
+    return source[start:end]
 
 
 def static_source(name: str) -> str:
@@ -80,13 +88,95 @@ def test_the_navigation_marks_the_current_page_and_nothing_else(client):
     visitor = get_user_model().objects.create_user(username="alice")
     client.force_login(visitor)
 
-    for name, title in (("readings", "Readings"), ("imports", "Imports"), ("tokens", "Tokens")):
+    for name, title in (("readings", "Readings"), ("imports", "Imports")):
         body = client.get(reverse(name)).content.decode()
-        marked = re.findall(
-            r'<a href="([^"]+)" class="active" aria-current="page">([^<]+)</a>', body
-        )
-        assert marked == [(reverse(name), title)]
+        nav = re.search(r'<nav class="site-nav"[^>]*>(.*?)</nav>', body, re.S).group(1)
+        assert CURRENT.findall(nav) == [title]
         assert body.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_the_account_menu_marks_the_tokens_page_and_the_navigation_does_not(client):
+    visitor = get_user_model().objects.create_user(username="tokenkeeper")
+    client.force_login(visitor)
+
+    body = client.get(reverse("tokens")).content.decode()
+    nav = re.search(r'<nav class="site-nav"[^>]*>(.*?)</nav>', body, re.S).group(1)
+    menu = re.search(r'<div id="account-menu".*?</div>', body, re.S).group(0)
+
+    assert CURRENT.findall(nav) == []
+    assert CURRENT.findall(menu) == ["Tokens"]
+    assert body.count('aria-current="page"') == 1
+
+
+@pytest.mark.django_db
+def test_the_account_button_is_a_labelled_disclosure_that_opens_the_panel(client):
+    visitor = get_user_model().objects.create_user(username="menukeeper")
+    client.force_login(visitor)
+    body = client.get(reverse("readings")).content.decode()
+    button = re.search(r'<button class="account-toggle".*?</button>', body, re.S).group(0)
+
+    assert 'popovertarget="account-menu"' in button
+    assert 'aria-controls="account-menu"' in button
+    assert '<span class="visually-hidden">Account</span>' in button
+    assert 'aria-hidden="true"' in button
+    assert "aria-haspopup" not in button
+    assert "aria-expanded" not in button
+    assert body.index('popovertarget="account-menu"') < body.index(
+        '<div id="account-menu" popover="auto"'
+    )
+
+
+def test_the_account_menu_holds_tokens_the_api_reference_and_a_post_logout():
+    menu = account_menu_source()
+
+    assert "{% url 'tokens' %}" in menu
+    assert "{{ api_docs_url }}" in menu
+    assert '<form class="logout" action="{% url \'logout\' %}" method="post">' in menu
+    assert "{% csrf_token %}" in menu
+    assert "{% url 'admin:index' %}" in menu
+    assert "{% if user.is_staff %}" in menu
+    assert "<span>omron-data {{ app_version }}</span>" in menu
+    assert f'<a href="{{{{ app_repository_url }}}}" rel="noreferrer">GitHub</a>' in menu
+
+
+def test_the_footer_keeps_only_the_version_and_the_repository_link():
+    footer = base_source()[base_source().index('<footer class="site-footer">') :]
+
+    assert '<span class="footer-brand">' in footer
+    assert "{{ app_version }}" in footer
+    assert f'<a href="{{{{ app_repository_url }}}}" rel="noreferrer">GitHub</a>' in footer
+    assert "api_docs_url" not in footer
+    assert "admin:index" not in footer
+    assert "footer-links" not in footer
+
+
+@pytest.mark.django_db
+def test_the_admin_link_is_offered_to_staff_only(client):
+    assert reverse("admin:index") not in client.get(reverse("login")).content.decode()
+
+    visitor = get_user_model().objects.create_user(username="plainreader")
+    client.force_login(visitor)
+    assert reverse("admin:index") not in client.get(reverse("readings")).content.decode()
+
+    keeper = get_user_model().objects.create_user(username="keeper", is_staff=True)
+    client.force_login(keeper)
+    assert reverse("admin:index") in client.get(reverse("readings")).content.decode()
+
+
+@pytest.mark.django_db
+def test_logging_out_stays_a_csrf_protected_post(client):
+    visitor = get_user_model().objects.create_user(username="leaver")
+    client.force_login(visitor)
+    body = client.get(reverse("readings")).content.decode()
+
+    assert re.search(r'<form class="logout" action="/accounts/logout/" method="post">', body)
+    assert 'name="csrfmiddlewaretoken"' in body
+
+    unchecked = Client(enforce_csrf_checks=True)
+    unchecked.force_login(visitor)
+    assert unchecked.post(reverse("logout")).status_code == 403
+    assert client.get(reverse("logout")).status_code == 405
 
 
 def test_the_site_nav_covers_every_dashboards_route_in_the_base_template():
