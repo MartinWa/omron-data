@@ -353,6 +353,12 @@ pre code {
   }
 }
 
+@supports not selector(:popover-open) {
+  .site-header {
+    position: static;
+  }
+}
+
 @supports (anchor-name: --account-button) {
   .account-menu {
     position-anchor: --account-button;

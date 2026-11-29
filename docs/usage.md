@@ -46,8 +46,9 @@ the signed-in username, *Tokens*, *API reference*, *Admin* for staff accounts, t
 language selector, *Log out* and the version with the GitHub link. A click outside or
 Escape closes it, its links and controls stay in the normal Tab order, and it still opens
 without JavaScript because the panel is a native popover. A browser without the Popover
-API hides that icon and shows the same entries as a plain row in the header instead. The
-navigation next to the brand is *Readings*, *Dashboards* and *Imports*.
+API hides that icon and shows the same entries as a plain row in the header instead, and
+that header scrolls away with the page rather than staying pinned over it. The navigation
+next to the brand is *Readings*, *Dashboards* and *Imports*.
 
 ## Get the export out of the app
 

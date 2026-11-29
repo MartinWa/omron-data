@@ -180,6 +180,28 @@ def test_the_popover_api_block_restores_the_trigger_and_the_overlay():
     assert "box-shadow: var(--shadow), var(--shadow-pop);" in menu
 
 
+def test_the_header_stays_sticky_where_the_popover_api_is_available():
+    css = APP_CSS.read_text(encoding="utf-8")
+    header = css_block(css, ".site-header {")
+
+    assert css.index(".site-header {") < css.index("@supports")
+    assert "position: sticky;" in header
+    assert "top: 0;" in header
+    assert "z-index: 10;" in header
+    assert "background: color-mix(in srgb, var(--surface) 92%, transparent);" in header
+    assert "border-bottom: 1px solid var(--border);" in header
+
+
+def test_the_header_scrolls_away_where_the_popover_api_is_missing():
+    css = APP_CSS.read_text(encoding="utf-8")
+    header = css_block(css_block(css, "@supports not selector(:popover-open) {"), ".site-header {")
+
+    assert css.index("@supports selector(:popover-open) {") < css.index(
+        "@supports not selector(:popover-open) {"
+    )
+    assert declarations(header) == ["position: static;"]
+
+
 def test_the_anchored_account_menu_still_wins_over_the_fixed_fallback():
     css = APP_CSS.read_text(encoding="utf-8")
 
