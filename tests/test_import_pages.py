@@ -564,6 +564,28 @@ def test_a_preview_without_a_staged_upload_asks_for_the_csv_again(client, alice)
 
 
 @pytest.mark.django_db
+def test_a_summary_staged_before_an_upgrade_is_rebuilt_from_the_staged_file(client, alice):
+    client.force_login(alice)
+    upload(client)
+    import_id = client.session["pending_import"]["id"]
+
+    old = pending.load_summary(import_id)
+    del old["readings_in_file"]
+    del old["readings_shown"]
+    pending.save_summary(import_id, old)
+
+    response = client.get(reverse("import_preview"))
+    summary = response.context["summary"]
+    content = response.content.decode()
+
+    assert summary["readings_in_file"] == 6
+    assert summary["readings_shown"] == 6
+    assert '<span class="badge">6</span>' in content
+    assert "Showing the first 10 of 6 readings" not in content
+    assert pending.load_summary(import_id)["readings_in_file"] == 6
+
+
+@pytest.mark.django_db
 def test_a_preview_whose_staged_file_changed_is_called_stale(client, alice, tmp_path):
     client.force_login(alice)
     upload(client)

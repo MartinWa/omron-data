@@ -323,6 +323,23 @@ def _preview_report(owner, path: Path) -> dict:
     return report
 
 
+def _rebuilt_summary(request, import_id: str, content: bytes, summary: dict) -> dict | None:
+    staged = pending.staged_path(import_id)
+    if staged is None:
+        return None
+    try:
+        readings = parse_text(content.decode("utf-8-sig"))
+        rebuilt = _preview_summary(
+            _preview_report(request.user, staged),
+            readings,
+            str(summary.get("file_name") or staged.name),
+        )
+    except UnknownReportError, ValueError:
+        return None
+    pending.save_summary(import_id, rebuilt)
+    return rebuilt
+
+
 def _imports_page(request, form, too_large=None):
     if too_large:
         form.fields["csv_file"].widget.attrs["aria-describedby"] = (
@@ -453,6 +470,10 @@ def import_preview(request):
         _discard_pending(request, import_id)
         messages.error(request, PREVIEW_STALE_MESSAGE)
         return redirect("imports")
+    if "readings_in_file" not in summary:
+        summary = _rebuilt_summary(request, import_id, content, summary)
+        if summary is None:
+            return _expired_preview(request, import_id)
 
     if request.method == "POST":
         posted_id = request.POST.get("import_id", "")
