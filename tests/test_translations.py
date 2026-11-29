@@ -200,6 +200,36 @@ def test_the_compiler_rejects_a_mistyped_braced_field():
     assert entry_problems(entry) == ["different placeholders"]
 
 
+def test_the_compiler_rejects_a_named_placeholder_whose_conversion_type_changes():
+    entry = polib.POEntry(msgid="%(count)s readings", msgstr="%(count)d mätningar")
+
+    assert entry_problems(entry) == ["different placeholders"]
+
+
+def test_the_compiler_rejects_a_positional_placeholder_whose_conversion_type_changes():
+    entry = polib.POEntry(msgid="%s readings", msgstr="%d mätningar")
+
+    assert entry_problems(entry) == ["different placeholders"]
+
+
+def test_the_compiler_accepts_named_placeholders_that_keep_their_conversion_type():
+    entry = polib.POEntry(msgid="%(count)s readings", msgstr="%(count)s mätningar")
+
+    assert entry_problems(entry) == []
+
+
+def test_the_compiler_accepts_positional_placeholders_that_keep_their_order():
+    entry = polib.POEntry(msgid="%s in %s", msgstr="%s i %s")
+
+    assert entry_problems(entry) == []
+
+
+def test_the_compiler_accepts_a_braced_field_that_matches_its_source():
+    entry = polib.POEntry(msgid="Up to {size} MB.", msgstr="Upp till {size} MB.")
+
+    assert entry_problems(entry) == []
+
+
 def test_the_compiler_refuses_to_pass_without_a_catalogue(monkeypatch, tmp_path):
     monkeypatch.setattr(compile_translations, "SOURCE_DIR", tmp_path / "locale")
     monkeypatch.setattr(sys, "argv", ["compile_translations.py", "--check"])

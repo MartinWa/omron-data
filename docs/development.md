@@ -78,7 +78,9 @@ Run the compiler after `uv sync` and after every catalogue edit, then restart a 
 it reloads the new `.mo`. `--check` writes nothing and fails on a fuzzy, untranslated or
 placeholder-mismatched entry, on a plural entry missing one of the forms the catalogue's own
 `Plural-Forms` header requires, and on a translation that swaps a `%(name)s` placeholder for a
-`{name}` field; CI runs it, and the build compiles the catalogue with the same
+`{name}` field, because the check compares each placeholder's syntax, name and conversion type,
+and the conversion types of positional placeholders in order, so `%(count)d` where the source has
+`%(count)s` is a mismatch as well; CI runs it, and the build compiles the catalogue with the same
 refusal. `tests/test_translations.py` extracts every marked message from the Python and the
 templates and fails when one has no Swedish translation, when the catalogue carries an entry
 the source no longer marks, or when a `gettext` call takes its message from a variable, which
