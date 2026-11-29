@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load assets formatting i18n %}
+{% load assets formatting i18n l10n %}
 {% block title %}{% translate "Imports" %} — omron-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'records/upload.js' %}" defer></script>
@@ -17,7 +17,7 @@
   </div>
   <form method="post" enctype="multipart/form-data" class="form"
         data-upload-form
-        data-max-bytes="{{ max_upload_bytes }}"
+        data-max-bytes="{{ max_upload_bytes|unlocalize }}"
         data-too-large="{{ too_large_message }}">
     {% csrf_token %}
     <div class="dropzone" data-dropzone>

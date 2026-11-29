@@ -96,8 +96,7 @@ def _round_coord(value):
 
 
 def _tick_label(value, unit):
-    text = str(int(value)) if value == int(value) else f"{value:g}"
-    return f"{text}{axis_unit(unit)}"
+    return f"{num(round(value, 2))}{axis_unit(unit)}"
 
 
 def axis_ticks(maximum, unit=""):
@@ -751,13 +750,13 @@ def delta(current, previous, *, absolute=False, suffix="", precision=1, harm="no
         if abs(change) < 0.5 * 10 ** (-precision):
             change = 0.0
         if change > 0:
-            text = f"+{change:.{precision}f}{suffix}"
+            text = f"+{num(change, precision)}{suffix}"
             direction = "up"
-            spoken = gettext("up %(value)s") % {"value": f"{abs(change):.{precision}f}{suffix}"}
+            spoken = gettext("up %(value)s") % {"value": f"{num(abs(change), precision)}{suffix}"}
         elif change < 0:
-            text = f"−{abs(change):.{precision}f}{suffix}"
+            text = f"−{num(abs(change), precision)}{suffix}"
             direction = "down"
-            spoken = gettext("down %(value)s") % {"value": f"{abs(change):.{precision}f}{suffix}"}
+            spoken = gettext("down %(value)s") % {"value": f"{num(abs(change), precision)}{suffix}"}
         else:
             text = "—"
             direction = "flat"
@@ -779,13 +778,13 @@ def delta(current, previous, *, absolute=False, suffix="", precision=1, harm="no
     change = (current - previous) / previous * 100
     percent = round(abs(change))
     if change > 0:
-        text = f"↑ {percent}%"
+        text = f"↑ {num(percent)}%"
         direction = "up"
-        spoken = gettext("up %(percent)s percent") % {"percent": percent}
+        spoken = gettext("up %(percent)s percent") % {"percent": num(percent)}
     elif change < 0:
-        text = f"↓ {percent}%"
+        text = f"↓ {num(percent)}%"
         direction = "down"
-        spoken = gettext("down %(percent)s percent") % {"percent": percent}
+        spoken = gettext("down %(percent)s percent") % {"percent": num(percent)}
     else:
         text = "—"
         direction = "flat"

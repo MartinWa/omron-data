@@ -1,9 +1,15 @@
 import re
+from decimal import Decimal
 
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import translation
+
+from records.limits import MAX_UPLOAD_BYTES
+from records.reports import _tick_label
+from records.templatetags.formatting import num
 
 SWEDISH = "sv"
 ENGLISH = "en"
@@ -163,3 +169,40 @@ def test_the_one_time_token_secret_omits_the_language_selector_until_the_next_vi
     assert reverse("set_language") not in revealed
     assert "language-select" not in revealed
     assert reverse("set_language") in client.get(reverse("tokens")).content.decode()
+
+
+NUMERIC_ATTRIBUTE = re.compile(r'\b(?:x|y|x1|y1|x2|y2|cx|cy|width|height)="(-?[0-9.,]+)"')
+
+
+def test_numbers_follow_the_configured_language():
+    with translation.override(SWEDISH):
+        assert num(Decimal("1234.5")) == "1\u00a0234,5"
+        assert num(Decimal("72.4"), 1) == "72,4"
+        assert num(Decimal("0.005"), 2) == "0,01"
+        assert num(Decimal("100")) == "100"
+        assert _tick_label(72.80000000000001, "kg") == "72,8 kg"
+    with translation.override(ENGLISH):
+        assert num(Decimal("1234.5")) == "1,234.5"
+        assert _tick_label(72.80000000000001, "kg") == "72.8 kg"
+
+
+@pytest.mark.django_db
+def test_swedish_chart_geometry_keeps_decimal_points(client, alice):
+    client.force_login(alice)
+    body = (
+        with_language(client, SWEDISH)
+        .get(reverse("dashboard_metric", kwargs={"metric": "blood_pressure"}), {"range": "all"})
+        .content.decode()
+    )
+
+    assert 'viewBox="0 0 720 380"' in body
+    for value in NUMERIC_ATTRIBUTE.findall(body):
+        assert "," not in value, value
+
+
+@pytest.mark.django_db
+def test_the_upload_limit_attribute_stays_machine_readable_in_swedish(client, alice):
+    client.force_login(alice)
+    body = with_language(client, SWEDISH).get(reverse("imports")).content.decode()
+
+    assert f'data-max-bytes="{MAX_UPLOAD_BYTES}"' in body
