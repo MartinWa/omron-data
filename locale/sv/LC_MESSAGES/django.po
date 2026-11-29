@@ -1081,6 +1081,9 @@ msgstr "överskrivna"
 msgid "partial %(label)s, %(days)s of %(total)s days"
 msgstr "delvis %(label)s, %(days)s av %(total)s dagar"
 
+msgid "percentage points"
+msgstr "procentenheter"
+
 msgid "reading"
 msgstr "mätning"
 

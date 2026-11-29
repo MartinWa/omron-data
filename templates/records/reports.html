@@ -84,7 +84,7 @@
         <p class="report-fact">
           <span>{{ row.latest }}</span>
           {% if row.change %}
-          <span class="delta report-change delta-{{ row.change.tone }}"><span aria-hidden="true">{{ row.change.text }}</span><span class="visually-hidden">{{ row.change.aria }}</span></span>
+          <span class="delta report-change delta-{{ row.change.tone }}"><span aria-hidden="true">{{ row.change.text }}{% if row.change.direction != "flat" %} <abbr title="{% translate 'percentage points' %}">pp</abbr>{% endif %}</span><span class="visually-hidden">{{ row.change.aria }}</span></span>
           {% endif %}
         </p>
         {% else %}

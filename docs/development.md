@@ -425,8 +425,12 @@ page computes a coordinate, and no template does arithmetic.
   window; `_composition_summary(series, resolved)` returns one row per metric in
   `COMBINED_COMPOSITION` with `_pct_text`, its own first-to-last change in percent
   (`harm="none"`), spoken as `percentage points` because the delta is a difference between two
-  percentages, or the empty-window sentence when it has none; `delta(..., spoken_suffix=...)`
-  changes only the aria sentence, never the visible text. The card's foot line is one
+  percentages, or the empty-window sentence when it has none. `delta(..., spoken_suffix=...)`
+  changes only the aria sentence, never the visible text; the visible unit is not part of the
+  delta at all — the composition rows pass `suffix=""` and append
+  `<abbr title="percentage points">pp</abbr>` in the template only when the change is not flat,
+  so a flat change stays a bare `—`. The `pp` itself is an untranslated literal; the abbreviation's
+  `title` is the translatable message. The card's foot line is one
   `_window_note(start, end, count)` over the distinct moments the two series share — the helper
   that words the
   quiet line under each card as the window and the count, through

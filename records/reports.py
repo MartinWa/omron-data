@@ -1858,7 +1858,7 @@ def _composition_summary(series, resolved):
                     points[-1]["value"],
                     points[0]["value"],
                     absolute=True,
-                    suffix="%",
+                    suffix="",
                     spoken_suffix=" percentage points",
                     precision=1,
                     harm="none",

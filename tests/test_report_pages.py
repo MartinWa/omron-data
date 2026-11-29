@@ -15,6 +15,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from records.models import METRICS, PANEL, ImportRun, Measurement
 from records.reports import (
@@ -51,7 +52,7 @@ SVG_OPEN = re.compile(r"<svg[^>]*>")
 RAW_FLOAT = re.compile(r"\d+\.\d{3,}")
 DELTA = re.compile(
     r'<span class="delta[^"]* delta-(?P<kind>\w+)">\s*'
-    r'<span aria-hidden="true">(?P<arrow>[^<]+)</span>\s*'
+    r'<span aria-hidden="true">(?P<arrow>[^<]*(?:<abbr\b[^>]*>[^<]*</abbr>)?)</span>\s*'
     r'<span class="visually-hidden">(?P<words>[^<]+)</span>',
     re.S,
 )
@@ -623,7 +624,7 @@ def test_the_overview_composition_card_shows_both_metrics_with_change_and_count(
         "unchanged versus the first reading in the range"
     )
     assert rows["skeletal_muscle_pct"]["latest"] == "38.4%"
-    assert rows["skeletal_muscle_pct"]["change"]["text"] == "+0.1%"
+    assert rows["skeletal_muscle_pct"]["change"]["text"] == "+0.1"
     assert rows["skeletal_muscle_pct"]["change"]["tone"] == "neutral"
     assert response.context["composition"]["note"] == (
         f"{response.context['period_label']} · 10 readings"
@@ -645,7 +646,7 @@ def test_the_overview_composition_card_shows_both_metrics_with_change_and_count(
     assert '<span class="delta report-change delta-neutral">' in body
     assert '<span class="record-detail muted small">' not in body
     assert 'class="record-value"' not in body
-    assert "+0.1%" in body
+    assert '+0.1 <abbr title="percentage points">pp</abbr>' in body
 
 
 @pytest.mark.django_db
@@ -673,10 +674,51 @@ def test_the_composition_foot_line_counts_the_moments_the_two_metrics_share(clie
 def test_the_composition_change_is_spoken_in_percentage_points(client, db):
     user = get_user_model().objects.create_user(username="percentage-points")
     today = timezone.localdate()
+    earlier = moment(today - timedelta(days=5))
+    panel = Measurement.objects.create(owner=user, metric=PANEL, at=earlier, unit="", note="")
+    now = Measurement.objects.create(owner=user, metric=PANEL, at=moment(today), unit="", note="")
     Measurement.objects.bulk_create(
         [
-            measurement(user, "body_fat_pct", moment(today - timedelta(days=5)), 20.0),
+            measurement(user, "body_fat_pct", earlier, 20.0),
             measurement(user, "body_fat_pct", moment(today), 25.0),
+            measurement(user, "body_weight", earlier, 72.0),
+            measurement(user, "body_weight", moment(today), 71.0),
+            Measurement(
+                owner=user,
+                metric="systolic_bp",
+                at=earlier,
+                value=Decimal("130"),
+                unit="mmHg",
+                note="",
+                parent=panel,
+            ),
+            Measurement(
+                owner=user,
+                metric="diastolic_bp",
+                at=earlier,
+                value=Decimal("80"),
+                unit="mmHg",
+                note="",
+                parent=panel,
+            ),
+            Measurement(
+                owner=user,
+                metric="systolic_bp",
+                at=moment(today),
+                value=Decimal("126"),
+                unit="mmHg",
+                note="",
+                parent=now,
+            ),
+            Measurement(
+                owner=user,
+                metric="diastolic_bp",
+                at=moment(today),
+                value=Decimal("78"),
+                unit="mmHg",
+                note="",
+                parent=now,
+            ),
         ]
     )
     client.force_login(user)
@@ -685,10 +727,38 @@ def test_the_composition_change_is_spoken_in_percentage_points(client, db):
     body = content_of(response)
     change = response.context["composition"]["rows"][0]["change"]
 
-    assert change["text"] == "+5.0%"
+    assert change["text"] == "+5.0"
     assert change["aria"] == "up 5.0 percentage points versus the first reading in the range"
-    assert '<span aria-hidden="true">+5.0%</span>' in body
+    assert gettext("percentage points") == "percentage points"
+    assert '<span aria-hidden="true">+5.0 <abbr title="percentage points">pp</abbr></span>' in body
     assert '<span class="visually-hidden">up 5.0 percentage points' in body
+    assert "%" not in change["text"]
+    weight = response.context["weight"]["change"]
+    blood_pressure = response.context["blood_pressure"]["change"]
+    assert weight["text"].endswith(" kg")
+    assert blood_pressure["text"].endswith(" mmHg")
+
+
+@pytest.mark.django_db
+def test_a_flat_composition_change_shows_no_unit(client, db):
+    user = get_user_model().objects.create_user(username="flat-percentage")
+    today = timezone.localdate()
+    Measurement.objects.bulk_create(
+        [
+            measurement(user, "body_fat_pct", moment(today - timedelta(days=5)), 22.0),
+            measurement(user, "body_fat_pct", moment(today), 22.0),
+        ]
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("reports"), {"range": "30d"})
+    body = content_of(response)
+    change = response.context["composition"]["rows"][0]["change"]
+
+    assert change["text"] == "—"
+    assert change["direction"] == "flat"
+    assert '<span aria-hidden="true">—</span>' in body
+    assert "<abbr" not in body
     assert " pp" not in body
 
 
@@ -1778,6 +1848,7 @@ def test_the_overview_deltas_pair_an_arrow_with_hidden_words(signed_in):
         assert kind in {"worse", "better", "neutral"}
         assert arrow.strip()
         assert words.startswith(("up ", "down ", "unchanged", "no reading"))
+    assert any(re.sub(r"<[^>]+>", "", arrow).endswith(" pp") for _, arrow, _ in blocks)
 
 
 def test_the_blood_pressure_card_draws_two_panels_with_coloured_dots_and_a_category(signed_in):
