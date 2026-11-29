@@ -278,10 +278,13 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
     conflicts = [item for item in rejected if item.kind == CONFLICT]
     invalid = [item for item in rejected if item.kind == INVALID]
     ordered = sorted(readings, key=lambda reading: reading.at, reverse=True)
+    shown = ordered[:PREVIEW_READING_LIMIT]
     return {
         "file_name": file_name,
         "counts": {field: report[field] for field in REPORTED},
         "readings_total": report["readings"],
+        "readings_in_file": len(ordered),
+        "readings_shown": len(shown),
         "already_imported": (
             None if report["already_imported"] is None else _stamp(report["already_imported"])
         ),
@@ -292,7 +295,7 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
                 "unit": _unit(reading.metric),
                 "value": _decimal_text(reading.value),
             }
-            for reading in ordered[:PREVIEW_READING_LIMIT]
+            for reading in shown
         ],
         "conflicts": [
             {
@@ -318,6 +321,16 @@ def _preview_report(owner, path: Path) -> dict:
         report = import_report(owner, path)
         transaction.set_rollback(True)
     return report
+
+
+def _with_display_counts(summary: dict, content: bytes) -> dict | None:
+    if "readings_in_file" in summary and "readings_shown" in summary:
+        return summary
+    try:
+        total = len(parse_text(content.decode("utf-8-sig")))
+    except UnknownReportError, UnicodeDecodeError:
+        return None
+    return summary | {"readings_in_file": total, "readings_shown": len(summary["readings"])}
 
 
 def _imports_page(request, form, too_large=None):
@@ -472,6 +485,9 @@ def import_preview(request):
         messages.success(request, f"Imported {report['file_name']}: {_counts_line(report)}.")
         return redirect("imports")
 
+    summary = _with_display_counts(summary, content)
+    if summary is None:
+        return _expired_preview(request, import_id)
     return render(
         request,
         "records/import_preview.html",

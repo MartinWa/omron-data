@@ -96,7 +96,9 @@
     <div class="chart-wrap">
       {% include "partials/report_chart.html" with chart=weekly.chart %}
     </div>
+    {% if weekly.in_progress %}
     <p class="chart-note">Shaded bar: the current {{ weekly.noun }}, still in progress.</p>
+    {% endif %}
     {% if weekly.aggregate_note %}
     <p class="chart-note">{{ weekly.aggregate_note }}</p>
     {% endif %}

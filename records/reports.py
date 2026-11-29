@@ -1622,6 +1622,7 @@ def _weekly_card(series, resolved, today):
         "noun": bucket,
         "aggregate_note": aggregate_note,
         "has_points": bool(points),
+        "in_progress": any(point["in_progress"] and point["value"] for point in points),
     }
 
 

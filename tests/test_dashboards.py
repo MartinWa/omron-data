@@ -39,6 +39,7 @@ from records.reports import (
 
 SPAN = 60
 STEP = 3
+PINNED_TODAY = date(2026, 3, 18)
 CSRF = re.compile(rb'name="csrfmiddlewaretoken" value="[^"]*"')
 NONCE = re.compile(rb' nonce="[^"]*"')
 COORDINATES = re.compile(r'\b(?:x|y|width|height|cx|cy|dx|dy|points)="([^"]*)"')
@@ -108,6 +109,12 @@ def history(owner, today: date) -> None:
         readings=len(rows),
     )
     ImportRun.objects.filter(pk=run.pk).update(imported_at=moment(today))
+
+
+@pytest.fixture(autouse=True)
+def pinned_today(monkeypatch):
+    monkeypatch.setattr(timezone, "localdate", lambda: PINNED_TODAY)
+    return PINNED_TODAY
 
 
 @pytest.fixture
@@ -812,7 +819,7 @@ def test_the_heatmap_follows_the_resolved_range(signed_in):
     assert consistency["readings"] == everything.context["readings_total"]
     first = min(week["cells"][0]["date"] for week in consistency["weeks"])
     last = max(week["cells"][-1]["date"] for week in consistency["weeks"])
-    assert first <= today - timedelta(days=SPAN - 1)
+    assert first <= today - timedelta(days=SPAN - STEP)
     assert last >= today
 
 
@@ -903,6 +910,41 @@ def test_only_the_current_week_bar_is_shaded(signed_in):
     bars = month.context["weekly"]["chart"]["bars"]
     assert [bar["partial"] for bar in bars[:-1]] == [False] * (len(bars) - 1)
     assert bars[-1]["partial"] is True
+
+
+def test_a_week_that_ends_today_is_complete_rather_than_in_progress(signed_in, monkeypatch):
+    sunday = date(2026, 3, 22)
+    monkeypatch.setattr(timezone, "localdate", lambda: sunday)
+
+    response = signed_in.get(reverse("dashboard_consistency"), {"range": "7d"})
+    bars = response.context["weekly"]["chart"]["bars"]
+
+    assert bars[-1]["in_progress"] is False
+    assert bars[-1]["partial"] is False
+    assert "still in progress" not in content_of(response)
+
+
+def test_an_in_progress_week_without_readings_claims_no_shaded_bar(client, db):
+    user = get_user_model().objects.create_user(username="quiet-week")
+    for offset in (32, 28, 25, 20, 16, 12, 9, 5):
+        Measurement.objects.create(
+            owner=user,
+            metric="body_weight",
+            at=moment(timezone.localdate() - timedelta(days=offset)),
+            value=Decimal("80.5"),
+            unit="kg",
+            note="",
+        )
+    client.force_login(user)
+
+    response = client.get(reverse("dashboard_consistency"), {"range": "30d"})
+    weekly = response.context["weekly"]
+    bars = weekly["chart"]["bars"]
+
+    assert bars[-1]["in_progress"] is True
+    assert bars[-1]["height"] == 0
+    assert weekly["in_progress"] is False
+    assert "still in progress" not in content_of(response)
 
 
 def test_the_heatmap_card_is_full_width_with_thinned_week_headings_above_the_grid(signed_in):

@@ -156,11 +156,13 @@ def test_a_long_export_keeps_only_the_newest_five_hundred_readings(client, alice
     content = client.get(reverse("import_preview")).content.decode()
 
     assert summary["readings_total"] == 1200
+    assert summary["readings_in_file"] == 1200
+    assert summary["readings_shown"] == 500
     assert len(summary["readings"]) == 500
     assert summary["readings"][0]["at"] == "2024-01-17 15:00"
     assert summary["readings"][-1]["at"] == "2024-01-10 17:00"
     assert "Showing the first 10 of 1200 readings." in content
-    assert "<summary>Show all 1200 readings</summary>" in content
+    assert "<summary>Show the first 500 of 1200 readings</summary>" in content
     assert content.count('<td class="muted nowrap">') == 500
 
 
@@ -457,6 +459,25 @@ def test_an_export_that_is_already_stored_offers_the_replay_checkbox(client, ali
 
 
 @pytest.mark.django_db
+def test_an_export_that_is_already_stored_still_counts_the_readings_it_holds(client, alice):
+    client.force_login(alice)
+    upload(client)
+    confirm(client)
+
+    upload(client)
+    response = client.get(reverse("import_preview"))
+    summary = response.context["summary"]
+    content = response.content.decode()
+
+    assert summary["readings_total"] == 0
+    assert summary["counts"]["created"] == 0
+    assert summary["readings_in_file"] == 6
+    assert summary["readings_shown"] == 6
+    assert '<span class="badge">6</span>' in content
+    assert content.count('<td class="muted nowrap">') == 6
+
+
+@pytest.mark.django_db
 def test_skipped_rows_alone_also_offer_the_replay_checkbox(client, alice):
     client.force_login(alice)
     upload(client, CLASH)
@@ -540,6 +561,36 @@ def test_a_preview_without_a_staged_upload_asks_for_the_csv_again(client, alice)
 
     assert response.redirect_chain[-1][0] == reverse("imports")
     assert PREVIEW_MISSING_MESSAGE in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_summary_staged_before_an_upgrade_gets_its_counts_without_a_rewrite(
+    client, alice, monkeypatch
+):
+    client.force_login(alice)
+    upload(client)
+    import_id = client.session["pending_import"]["id"]
+
+    old = pending.load_summary(import_id)
+    del old["readings_in_file"]
+    del old["readings_shown"]
+    pending.save_summary(import_id, old)
+
+    def refuse(import_id, summary):
+        raise FileNotFoundError(import_id)
+
+    monkeypatch.setattr(pending, "save_summary", refuse)
+
+    response = client.get(reverse("import_preview"))
+    summary = response.context["summary"]
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert summary["readings_in_file"] == 6
+    assert summary["readings_shown"] == 6
+    assert '<span class="badge">6</span>' in content
+    assert "Showing the first 10 of 6 readings" not in content
+    assert "readings_in_file" not in pending.load_summary(import_id)
 
 
 @pytest.mark.django_db

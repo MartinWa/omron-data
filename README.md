@@ -1,4 +1,9 @@
-<h1 align="center">omron-data</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-on-dark.png">
+    <img src="docs/images/wordmark-on-light.png" alt="omron-data" width="260">
+  </picture>
+</p>
 
 <p align="center">
   <a href="https://github.com/MartinWa/omron-data/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MartinWa/omron-data/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -7,14 +12,15 @@
   <a href="LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue"></a>
 </p>
 
-Self-hosted import of the OMRON connect report into a private SQLite database, with a
-server-rendered web UI and a read-only JSON API.
+Self-hosted home for the history your blood-pressure monitor and scale already hold: one
+private SQLite database you run yourself, a server-rendered web UI and a read-only JSON API.
 
-OMRON has no usable API for private use: the app is the only way to get your history out,
-and it exports a date range at a time. This service imports those exports, merges them into
-one history per person, and reads it back over the pages it serves — readings, dashboards,
-imports and tokens — and over a token-authenticated API. The database stays yours: one file
-on one host, no account anywhere else, and each person's history is their own.
+Your readings live in the OMRON connect app, and the app is the only way to get them out: it
+has no API, and it exports a date range at a time as a CSV report. This service imports those
+reports, merges them into one history per person, and reads that history back — readings,
+dashboards, imports and tokens over the pages it serves, and the same data over a
+token-authenticated API. The database stays yours: one file on one host, no account anywhere
+else, and each person's history is their own.
 
 - One container, one database file: no external services, no sidecar, no telemetry,
   nothing loaded from a CDN
@@ -23,8 +29,8 @@ on one host, no account anywhere else, and each person's history is their own.
 - Dashboards over the stored history, each section on its own page behind a sub-navigation:
   overview with KPIs and extremes, blood pressure (with AHA-category coloured dots), weight &
   composition, and consistency, plus a drill-down per metric — drawn as inline SVG in either
-  theme with a hover title on every line, dot and bar (the dots are keyboard-focusable),
-  printable, and each chart carries its numbers in a table
+  theme, with a title on every line, dot and bar that a pointer shows on hover and the arrow
+  keys reach from the chart itself, printable, and each chart carries its numbers in a table
 - Read-only, versioned, owner-scoped API with a contract envelope on every response, where
   a blood-pressure reading is a panel with systolic, diastolic and pulse components,
   matching how it is actually taken
@@ -32,6 +38,42 @@ on one host, no account anywhere else, and each person's history is their own.
   the rows a run created. [Overlapping windows and the ledger](docs/usage.md#overlapping-windows-and-the-ledger)
 - [From the command line](docs/usage.md#from-the-command-line): the same import, coverage,
   purge and token commands run from a working copy or through `docker compose exec omron-data`
+
+## What it looks like
+
+The history is one card per event, newest first, narrowed by metric, date range and note. A
+blood-pressure event is a panel that expands into the systolic, diastolic and pulse rows it
+was taken as — [the readings page](docs/usage.md#the-readings-page).
+
+![The readings page: the filter bar, then one card per event with a badge per group](docs/images/readings.png)
+
+The dashboards turn the same rows into numbers you can compare: KPIs and extremes on the
+overview, then a page per section with a chart and the readings behind it —
+[the dashboards pages](docs/usage.md#the-dashboards-pages).
+
+![The dashboards overview: six KPI cards, the range chips, three section cards and the extremes list](docs/images/dashboards.png)
+
+Each section opens its own dashboard: a chart over the range you pick, the dashed weekly
+average drawn through it, a reference domain where the metric has one, and the readings in a
+table under the chart — [blood pressure](docs/usage.md#the-dashboards-pages),
+[weight and composition](docs/usage.md#composition-display-domains) and consistency.
+
+![The blood-pressure dashboard: the systolic and diastolic chart, its two legend rows, the dashed averages and the AHA category of each dot](docs/images/blood-pressure.png)
+
+Importing is always two steps: preview the file, then confirm to write — [import a
+window](docs/usage.md#import-a-window).
+
+![The import preview: the counts for the file, a table of the first ten readings, and the confirm bar](docs/images/import-preview.png)
+
+Tokens are named and revocable, and the secret is shown once — [the tokens
+page](docs/usage.md#the-tokens-page).
+
+![The tokens page: named tokens with prefix, creation date, expiry and status](docs/images/tokens.png)
+
+The API reference is served by the app itself, from the same schema the endpoints answer
+with — [the API](docs/api.md).
+
+![The API reference at /api/v1/docs: the endpoints grouped by tag, and the schema list below them](docs/images/api-docs.png)
 
 ## Quick start
 
@@ -46,10 +88,9 @@ docker compose up -d
 
 `OMRON_TRUSTED_PROXY` must name your proxy, or every browser login fails the CSRF origin
 check — see [proxy headers](docs/deployment.md#proxy-headers). Then attach the proxy to the
-`omron-data` network and [create the first account](docs/deployment.md#accounts-and-tokens).
-To run from a working copy, follow the [development setup](docs/development.md#setup).
-[Deployment](docs/deployment.md) covers every variable, both proxy patterns, upgrades and
-ownership.
+`omron-data` network and [create the first account](docs/deployment.md#accounts-and-tokens),
+import your first export and read the history. To run from a working copy instead, follow the
+[development setup](docs/development.md#setup).
 
 ## API
 
@@ -67,21 +108,24 @@ the guardrails and the error codes.
 - [API](docs/api.md) — authentication, the envelope and the guardrails; the generated
   reference is at `/api/v1/docs`
 
-**Running the server**
+**Deploying and running the server**
 
 - [Deployment](docs/deployment.md) — every variable, the reverse proxy, ownership, upgrades
 - [Backup and recovery](docs/backup-and-recovery.md)
 
-**Contributing**
+**Developing**
 
-- [Development](docs/development.md), [contributing](CONTRIBUTING.md) and the
-  [security policy](SECURITY.md)
+- [Development](docs/development.md) — setup, the checks, and regenerating the screenshots
+  above
+- [Contributing](CONTRIBUTING.md) and the [security policy](SECURITY.md)
 
 ## Personal data
 
 This repository is public and holds no health data, and it must never hold any: never
-commit an export, a database or backup file, a token, a `.env` file or a real hostname.
-[SECURITY.md](SECURITY.md#personal-data) lists what counts as personal data.
+commit an export, a database or backup file, a token, a `.env` file or a real hostname. The
+screenshots under `docs/images/` come from a synthetic history, generated by
+`tools/seed_demo.py` and imported through the normal import path. [SECURITY.md](SECURITY.md#personal-data)
+lists what counts as personal data.
 
 ## License
 
