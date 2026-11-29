@@ -18,3 +18,13 @@ def test_a_fresh_login_lands_on_the_dashboards(client, account):
 
     assert response.status_code == 302
     assert response.url == reverse("dashboards")
+
+
+def test_a_login_lands_on_the_page_asked_for_before_signing_in(client, account):
+    wanted = reverse("readings")
+    gate = client.get(wanted)
+    response = client.post(gate.url, {"username": account.username, "password": PASSWORD})
+
+    assert gate.status_code == 302
+    assert response.status_code == 302
+    assert response.url == wanted
