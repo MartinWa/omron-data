@@ -241,10 +241,10 @@ navigation stays active on all of these pages.
 
 | Page | Shows |
 | --- | --- |
-| `/reports/` | The KPI row, the four section cards (blood pressure: latest pair and AHA category; weight: latest weight and its delta; body composition: latest body fat; consistency: readings in range) with links to the pages below, and the extremes list |
+| `/reports/` | The KPI row, the four section cards (blood pressure: latest pair and AHA category; weight: latest weight and its delta; body composition: the latest of whichever composition metric has readings; consistency: readings in range) with links to the pages below, and the extremes list |
 | `/reports/blood_pressure/` | The blood-pressure panel: systolic and diastolic with dots coloured by AHA category and outlier rings, the pulse chart on its own scale, legends, and the capped data table |
 | `/reports/weight/` | One full-width card: the daily line with the dashed 7-day rolling average, the legend and the table |
-| `/reports/composition/` | One full-width card: body fat and skeletal muscle together by default, behind one *Body fat & muscle* pill, with the switcher for *Visceral fat*, *Resting metabolism* and *Impedance* one at a time |
+| `/reports/composition/` | One full-width card: body fat and skeletal muscle together by default, behind one *Body fat & muscle* pill, with the switcher for *Visceral fat*, *Resting metabolism* and *Impedance* one at a time. A link written before the two pages were split, such as `/reports/weight/?metric=impedance`, lands here with its window and metric kept |
 | `/reports/consistency/` | The full-width consistency heatmap card (week headings above the columns, weekday labels on the left, its own table), then the readings-per-week and readings-per-weekday cards side by side in a two-column grid, each with its table |
 | `/reports/<metric>/` | The drill-down for any other metric, described under [the metric drill-down](#the-metric-drill-down) |
 

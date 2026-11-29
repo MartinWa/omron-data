@@ -30,6 +30,7 @@ from records.reports import (
     _day_start,
     _fetch_window,
     _history,
+    _latest_composition,
     _rolling_average,
     _tick_bucket_label,
     build_metric_report,
@@ -206,6 +207,7 @@ def test_the_nav_marks_reports_active_on_every_report_page(signed_in):
     pages = [
         reverse("reports"),
         reverse("report_weight"),
+        reverse("report_composition"),
         reverse("report_consistency"),
         bp_url(),
         reverse("report_metric", kwargs={"metric": "body_weight"}),
@@ -241,7 +243,7 @@ def test_the_sub_nav_lists_the_five_sections_and_marks_the_active_one(signed_in)
         (reverse("report_metric", kwargs={"metric": "pulse"}), None),
     ]
     for page, active in cases:
-        body = content_of(signed_in.get(page, {"range": "90d", "metric": "impedance"}))
+        body = content_of(signed_in.get(page, {"range": "90d"}))
         nav = body.split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
         labels = [
             match[1]
@@ -259,27 +261,77 @@ def test_the_sub_nav_lists_the_five_sections_and_marks_the_active_one(signed_in)
         else:
             assert len(marked) == 1
             assert marked[0][1] == active
-        for href in re.findall(r'href="([^"]+)"', nav):
-            assert "range=90d" in href
-            assert "metric=impedance" in href
+        queries = {urlparse(href).path: query_of(href) for href in hrefs(nav)}
+        assert queries.pop("/reports/composition/") == {
+            "range": ["90d"],
+            "metric": ["body_fat_pct"],
+        }
+        assert set(queries) == {
+            "/reports/",
+            "/reports/blood_pressure/",
+            "/reports/weight/",
+            "/reports/consistency/",
+        }
+        assert all(query == {"range": ["90d"]} for query in queries.values())
 
 
 def test_the_section_nav_switches_between_the_weight_and_composition_pages(signed_in):
     body = content_of(
-        signed_in.get(reverse("report_weight"), {"range": "1y", "metric": "visceral_fat"})
+        signed_in.get(reverse("report_composition"), {"range": "1y", "metric": "visceral_fat"})
     )
     nav = body.split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
+    queries = {urlparse(href).path: query_of(href) for href in hrefs(nav)}
 
-    assert [urlparse(href).path for href in hrefs(nav)] == [
+    assert list(queries) == [
         "/reports/",
         "/reports/blood_pressure/",
         "/reports/weight/",
         "/reports/composition/",
         "/reports/consistency/",
     ]
-    assert all(
-        query_of(href) == {"range": ["1y"], "metric": ["visceral_fat"]} for href in hrefs(nav)
+    assert queries["/reports/composition/"] == {"range": ["1y"], "metric": ["visceral_fat"]}
+    for path in (
+        "/reports/",
+        "/reports/blood_pressure/",
+        "/reports/weight/",
+        "/reports/consistency/",
+    ):
+        assert queries[path] == {"range": ["1y"]}
+
+    weight = signed_in.get("/reports/weight/?range=1y")
+    weight_nav = (
+        content_of(weight).split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
     )
+    current = re.findall(
+        r'<a class="segmented-item is-current" href="([^"]+)" aria-current="page">([^<]+)</a>',
+        weight_nav,
+    )
+
+    assert weight.status_code == 200
+    assert weight.context["range_key"] == "1y"
+    assert current == [("/reports/weight/?range=1y", "Weight")]
+    assert 'href="/reports/composition/?range=1y&amp;metric=body_fat_pct"' in weight_nav
+
+
+def test_the_section_nav_keeps_a_custom_window_on_every_item(signed_in):
+    body = content_of(
+        signed_in.get(
+            reverse("report_composition"),
+            {**_custom(date(2026, 3, 1), date(2026, 3, 10)), "metric": "visceral_fat"},
+        )
+    )
+    nav = body.split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
+    queries = {urlparse(href).path: query_of(href) for href in hrefs(nav)}
+    window = {"range": ["custom"], "from": ["2026-03-01"], "to": ["2026-03-10"]}
+
+    assert queries["/reports/composition/"] == {**window, "metric": ["visceral_fat"]}
+    for path in (
+        "/reports/",
+        "/reports/blood_pressure/",
+        "/reports/weight/",
+        "/reports/consistency/",
+    ):
+        assert queries[path] == window
 
 
 def test_the_dedicated_paths_beat_the_metric_slug(signed_in):
@@ -319,6 +371,48 @@ def test_the_new_pages_return_200_with_their_cards(signed_in):
     assert consistency.context["weekday"]["has_points"] is True
     assert consistency_body.count('class="chart chart-bars"') == 2
     assert consistency_body.count('class="chart chart-lines"') == 0
+
+
+def test_the_weight_page_sends_a_composition_metric_on_to_the_composition_page(signed_in):
+    response = signed_in.get(reverse("report_weight"), {"range": "90d", "metric": "impedance"})
+
+    assert response.status_code == 302
+    assert response["Location"] == "/reports/composition/?range=90d&metric=impedance"
+
+
+def test_the_redirect_keeps_a_custom_window_and_the_chosen_metric(signed_in):
+    params = {**_custom(date(2026, 3, 1), date(2026, 3, 10)), "metric": "visceral_fat"}
+    response = signed_in.get(reverse("report_weight"), params)
+
+    assert response.status_code == 302
+    assert response["Location"] == (
+        "/reports/composition/?range=custom&from=2026-03-01&to=2026-03-10&metric=visceral_fat"
+    )
+
+
+def test_the_redirect_lands_on_the_composition_page_with_that_metric_chosen(signed_in):
+    response = signed_in.get(
+        reverse("report_weight"), {"range": "90d", "metric": "impedance"}, follow=True
+    )
+
+    assert response.redirect_chain == [("/reports/composition/?range=90d&metric=impedance", 302)]
+    assert response.status_code == 200
+    assert response.resolver_match.url_name == "report_composition"
+    assert response.context["range_key"] == "90d"
+    assert response.context["composition"]["metric"] == "impedance"
+    assert response.context["report_nav"][3]["current"] is True
+
+
+def test_the_weight_page_still_renders_its_own_card_without_a_composition_metric(signed_in):
+    for params in ({}, {"range": "90d"}, {"range": "90d", "metric": "bogus"}, {"metric": "bmi"}):
+        response = signed_in.get(reverse("report_weight"), params)
+        body = content_of(response)
+
+        assert response.status_code == 200, params
+        assert response.context["weight"]["has_points"] is True
+        assert "composition" not in response.context
+        assert "<h1>Weight</h1>" in body
+        assert 'role="group" aria-label="Body composition metric"' not in body
 
 
 def test_each_section_page_stacks_its_one_card_full_width_like_the_blood_pressure_page(signed_in):
@@ -407,10 +501,10 @@ def test_the_overview_keeps_the_kpis_and_links_the_four_section_pages(signed_in)
     assert 'class="report-nav"' in body
     for label in ("Blood pressure", "Weight", "Body composition", "Consistency"):
         assert label in body
-    assert 'href="/reports/blood_pressure/?range=30d&amp;metric=body_fat_pct"' in body
-    assert 'href="/reports/weight/?range=30d&amp;metric=body_fat_pct"' in body
+    assert 'href="/reports/blood_pressure/?range=30d"' in body
+    assert 'href="/reports/weight/?range=30d"' in body
     assert 'href="/reports/composition/?range=30d&amp;metric=body_fat_pct"' in body
-    assert 'href="/reports/consistency/?range=30d&amp;metric=body_fat_pct"' in body
+    assert 'href="/reports/consistency/?range=30d"' in body
     assert body.count('class="chart chart-') == 0
     assert 'class="heatmap-grid"' not in body
     sections = response.context["sections"]
@@ -436,7 +530,7 @@ def test_the_overview_keeps_the_kpis_and_links_the_four_section_pages(signed_in)
     assert sections[0]["extra"] == "AHA category: Elevated"
     assert sections[1]["summary"] == "Latest 72.5 kg"
     assert sections[1]["delta"] is not None
-    assert sections[2]["summary"] == "Latest 22.0%"
+    assert sections[2]["summary"] == "Latest body fat 22.0%"
     assert "delta" not in sections[2]
     assert sections[3]["summary"].startswith("90 readings in")
 
@@ -464,6 +558,54 @@ def test_the_overview_says_when_a_window_holds_no_composition_readings(client, d
         f"No body composition readings in {response.context['period_label']}"
     )
     assert "No body composition readings in" in content_of(response)
+
+
+@pytest.mark.django_db
+def test_the_overview_composition_card_names_the_first_metric_with_readings(client, db):
+    today = timezone.localdate()
+    cases = [
+        ({"body_fat_pct": "21.1"}, "Latest body fat 21.1%"),
+        ({"skeletal_muscle_pct": "38.4"}, "Latest skeletal muscle 38.4%"),
+        ({"visceral_fat": "7"}, "Latest visceral fat 7.0"),
+        ({"resting_metabolism": "1640"}, "Latest resting metabolism 1,640 kcal"),
+        ({"impedance": "486"}, "Latest impedance 486 ohm"),
+        ({"body_fat_pct": "21.1", "impedance": "486"}, "Latest body fat 21.1%"),
+        ({"skeletal_muscle_pct": "38.4", "visceral_fat": "7"}, "Latest skeletal muscle 38.4%"),
+    ]
+    for index, (readings, expected) in enumerate(cases):
+        user = get_user_model().objects.create_user(username=f"composition-card-{index}")
+        Measurement.objects.bulk_create(
+            [measurement(user, metric, moment(today), value) for metric, value in readings.items()]
+        )
+        client.force_login(user)
+
+        response = client.get(reverse("reports"), {"range": "30d"})
+        sections = {section["key"]: section for section in response.context["sections"]}
+
+        assert sections["composition"]["summary"] == expected, readings
+        assert expected in content_of(response)
+
+
+def test_the_latest_composition_walks_the_metrics_in_their_declared_order():
+    start, end = date(2026, 3, 1), date(2026, 3, 10)
+    series = {
+        "body_fat_pct": [{"date": date(2026, 2, 28), "value": 22.0}],
+        "skeletal_muscle_pct": [{"date": start, "value": 38.4}],
+        "visceral_fat": [{"date": date(2026, 3, 5), "value": 7}],
+        "resting_metabolism": [{"date": date(2026, 3, 6), "value": 1640}],
+        "impedance": [{"date": date(2026, 3, 7), "value": 486}],
+    }
+
+    assert _latest_composition(series, start, end) == ("skeletal muscle", "38.4%")
+    assert _latest_composition({"impedance": series["impedance"]}, start, end) == (
+        "impedance",
+        "486 ohm",
+    )
+    assert (
+        _latest_composition({"impedance": series["impedance"]}, end, end + timedelta(days=1))
+        is None
+    )
+    assert _latest_composition({}, start, end) is None
 
 
 def test_the_default_range_is_thirty_days(signed_in):
@@ -573,7 +715,7 @@ def test_submitting_the_popover_form_applies_the_chosen_window(signed_in):
 
 def test_the_custom_form_keeps_the_metric_param_only_when_present(signed_in):
     body = content_of(
-        signed_in.get(reverse("report_weight"), {"range": "30d", "metric": "impedance"})
+        signed_in.get(reverse("report_composition"), {"range": "30d", "metric": "impedance"})
     )
     form = body.split('id="custom-range-popover"', 1)[1].split("</form>", 1)[0]
     assert '<input type="hidden" name="metric" value="impedance">' in form
@@ -2183,12 +2325,29 @@ def test_the_scroll_script_saves_and_restores_the_scroll_position_per_path():
     assert "sessionStorage.getItem(KEY)" in script
     assert "sessionStorage.removeItem(KEY)" in script
     assert "window.scrollTo(0, Number(saved) || 0)" in script
-    assert 'addEventListener("DOMContentLoaded", restore)' in script
-    assert 'addEventListener("pageshow", restore)' in script
     assert "url.pathname === window.location.pathname" in script
     assert 'getElementById("custom-range-popover")' in script
     assert 'addEventListener("toggle"' in script
     assert 'setAttribute("aria-expanded", String(event.newState === "open"))' in script
+
+
+def test_the_scroll_script_reveals_the_current_pill_and_then_restores_the_vertical_position():
+    script = Path(finders.find("records/scroll.js")).read_text(encoding="utf-8")
+
+    assert "function revealCurrent() {" in script
+    assert 'document.querySelectorAll(".segmented")' in script
+    assert "if (row.scrollWidth <= row.clientWidth) continue;" in script
+    assert 'row.querySelector(".segmented-item.is-current")' in script
+    assert "if (!current) continue;" in script
+    assert "row.scrollLeft += offset - (row.clientWidth - current.offsetWidth) / 2;" in script
+
+    assert "function settle() {" in script
+    assert 'document.addEventListener("DOMContentLoaded", settle)' in script
+    assert 'window.addEventListener("pageshow", settle)' in script
+    assert script.index("revealCurrent();", script.index("function settle()")) < script.index(
+        "restore();", script.index("function settle()")
+    )
+    assert "window.scrollTo(0, Number(saved) || 0)" in script
 
 
 def test_the_chart_tip_script_is_loaded_on_every_report_page(signed_in):
@@ -2261,13 +2420,19 @@ def test_the_builders_return_the_whole_page_without_a_request(owner):
         "Consistency",
     ]
     assert context["report_nav"][0]["current"] is True
-    assert context["report_nav"][0]["url"] == "/reports/?range=30d&metric=body_fat_pct"
+    assert context["report_nav"][0]["url"] == "/reports/?range=30d"
 
     weight_page = build_report_weight(owner, {"range": "90d", "metric": "impedance"}, today)
     assert set(weight_page) >= {"weight", "report_nav", "reports_url"}
     assert "composition" not in weight_page
     assert weight_page["report_nav"][2]["current"] is True
-    assert weight_page["report_nav"][2]["url"] == ("/reports/weight/?range=90d&metric=impedance")
+    assert [item["url"] for item in weight_page["report_nav"]] == [
+        "/reports/?range=90d",
+        "/reports/blood_pressure/?range=90d",
+        "/reports/weight/?range=90d",
+        "/reports/composition/?range=90d&metric=impedance",
+        "/reports/consistency/?range=90d",
+    ]
     assert weight_page["weight"]["has_points"] is True
 
     composition_page = build_report_composition(

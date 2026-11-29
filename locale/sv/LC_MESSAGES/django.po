@@ -328,8 +328,9 @@ msgstr "Importera en CSV-export från OMRON connect för att se kroppssammansät
 msgid "Import an OMRON connect CSV export to see weight here."
 msgstr "Importera en CSV-export från OMRON connect för att se vikten här."
 
-msgid "Latest %(value)s"
-msgstr "Senaste %(value)s"
+msgid "Latest %(metric)s %(value)s"
+msgstr "Senaste %(metric)s %(value)s"
+
 
 msgid "No body composition readings in %(period)s"
 msgstr "Inga kroppssammansättningsmätningar i %(period)s"

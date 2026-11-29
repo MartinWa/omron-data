@@ -1839,21 +1839,19 @@ REPORT_NAV_ITEMS = (
 
 
 def _report_nav(parsed, active):
-    query = {
-        **_range_query(parsed["range"], parsed["from"], parsed["to"]),
-        "metric": parsed["metric"],
-    }
+    query = _range_query(parsed["range"], parsed["from"], parsed["to"])
     items = []
     for key, label, name in REPORT_NAV_ITEMS:
         if name == "report_metric":
             path = reverse("report_metric", kwargs={"metric": PANEL})
         else:
             path = reverse(name)
+        item_query = {**query, "metric": parsed["metric"]} if key == "composition" else query
         items.append(
             {
                 "key": key,
                 "label": str(label),
-                "url": filtered_url(path, query),
+                "url": filtered_url(path, item_query),
                 "current": key == active,
             }
         )
@@ -1937,6 +1935,16 @@ def _latest_window_pair(series, start, end):
     return None
 
 
+def _latest_composition(series, start, end):
+    for code in COMPOSITION_METRICS:
+        points = _in_window(series.get(code, []), start, end)
+        if points:
+            return str(METRIC_LABELS[code]).lower(), _metric_value_text(
+                METRICS[code].unit, points[-1]["value"]
+            )
+    return None
+
+
 def _section_cards(context, pair, weight_text, composition_text):
     nav = {item["key"]: item for item in context["report_nav"]}
     kpis = {card["key"]: card for card in context["kpis"]}
@@ -1954,7 +1962,11 @@ def _section_cards(context, pair, weight_text, composition_text):
     total = context["readings_total"]
     weight_has_points = weight_text is not None
     if composition_text is not None:
-        composition_summary = gettext("Latest %(value)s") % {"value": composition_text}
+        metric, value = composition_text
+        composition_summary = gettext("Latest %(metric)s %(value)s") % {
+            "metric": metric,
+            "value": value,
+        }
     else:
         composition_summary = gettext("No body composition readings in %(period)s") % {
             "period": context["period_label"]
@@ -2027,8 +2039,7 @@ def build_reports(owner, params, today):
     end = resolved["end"]
     weights = _in_window(series.get("body_weight", []), start, end)
     weight_text = _kg_text(weights[-1]["value"]) if weights else None
-    fats = _in_window(series.get("body_fat_pct", []), start, end)
-    composition_text = _pct_text(fats[-1]["value"]) if fats else None
+    composition_text = _latest_composition(series, start, end)
     context.update(
         {
             "extremes": _extremes_card(series, resolved),

@@ -377,7 +377,9 @@ page computes a coordinate, and no template does arithmetic.
   `records/print.js` and `records/scroll.js` in its `{% block scripts %}`; `scroll.js` stores
   `window.scrollY` under `omron-scroll:<pathname>` in `sessionStorage` when a link to the same
   path is clicked and restores it on `DOMContentLoaded`/`pageshow`, so switching range pills
-  or composition pills does not jump back to the top — and
+  or composition pills does not jump back to the top, and before that it centres every
+  `.segmented` row that overflows on its `.segmented-item.is-current`, so a metric picked from
+  the right-hand end of the row is still visible after the page reloads — and
   `build_reports(owner, params, today)` (overview: KPIs, section summary cards,
   extremes), `build_report_weight(...)` (the weight card),
   `build_report_composition(...)` (the composition card and its metric pills),
