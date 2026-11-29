@@ -564,7 +564,9 @@ def test_a_preview_without_a_staged_upload_asks_for_the_csv_again(client, alice)
 
 
 @pytest.mark.django_db
-def test_a_summary_staged_before_an_upgrade_is_rebuilt_from_the_staged_file(client, alice):
+def test_a_summary_staged_before_an_upgrade_gets_its_counts_without_a_rewrite(
+    client, alice, monkeypatch
+):
     client.force_login(alice)
     upload(client)
     import_id = client.session["pending_import"]["id"]
@@ -574,15 +576,21 @@ def test_a_summary_staged_before_an_upgrade_is_rebuilt_from_the_staged_file(clie
     del old["readings_shown"]
     pending.save_summary(import_id, old)
 
+    def refuse(import_id, summary):
+        raise FileNotFoundError(import_id)
+
+    monkeypatch.setattr(pending, "save_summary", refuse)
+
     response = client.get(reverse("import_preview"))
     summary = response.context["summary"]
     content = response.content.decode()
 
+    assert response.status_code == 200
     assert summary["readings_in_file"] == 6
     assert summary["readings_shown"] == 6
     assert '<span class="badge">6</span>' in content
     assert "Showing the first 10 of 6 readings" not in content
-    assert pending.load_summary(import_id)["readings_in_file"] == 6
+    assert "readings_in_file" not in pending.load_summary(import_id)
 
 
 @pytest.mark.django_db
