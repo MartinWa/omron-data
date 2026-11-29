@@ -70,7 +70,9 @@ def declarations(block: str) -> list[str]:
 
 
 def test_base_links_the_skip_link_to_the_main_region():
-    assert '<a class="skip-link" href="#main">Skip to content</a>' in base_source()
+    assert (
+        '<a class="skip-link" href="#main">{% translate "Skip to content" %}</a>' in base_source()
+    )
 
 
 def test_main_is_focusable_so_the_skip_link_lands():
@@ -78,7 +80,7 @@ def test_main_is_focusable_so_the_skip_link_lands():
 
 
 def test_the_navigation_is_labelled_main():
-    assert re.search(r'<nav[^>]*\baria-label="Main"', base_source())
+    assert '<nav class="site-nav" aria-label="{% translate \'Main\' %}">' in base_source()
 
 
 def test_the_messages_list_is_a_polite_status_region():
@@ -183,7 +185,9 @@ def test_logging_out_stays_a_csrf_protected_post(client):
 
 def test_the_site_nav_covers_every_dashboards_route_in_the_base_template():
     anchor = re.search(
-        r'<a href="\{% url \'dashboards\' %\}"(.*?)>Dashboards</a>', base_source(), re.S
+        r"""<a href="\{% url 'dashboards' %\}"(.*?)>\{% translate "Dashboards" %\}</a>""",
+        base_source(),
+        re.S,
     )
 
     assert anchor

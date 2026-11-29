@@ -1,46 +1,46 @@
 {% extends "base.html" %}
-{% load assets formatting %}
-{% block title %}Readings — omron-data{% endblock %}
+{% load assets formatting i18n %}
+{% block title %}{% translate "Readings" %} — omron-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'records/filters.js' %}" defer></script>
 <script src="{% asset 'records/print.js' %}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>Readings</h1>
+  <h1>{% translate "Readings" %}</h1>
   {% if has_data %}
   <p class="lede">
-    {{ total_readings }} reading{{ total_readings|pluralize }} in {{ total_events }} event{{ total_events|pluralize }} stored for your account{% if filtered %}; {{ page.paginator.count }} event{{ page.paginator.count|pluralize }} match these filters{% endif %}.
+    {{ summary }}
   </p>
   {% endif %}
 </div>
 
 {% if has_data %}
-<form class="filters" method="get" action="{% url 'readings' %}" role="search" aria-label="Filter readings" data-filter-form>
+<form class="filters" method="get" action="{% url 'readings' %}" role="search" aria-label="{% translate 'Filter readings' %}" data-filter-form>
   <div class="filters-field">
-    <label for="filter-metric">Metric</label>
+    <label for="filter-metric">{% translate "Metric" %}</label>
     <select id="filter-metric" name="metric">
-      <option value="">All metrics</option>
+      <option value="">{% translate "All metrics" %}</option>
       {% for item in metrics %}
       <option value="{{ item.code }}"{% if item.code == selected_metric %} selected{% endif %}>{{ item.label }}</option>
       {% endfor %}
     </select>
   </div>
   <div class="filters-field">
-    <label for="filter-from">From</label>
+    <label for="filter-from">{% translate "From" %}</label>
     <input id="filter-from" type="date" name="from" value="{{ date_from }}">
   </div>
   <div class="filters-field">
-    <label for="filter-to">To</label>
+    <label for="filter-to">{% translate "To" %}</label>
     <input id="filter-to" type="date" name="to" value="{{ date_to }}">
   </div>
   <div class="filters-field filters-search">
-    <label for="filter-q">Search</label>
-    <input id="filter-q" type="search" name="q" value="{{ query }}" placeholder="Note">
+    <label for="filter-q">{% translate "Search" %}</label>
+    <input id="filter-q" type="search" name="q" value="{{ query }}" placeholder="{% translate 'Note' %}">
   </div>
   <div class="filters-actions">
-    <button class="btn btn-primary btn-sm" type="submit">Filter</button>
-    <a class="btn btn-sm" href="{% url 'readings' %}">Clear</a>
+    <button class="btn btn-primary btn-sm" type="submit">{% translate "Filter" %}</button>
+    <a class="btn btn-sm" href="{% url 'readings' %}">{% translate "Clear" %}</a>
   </div>
 </form>
 {% endif %}
@@ -49,12 +49,12 @@
 <div class="empty">
   {% if has_data %}
   <svg class="empty-icon" width="38" height="38" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-  <p>No readings match these filters.</p>
-  <a class="btn" href="{% url 'readings' %}">Clear filters</a>
+  <p>{% translate "No readings match these filters." %}</p>
+  <a class="btn" href="{% url 'readings' %}">{% translate "Clear filters" %}</a>
   {% else %}
   <svg class="empty-icon" width="38" height="38" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12.5h4l2-4.5 3 9 2.5-6 1.5 1.5H22"/></svg>
-  <p>No readings yet.</p>
-  <a class="btn btn-primary" href="{% url 'imports' %}">Import a CSV export</a>
+  <p>{% translate "No readings yet." %}</p>
+  <a class="btn btn-primary" href="{% url 'imports' %}">{% translate "Import a CSV export" %}</a>
   {% endif %}
 </div>
 {% endif %}
@@ -75,13 +75,13 @@
   </summary>
   <div class="table-wrap">
     <table class="table">
-      <caption class="visually-hidden">{{ event.title }} on {{ event.at|isodate }}: {{ event.count }} reading{{ event.count|pluralize }}</caption>
+      <caption class="visually-hidden">{% blocktranslate trimmed with title=event.title date=event.at|isodate count n=event.count %}{{ title }} on {{ date }}: {{ n }} reading{% plural %}{{ title }} on {{ date }}: {{ n }} readings{% endblocktranslate %}</caption>
       <thead>
         <tr>
-          <th scope="col">Metric</th>
-          <th scope="col" class="num">Value</th>
-          <th scope="col">Unit</th>
-          <th scope="col">Note</th>
+          <th scope="col">{% translate "Metric" %}</th>
+          <th scope="col" class="num">{% translate "Value" %}</th>
+          <th scope="col">{% translate "Unit" %}</th>
+          <th scope="col">{% translate "Note" %}</th>
         </tr>
       </thead>
       {% for group in event.groups %}
@@ -90,7 +90,7 @@
         <tr class="set-group">
           <th scope="rowgroup" colspan="4">
             {{ group.label }}
-            <span class="set-group-count">{{ group.count }} reading{{ group.count|pluralize }}</span>
+            <span class="set-group-count">{% blocktranslate trimmed count n=group.count %}{{ n }} reading{% plural %}{{ n }} readings{% endblocktranslate %}</span>
           </th>
         </tr>
         {% endif %}

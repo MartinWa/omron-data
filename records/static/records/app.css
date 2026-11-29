@@ -377,6 +377,30 @@ pre code {
   color: var(--accent);
 }
 
+.language-form {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.55rem 0 0;
+  padding: 0.55rem 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.language-label {
+  flex: 1 1 auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.language-form select {
+  height: 1.9rem;
+  padding: 0 0.3rem;
+  font-size: 0.85rem;
+}
+
 .account-menu .logout {
   margin: 0.5rem 0 0;
 }
@@ -2481,7 +2505,7 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
     color: var(--muted);
   }
 
-  .table-cards td[data-label="Name"] {
+  .table-cards td.cell-name {
     font-weight: 600;
   }
 

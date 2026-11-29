@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Log in — omron-data{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Log in" %} — omron-data{% endblock %}
 {% block content %}
 <div class="auth">
   <div class="card auth-card">
-    <h1>Log in</h1>
+    <h1>{% translate "Log in" %}</h1>
     <form method="post" class="form">
       {% csrf_token %}
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
@@ -12,10 +13,10 @@
       {% endif %}
       {% include "partials/field.html" with field=form.username %}
       <div class="field{% if form.password.errors %} field-invalid{% endif %}">
-        <label for="{{ form.password.id_for_label }}">Password <span class="req" aria-hidden="true">*</span></label>
+        <label for="{{ form.password.id_for_label }}">{% translate "Password" %} <span class="req" aria-hidden="true">*</span></label>
         <div class="password-field">
           {{ form.password }}
-          <button class="password-toggle" type="button" data-password-toggle="#{{ form.password.id_for_label }}" aria-pressed="false" aria-controls="{{ form.password.id_for_label }}" aria-label="Show password" title="Show password">
+          <button class="password-toggle" type="button" data-password-toggle="#{{ form.password.id_for_label }}" aria-pressed="false" aria-controls="{{ form.password.id_for_label }}" aria-label="{% translate 'Show password' %}" title="{% translate 'Show password' %}" data-label-show="{% translate 'Show password' %}" data-label-hide="{% translate 'Hide password' %}">
             <svg class="icon" data-icon-hidden width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             <svg class="icon" data-icon-revealed width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>
           </button>
@@ -26,9 +27,9 @@
         {{ form.remember_me }}
         <span>{{ form.remember_me.label }}</span>
       </label>
-      <button class="btn btn-primary btn-block" type="submit">Log in</button>
+      <button class="btn btn-primary btn-block" type="submit">{% translate "Log in" %}</button>
     </form>
-    <p class="auth-note">Your administrator creates accounts. There is no open registration.</p>
+    <p class="auth-note">{% translate "Your administrator creates accounts. There is no open registration." %}</p>
   </div>
 </div>
 <script nonce="{{ request.csp_nonce }}">
@@ -38,7 +39,7 @@ document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
   function reveal(revealed) {
     field.type = revealed ? 'text' : 'password';
     button.setAttribute('aria-pressed', revealed ? 'true' : 'false');
-    var label = revealed ? 'Hide password' : 'Show password';
+    var label = revealed ? button.dataset.labelHide : button.dataset.labelShow;
     button.setAttribute('aria-label', label);
     button.title = label;
   }

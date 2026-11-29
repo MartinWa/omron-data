@@ -125,3 +125,41 @@ def test_the_generated_reference_stays_english_and_does_not_vary_by_cookie(clien
     assert response.status_code == 200
     assert response["Content-Language"] == ENGLISH
     assert "Cookie" not in response.headers.get("Vary", "")
+
+
+@pytest.mark.django_db
+def test_a_swedish_page_translates_the_shell_and_the_page_copy(client, alice):
+    client.force_login(alice)
+    body = with_language(client, SWEDISH).get(reverse("readings")).content.decode()
+
+    assert "Mätningar" in body
+    assert "Instrumentpaneler" in body
+    assert "Logga ut" in body
+    assert '<span class="visually-hidden">Konto</span>' in body
+    assert "Readings" not in body
+    assert "Log out" not in body
+
+
+@pytest.mark.django_db
+def test_the_account_menu_offers_each_language_in_its_own_name(client, alice):
+    client.force_login(alice)
+    body = with_language(client, SWEDISH).get(reverse("readings")).content.decode()
+    menu = re.search(r'<div id="account-menu".*?</div>', body, re.S).group(0)
+
+    assert '<option value="en" lang="en">English</option>' in menu
+    assert '<option value="sv" lang="sv" selected>Svenska</option>' in menu
+    assert 'name="next" value="/readings/"' in menu
+    assert menu.count('name="csrfmiddlewaretoken"') == 2
+
+
+@pytest.mark.django_db
+def test_the_one_time_token_secret_omits_the_language_selector_until_the_next_visit(client, alice):
+    client.force_login(alice)
+
+    created = with_language(client, SWEDISH).post(reverse("tokens"), {"name": "laptop"})
+    revealed = created.content.decode()
+
+    assert "Hemlighet" in revealed
+    assert reverse("set_language") not in revealed
+    assert "language-select" not in revealed
+    assert reverse("set_language") in client.get(reverse("tokens")).content.decode()

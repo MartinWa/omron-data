@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 
 @dataclass(frozen=True)
@@ -42,7 +43,7 @@ REFERENCE_BANDS = {
             "from": 120,
             "to": 130,
             "label": "AHA elevated (systolic 120–129)",
-            "short": "Elevated 120–129",
+            "short": _("Elevated 120–129"),
             "class": "band-warn",
             "tone": "cat-elevated",
         },
@@ -50,7 +51,7 @@ REFERENCE_BANDS = {
             "from": 130,
             "to": 140,
             "label": "AHA stage 1 (130–139)",
-            "short": "Stage 1 130–139",
+            "short": _("Stage 1 130–139"),
             "class": "band-warn",
             "tone": "cat-stage1",
         },
@@ -58,7 +59,7 @@ REFERENCE_BANDS = {
             "from": 140,
             "to": None,
             "label": "AHA stage 2 (≥140)",
-            "short": "Stage 2 ≥140",
+            "short": _("Stage 2 ≥140"),
             "class": "band-danger",
             "tone": "cat-danger",
         },

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% load assets formatting %}
-{% block title %}Dashboards — omron-data{% endblock %}
+{% load assets formatting i18n %}
+{% block title %}{% translate "Dashboards" %} — omron-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'records/print.js' %}" defer></script>
 <script src="{% asset 'records/scroll.js' %}" defer></script>
@@ -8,11 +8,11 @@
 {% endblock %}
 {% block content %}
 <div class="page-head report-head">
-  <h1>Dashboards</h1>
+  <h1>{% translate "Dashboards" %}</h1>
   {% if has_data %}
-  <p class="lede">{{ period_label }} · {{ readings_total }} reading{{ readings_total|pluralize }}{% if last_reading_days is not None %} · last reading {% if last_reading_days == 0 %}today{% else %}{{ last_reading_days }} day{{ last_reading_days|pluralize }} ago{% endif %}{% endif %}{% if last_import %} · last import {{ last_import|isodate }}{% endif %}</p>
+  <p class="lede">{{ lede }}</p>
   {% else %}
-  <p class="lede">Blood pressure, weight, body composition and consistency from your imported readings.</p>
+  <p class="lede">{% translate "Blood pressure, weight, body composition and consistency from your imported readings." %}</p>
   {% endif %}
 </div>
 {% include "partials/dashboard_nav.html" %}
@@ -20,9 +20,9 @@
 {% if not has_data %}
 <div class="empty">
   <svg class="empty-icon" width="38" height="38" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12.5h4l2-4.5 3 9 2.5-6 1.5 1.5H22"/></svg>
-  <p>No readings yet.</p>
-  <p class="small">Import an OMRON connect CSV export to see blood pressure, weight and composition charts here.</p>
-  <a class="btn btn-primary" href="{% url 'imports' %}">Import a CSV export</a>
+  <p>{% translate "No readings yet." %}</p>
+  <p class="small">{% translate "Import an OMRON connect CSV export to see blood pressure, weight and composition charts here." %}</p>
+  <a class="btn btn-primary" href="{% url 'imports' %}">{% translate "Import a CSV export" %}</a>
 </div>
 {% else %}
 
@@ -30,7 +30,7 @@
 
 {% if range_empty %}
 <div class="notice report-notice">
-  <p>No readings in {{ period_label }}. <a href="{% querystring range='all' from=None to=None %}">Show all time</a></p>
+  <p>{% blocktranslate trimmed with period=period_label %}No readings in {{ period }}.{% endblocktranslate %} <a href="{% querystring range='all' from=None to=None %}">{% translate "Show all time" %}</a></p>
 </div>
 {% else %}
 
@@ -76,8 +76,8 @@
 
 <section class="card report-card">
   <div class="card-head">
-    <h2>Extremes</h2>
-    <span class="muted small">Highest, lowest and latest per metric</span>
+    <h2>{% translate "Extremes" %}</h2>
+    <span class="muted small">{% translate "Highest, lowest and latest per metric" %}</span>
   </div>
   {% if extremes %}
   <ul class="record-list">
@@ -86,15 +86,15 @@
       <a class="record-name" href="{{ row.url }}">{{ row.label }}</a>{% if row.unit %}<span class="muted small">{{ row.unit|axis_unit }}</span>{% endif %}
       <span class="record-value">{{ row.latest.value }}</span>
       {% if row.count == 1 %}
-      <span class="record-detail muted small">Latest on {{ row.latest.date }} · {{ row.count }} reading</span>
+      <span class="record-detail muted small">{% blocktranslate trimmed with date=row.latest.date %}Latest on {{ date }} · 1 reading{% endblocktranslate %}</span>
       {% else %}
-      <span class="record-detail muted small">Latest on {{ row.latest.date }} · High {{ row.high.value }} on {{ row.high.date }} · Low {{ row.low.value }} on {{ row.low.date }} · {{ row.count }} reading{{ row.count|pluralize }}</span>
+      <span class="record-detail muted small">{% blocktranslate trimmed with date=row.latest.date high=row.high.value high_date=row.high.date low=row.low.value low_date=row.low.date count n=row.count %}Latest on {{ date }} · High {{ high }} on {{ high_date }} · Low {{ low }} on {{ low_date }} · {{ n }} reading{% plural %}Latest on {{ date }} · High {{ high }} on {{ high_date }} · Low {{ low }} on {{ low_date }} · {{ n }} readings{% endblocktranslate %}</span>
       {% endif %}
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="muted">No readings in {{ period_label }}.</p>
+  <p class="muted">{% blocktranslate trimmed with period=period_label %}No readings in {{ period }}.{% endblocktranslate %}</p>
   {% endif %}
 </section>
 

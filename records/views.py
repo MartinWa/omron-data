@@ -16,6 +16,8 @@ from django.db.models.functions import Lag
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from parsing.report import UnknownReportError, parse_text
@@ -24,7 +26,6 @@ from . import pending
 from .importer import CONFLICT, COUNTS, INVALID, REPORTED, import_report
 from .limits import MAX_REQUEST_BODY_BYTES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MEGABYTES
 from .management.commands.coverage import GAP
-from .management.commands.import_omron import LABELS
 from .models import COMPONENTS, METRICS, PANEL, Measurement
 from .queries import (
     component_prefetch,
@@ -53,19 +54,34 @@ IMPORTS_PAGE_SIZE = 25
 WARNING_ROW_LIMIT = 10
 PREVIEW_READING_LIMIT = 500
 PENDING_IMPORT_KEY = "pending_import"
-TOO_LARGE_MESSAGE = (
-    f"CSV export must be {MAX_UPLOAD_MEGABYTES} MB or smaller. Choose a smaller file."
+TOO_LARGE_MESSAGE = format_lazy(
+    gettext_lazy("CSV export must be {size} MB or smaller. Choose a smaller file."),
+    size=MAX_UPLOAD_MEGABYTES,
 )
-NOT_UTF8_MESSAGE = "The file is not UTF-8 text."
-NO_ROWS_MESSAGE = "CSV export contains no importable rows"
-STORE_FAILED_MESSAGE = "The upload could not be stored. Try again."
-PREVIEW_MISSING_MESSAGE = "Your preview expired or was not found. Upload the CSV again."
-PREVIEW_STALE_MESSAGE = "This preview is stale. Upload the CSV again."
-PREVIEW_EXPIRED_MESSAGE = "This preview expired. Upload the CSV again."
-PREVIEW_CANCELLED_MESSAGE = "Preview discarded. Nothing was imported."
-RUN_NOT_FOUND_MESSAGE = "That import run was not found."
-PURGE_UNCONFIRMED_MESSAGE = "Tick the confirmation box to purge an import run."
-UNKNOWN_METRIC_MESSAGE = "That metric is not available."
+NOT_UTF8_MESSAGE = gettext_lazy("The file is not UTF-8 text.")
+NO_ROWS_MESSAGE = gettext_lazy("CSV export contains no importable rows")
+STORE_FAILED_MESSAGE = gettext_lazy("The upload could not be stored. Try again.")
+PREVIEW_MISSING_MESSAGE = gettext_lazy(
+    "Your preview expired or was not found. Upload the CSV again."
+)
+PREVIEW_STALE_MESSAGE = gettext_lazy("This preview is stale. Upload the CSV again.")
+PREVIEW_EXPIRED_MESSAGE = gettext_lazy("This preview expired. Upload the CSV again.")
+PREVIEW_CANCELLED_MESSAGE = gettext_lazy("Preview discarded. Nothing was imported.")
+RUN_NOT_FOUND_MESSAGE = gettext_lazy("That import run was not found.")
+PURGE_UNCONFIRMED_MESSAGE = gettext_lazy("Tick the confirmation box to purge an import run.")
+UNKNOWN_METRIC_MESSAGE = gettext_lazy("That metric is not available.")
+UNREADABLE_REPORT_MESSAGE = gettext_lazy(
+    "That file does not look like an OMRON connect CSV export."
+)
+TOKEN_NAME_TAKEN_MESSAGE = gettext_lazy("A token with this name already exists.")
+TOKEN_MISSING_MESSAGE = gettext_lazy("That token was not found.")
+COUNT_LABELS = {
+    "created": gettext_lazy("created"),
+    "skipped": gettext_lazy("skipped"),
+    "conflicts": gettext_lazy("conflicts"),
+    "overwritten": gettext_lazy("overwritten"),
+    "panels": gettext_lazy("new panels"),
+}
 
 COMPONENT_ORDER = {code: index for index, code in enumerate(COMPONENTS)}
 GAP_DAYS = GAP.total_seconds() / 86400
@@ -82,7 +98,7 @@ def _optional_date(value):
 
 
 def _label(metric: str) -> str:
-    return METRIC_LABELS.get(metric, metric)
+    return str(METRIC_LABELS.get(metric, metric))
 
 
 def _unit(metric: str) -> str:
@@ -125,7 +141,7 @@ def _event_title(rows, groups) -> str:
         return _label(PANEL)
     if len(groups) == 1:
         return groups[0]["label"]
-    return "Weigh-in"
+    return gettext("Weigh-in")
 
 
 def _event(at: datetime, rows) -> dict:
@@ -162,6 +178,28 @@ def _events(rows) -> list[dict]:
     for row in rows:
         grouped.setdefault(row.at, []).append(row)
     return [_event(at, members) for at, members in grouped.items()]
+
+
+def _count_phrase(singular: str, plural: str, count: int) -> str:
+    return ngettext(singular, plural, count) % {"count": num(count)}
+
+
+def _readings_summary(total_readings: int, total_events: int, matched: int | None) -> str:
+    readings = _count_phrase("%(count)s reading", "%(count)s readings", total_readings)
+    events = _count_phrase("%(count)s event", "%(count)s events", total_events)
+    if matched is None:
+        return gettext("%(readings)s in %(events)s stored for your account.") % {
+            "readings": readings,
+            "events": events,
+        }
+    match = _count_phrase(
+        "%(count)s event matches these filters.", "%(count)s events match these filters.", matched
+    )
+    return gettext("%(readings)s in %(events)s stored for your account; %(match)s") % {
+        "readings": readings,
+        "events": events,
+        "match": match,
+    }
 
 
 def _metric_options() -> list[dict]:
@@ -206,6 +244,9 @@ def readings(request):
             "filtered": filtered,
             "total_readings": total_readings,
             "total_events": total_events,
+            "summary": _readings_summary(
+                total_readings, total_events, page.paginator.count if filtered else None
+            ),
             "metrics": _metric_options(),
             "selected_metric": selected_metric,
             "query": query,
@@ -266,8 +307,34 @@ def _decimal_text(value) -> str:
 
 
 def _counts_line(report: dict) -> str:
-    counts = ", ".join(f"{report[field]} {LABELS[field]}" for field in COUNTS)
-    return f"{report['readings']} readings, {counts}"
+    counts = ", ".join(f"{report[field]} {COUNT_LABELS[field]}" for field in COUNTS)
+    return ngettext(
+        "%(readings)s reading, %(counts)s",
+        "%(readings)s readings, %(counts)s",
+        report["readings"],
+    ) % {"readings": report["readings"], "counts": counts}
+
+
+def _invalid_sentence(stamps: list[str], hidden: int, zone: str) -> str:
+    moments = ", ".join(stamps)
+    if hidden:
+        moments = gettext("%(moments)s and %(count)s more") % {
+            "moments": moments,
+            "count": num(hidden),
+        }
+    return gettext(
+        "%(moments)s do not exist in %(zone)s, so they are not imported. "
+        "Check OMRON_TIME_ZONE in settings if the zone is wrong."
+    ) % {"moments": moments, "zone": zone}
+
+
+def _confirm_summary(created: int, panels: int) -> str:
+    readings = _count_phrase("%(count)s new reading", "%(count)s new readings", created)
+    new_panels = _count_phrase("%(count)s new panel", "%(count)s new panels", panels)
+    return gettext("Confirming stores %(readings)s and %(panels)s.") % {
+        "readings": readings,
+        "panels": new_panels,
+    }
 
 
 def _replay_offered(report: dict) -> bool:
@@ -280,6 +347,7 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
     invalid = [item for item in rejected if item.kind == INVALID]
     ordered = sorted(readings, key=lambda reading: reading.at, reverse=True)
     shown = ordered[:PREVIEW_READING_LIMIT]
+    invalid_stamps = [_stamp(item.at) for item in invalid[:WARNING_ROW_LIMIT]]
     return {
         "file_name": file_name,
         "counts": {field: report[field] for field in REPORTED},
@@ -309,9 +377,15 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
         ],
         "conflict_total": len(conflicts),
         "conflict_hidden": len(conflicts) - len(conflicts[:WARNING_ROW_LIMIT]),
-        "invalid": [_stamp(item.at) for item in invalid[:WARNING_ROW_LIMIT]],
+        "invalid": invalid_stamps,
         "invalid_total": len(invalid),
         "invalid_hidden": len(invalid) - len(invalid[:WARNING_ROW_LIMIT]),
+        "invalid_sentence": _invalid_sentence(
+            invalid_stamps,
+            len(invalid) - len(invalid[:WARNING_ROW_LIMIT]),
+            settings.OMRON_TIME_ZONE,
+        ),
+        "confirm_summary": _confirm_summary(report["created"], report["panels"]),
         "replay": _replay_offered(report),
         "time_zone": settings.OMRON_TIME_ZONE,
     }
@@ -375,10 +449,10 @@ def _expired_preview(request, import_id: str):
 
 class UploadForm(forms.Form):
     csv_file = forms.FileField(
-        label="OMRON connect CSV export",
-        help_text=(
-            f"Up to {MAX_UPLOAD_MEGABYTES} MB. "
-            "Nothing is written until you confirm on the next page."
+        label=gettext_lazy("OMRON connect CSV export"),
+        help_text=format_lazy(
+            gettext_lazy("Up to {size} MB. Nothing is written until you confirm on the next page."),
+            size=MAX_UPLOAD_MEGABYTES,
         ),
         widget=forms.ClearableFileInput(attrs={"accept": ".csv,text/csv"}),
     )
@@ -404,8 +478,8 @@ def _handle_upload(request):
     except UnicodeDecodeError:
         form.add_error("csv_file", NOT_UTF8_MESSAGE)
         return _imports_page(request, form)
-    except UnknownReportError as error:
-        form.add_error("csv_file", str(error))
+    except UnknownReportError:
+        form.add_error("csv_file", UNREADABLE_REPORT_MESSAGE)
         return _imports_page(request, form)
     if not readings:
         form.add_error("csv_file", NO_ROWS_MESSAGE)
@@ -419,9 +493,9 @@ def _handle_upload(request):
         staged = pending.save(import_id, upload_file.name, content)
         report = _preview_report(request.user, staged)
         pending.save_summary(import_id, _preview_summary(report, readings, upload_file.name))
-    except UnknownReportError as error:
+    except UnknownReportError:
         pending.discard(import_id)
-        form.add_error("csv_file", str(error))
+        form.add_error("csv_file", UNREADABLE_REPORT_MESSAGE)
         return _imports_page(request, form)
     except OSError, ValueError:
         pending.discard(import_id)
@@ -479,7 +553,11 @@ def import_preview(request):
             return _expired_preview(request, import_id)
         report = import_report(request.user, staged, replay=bool(request.POST.get("replay")))
         _discard_pending(request, import_id)
-        messages.success(request, f"Imported {report['file_name']}: {_counts_line(report)}.")
+        messages.success(
+            request,
+            gettext("Imported %(file)s: %(counts)s.")
+            % {"file": report["file_name"], "counts": _counts_line(report)},
+        )
         return redirect("imports")
 
     summary = _with_display_counts(summary, content)
@@ -579,21 +657,34 @@ def purge_import_run(request, pk):
     except CommandError:
         messages.error(request, RUN_NOT_FOUND_MESSAGE)
         return redirect("imports")
-    messages.success(request, f"Purged {file_name}: {rows} measurements deleted.")
+    messages.success(
+        request,
+        ngettext(
+            "Purged %(file)s: %(count)s measurement deleted.",
+            "Purged %(file)s: %(count)s measurements deleted.",
+            rows,
+        )
+        % {"file": file_name, "count": rows},
+    )
     return redirect("imports")
 
 
 class TokenForm(forms.Form):
     name = forms.CharField(
         max_length=64,
-        help_text="A name you will recognise, such as the device or script that uses it.",
+        label=gettext_lazy("Name"),
+        help_text=gettext_lazy(
+            "A name you will recognise, such as the device or script that uses it."
+        ),
     )
     expires_in_days = forms.IntegerField(
         required=False,
         min_value=1,
         max_value=3650,
-        label="Expires in days",
-        help_text="Optional. Leave empty for a token that does not expire on its own.",
+        label=gettext_lazy("Expires in days"),
+        help_text=gettext_lazy(
+            "Optional. Leave empty for a token that does not expire on its own."
+        ),
     )
 
     def __init__(self, *args, owner=None, **kwargs):
@@ -603,7 +694,7 @@ class TokenForm(forms.Form):
     def clean_name(self):
         name = self.cleaned_data["name"]
         if self.owner is not None and owner_tokens(self.owner).filter(name=name).exists():
-            raise forms.ValidationError("A token with this name already exists.")
+            raise forms.ValidationError(TOKEN_NAME_TAKEN_MESSAGE)
         return name
 
 
@@ -623,11 +714,12 @@ def tokens(request):
             except IntegrityError:
                 secret = None
                 created_name = ""
-                form.add_error("name", "A token with this name already exists.")
+                form.add_error("name", TOKEN_NAME_TAKEN_MESSAGE)
             else:
                 messages.success(
                     request,
-                    f"Created {created_name}. Copy the secret now; it is shown only once.",
+                    gettext("Created %(name)s. Copy the secret now; it is shown only once.")
+                    % {"name": created_name},
                 )
                 form = TokenForm(owner=request.user)
     else:
@@ -640,6 +732,7 @@ def tokens(request):
             "form": form,
             "secret": secret,
             "created_name": created_name,
+            "hide_language_form": secret is not None,
         },
     )
 
@@ -649,14 +742,17 @@ def tokens(request):
 def revoke_token(request, pk):
     token = owner_tokens(request.user).filter(pk=pk).first()
     if token is None:
-        messages.error(request, "That token was not found.")
+        messages.error(request, TOKEN_MISSING_MESSAGE)
         return redirect("tokens")
     if token.revoked_at is not None:
-        messages.info(request, f"{token.name} was already revoked.")
+        messages.info(request, gettext("%(name)s was already revoked.") % {"name": token.name})
         return redirect("tokens")
     token.revoked_at = timezone.now()
     token.save(update_fields=["revoked_at"])
-    messages.success(request, f"Revoked {token.name}. Clients using it stop working now.")
+    messages.success(
+        request,
+        gettext("Revoked %(name)s. Clients using it stop working now.") % {"name": token.name},
+    )
     return redirect("tokens")
 
 
@@ -665,12 +761,18 @@ def revoke_token(request, pk):
 def delete_token(request, pk):
     token = owner_tokens(request.user).filter(pk=pk).first()
     if token is None:
-        messages.error(request, "That token was not found.")
+        messages.error(request, TOKEN_MISSING_MESSAGE)
         return redirect("tokens")
     if token.status == "active":
-        messages.error(request, f"Revoke {token.name} first; a working token cannot be deleted.")
+        messages.error(
+            request,
+            gettext("Revoke %(name)s first; a working token cannot be deleted.")
+            % {"name": token.name},
+        )
         return redirect("tokens")
     name = token.name
     token.delete()
-    messages.success(request, f"Deleted {name}. That name can be used again.")
+    messages.success(
+        request, gettext("Deleted %(name)s. That name can be used again.") % {"name": name}
+    )
     return redirect("tokens")

@@ -26,7 +26,7 @@
     const dark = root.dataset.theme === "dark";
     button.hidden = false;
     button.setAttribute("aria-pressed", dark ? "true" : "false");
-    button.title = dark ? "Switch to light theme" : "Switch to dark theme";
+    button.title = dark ? button.dataset.labelLight : button.dataset.labelDark;
   }
 
   if (button) {
