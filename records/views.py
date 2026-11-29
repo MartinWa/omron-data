@@ -11,7 +11,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, F, FloatField, Func, Max, Min, Prefetch, Q, Window
+from django.db.models import F, FloatField, Func, Window
 from django.db.models.functions import Lag
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -25,7 +25,18 @@ from .importer import CONFLICT, COUNTS, INVALID, REPORTED, import_report
 from .limits import MAX_REQUEST_BODY_BYTES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MEGABYTES
 from .management.commands.coverage import GAP
 from .management.commands.import_omron import LABELS
-from .models import COMPONENTS, METRICS, PANEL, ApiToken, ImportRun, Measurement
+from .models import COMPONENTS, METRICS, PANEL, Measurement
+from .queries import (
+    component_prefetch,
+    event_count,
+    event_times,
+    import_runs,
+    metric_bounds,
+    owner_measurements,
+    owner_runs,
+    owner_tokens,
+    panel_rows,
+)
 from .reports import (
     METRIC_LABELS,
     _day_start,
@@ -79,17 +90,9 @@ def _unit(metric: str) -> str:
     return registered.unit if registered else ""
 
 
-def _component_rows(owner) -> Prefetch:
-    return Prefetch(
-        "components",
-        queryset=Measurement.objects.filter(owner=owner),
-        to_attr="event_components",
-    )
-
-
 def _sorted_components(row) -> list[Measurement]:
     return sorted(
-        row.event_components,
+        row.sorted_components,
         key=lambda component: COMPONENT_ORDER.get(component.metric, len(COMPONENT_ORDER)),
     )
 
@@ -174,26 +177,24 @@ def readings(request):
     date_to = _optional_date(request.GET.get("to", ""))
     filtered = bool(selected_metric or query or date_from or date_to)
 
-    stored = Measurement.objects.filter(owner=request.user)
+    stored = owner_measurements(request.user)
     has_data = stored.exists()
     total_readings = stored.exclude(metric=PANEL).count()
-    total_events = stored.filter(parent__isnull=True).values("at").distinct().count()
+    total_events = event_count(request.user)
 
-    rows = stored.filter(parent__isnull=True)
-    if selected_metric:
-        rows = rows.filter(
-            Q(metric=selected_metric) | Q(components__metric=selected_metric)
-        ).distinct()
-    if date_from:
-        rows = rows.filter(at__gte=_day_start(date_from))
-    if date_to:
-        rows = rows.filter(at__lt=_day_start(date_to + timedelta(days=1)))
-    if query:
-        rows = rows.filter(note__icontains=query)
-    times = rows.order_by("-at").values_list("at", flat=True).distinct()
+    rows = panel_rows(
+        request.user,
+        metric=selected_metric,
+        since=_day_start(date_from) if date_from else None,
+        until=_day_start(date_to + timedelta(days=1)) if date_to else None,
+        note=query,
+    )
+    times = event_times(rows)
     page = Paginator(times, PAGE_SIZE).get_page(request.GET.get("page"))
     events = _events(
-        rows.filter(at__in=list(page.object_list)).prefetch_related(_component_rows(request.user))
+        rows.filter(at__in=list(page.object_list)).prefetch_related(
+            component_prefetch(request.user)
+        )
     )
     return render(
         request,
@@ -338,11 +339,7 @@ def _imports_page(request, form, too_large=None):
         form.fields["csv_file"].widget.attrs["aria-describedby"] = (
             "id_csv_file_helptext id_csv_file_error"
         )
-    runs = (
-        ImportRun.objects.filter(owner=request.user)
-        .annotate(rows=Count("measurements"))
-        .order_by("-imported_at", "-id")
-    )
+    runs = import_runs(request.user)
     page = Paginator(runs, IMPORTS_PAGE_SIZE).get_page(request.GET.get("page"))
     return render(
         request,
@@ -539,17 +536,11 @@ def _coverage(owner) -> dict:
             "last": row["last"],
             "gaps": gaps.get(row["metric"], []),
         }
-        for row in Measurement.objects.filter(owner=owner)
-        .values("metric")
-        .annotate(count=Count("id"), first=Min("at"), last=Max("at"))
-        .order_by("metric")
+        for row in metric_bounds(owner)
     ]
     return {
         "readings": sum(row["count"] for row in metrics if row["metric"] != PANEL),
-        "events": Measurement.objects.filter(owner=owner, parent__isnull=True)
-        .values("at")
-        .distinct()
-        .count(),
+        "events": event_count(owner),
         "first": min((row["first"] for row in metrics), default=None),
         "last": max((row["last"] for row in metrics), default=None),
         "metrics": metrics,
@@ -569,7 +560,7 @@ def imports(request):
 @login_required
 @require_POST
 def purge_import_run(request, pk):
-    run = ImportRun.objects.filter(owner=request.user, pk=pk).first()
+    run = owner_runs(request.user).filter(pk=pk).first()
     if run is None:
         messages.error(request, RUN_NOT_FOUND_MESSAGE)
         return redirect("imports")
@@ -611,7 +602,7 @@ class TokenForm(forms.Form):
 
     def clean_name(self):
         name = self.cleaned_data["name"]
-        if self.owner is not None and ApiToken.objects.filter(owner=self.owner, name=name).exists():
+        if self.owner is not None and owner_tokens(self.owner).filter(name=name).exists():
             raise forms.ValidationError("A token with this name already exists.")
         return name
 
@@ -645,7 +636,7 @@ def tokens(request):
         request,
         "records/tokens.html",
         {
-            "tokens": ApiToken.objects.filter(owner=request.user),
+            "tokens": owner_tokens(request.user),
             "form": form,
             "secret": secret,
             "created_name": created_name,
@@ -656,7 +647,7 @@ def tokens(request):
 @login_required
 @require_POST
 def revoke_token(request, pk):
-    token = ApiToken.objects.filter(owner=request.user, pk=pk).first()
+    token = owner_tokens(request.user).filter(pk=pk).first()
     if token is None:
         messages.error(request, "That token was not found.")
         return redirect("tokens")
@@ -672,7 +663,7 @@ def revoke_token(request, pk):
 @login_required
 @require_POST
 def delete_token(request, pk):
-    token = ApiToken.objects.filter(owner=request.user, pk=pk).first()
+    token = owner_tokens(request.user).filter(pk=pk).first()
     if token is None:
         messages.error(request, "That token was not found.")
         return redirect("tokens")

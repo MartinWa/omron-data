@@ -1,9 +1,9 @@
 from datetime import UTC
 
-from django.db.models import Count, F, Max, Min, Prefetch
+from django.db.models import Count, F, Max, Min, Prefetch, Q
 
 from .contract import DEFAULT_LIMIT, ApiError
-from .models import COMPONENTS, METRICS, PANEL, ImportRun, Measurement
+from .models import COMPONENTS, METRICS, PANEL, ApiToken, ImportRun, Measurement
 from .params import build_page, parse_sort
 
 SORT_KEYS = ("at", "metric", "value", "id")
@@ -18,12 +18,62 @@ def optional_timestamp(value):
     return None if value is None else timestamp(value)
 
 
-def _component_prefetch(owner) -> Prefetch:
+def owner_measurements(owner):
+    return Measurement.objects.filter(owner=owner)
+
+
+def owner_tokens(owner):
+    return ApiToken.objects.filter(owner=owner)
+
+
+def component_prefetch(owner) -> Prefetch:
     return Prefetch(
         "components",
-        queryset=Measurement.objects.filter(owner=owner).order_by("id"),
+        queryset=owner_measurements(owner).order_by("id"),
         to_attr="sorted_components",
     )
+
+
+def panel_rows(owner, *, metric="", since=None, until=None, note=""):
+    rows = owner_measurements(owner).filter(parent__isnull=True)
+    if metric:
+        rows = rows.filter(Q(metric=metric) | Q(components__metric=metric)).distinct()
+    if since:
+        rows = rows.filter(at__gte=since)
+    if until:
+        rows = rows.filter(at__lt=until)
+    if note:
+        rows = rows.filter(note__icontains=note)
+    return rows
+
+
+def event_times(rows):
+    return rows.order_by("-at").values_list("at", flat=True).distinct()
+
+
+def event_count(owner) -> int:
+    return owner_measurements(owner).filter(parent__isnull=True).values("at").distinct().count()
+
+
+def metric_bounds(owner):
+    return (
+        owner_measurements(owner)
+        .values("metric")
+        .annotate(count=Count("id"), first=Min("at"), last=Max("at"))
+        .order_by("metric")
+    )
+
+
+def owner_runs(owner):
+    return ImportRun.objects.filter(owner=owner)
+
+
+def import_runs(owner):
+    return owner_runs(owner).annotate(rows=Count("measurements")).order_by("-imported_at", "-id")
+
+
+def newest_runs(owner):
+    return owner_runs(owner).order_by("-imported_at", "-id")
 
 
 def measurement_record(row) -> dict:
@@ -61,7 +111,7 @@ def _filtered(owner, metric, since, until, level):
         )
     if metric is not None and metric not in METRICS:
         raise ApiError(422, "validation_error", f"Unsupported metric: {metric}")
-    rows = Measurement.objects.filter(owner=owner)
+    rows = owner_measurements(owner)
     if metric:
         rows = rows.filter(metric=metric)
     if since:
@@ -91,7 +141,7 @@ def measurement_page(
     key, descending = parse_sort(sort, SORT_KEYS, "-at")
     rows = _filtered(owner, metric, since, until, level)
     if include_components and level != "component":
-        rows = rows.prefetch_related(_component_prefetch(owner))
+        rows = rows.prefetch_related(component_prefetch(owner))
     ordered = rows.order_by(*_order_by(key, descending))
     count = ordered.count()
     items = []
@@ -105,8 +155,9 @@ def measurement_page(
 
 def measurement_detail(owner, measurement_id) -> dict | None:
     row = (
-        Measurement.objects.filter(owner=owner, pk=measurement_id)
-        .prefetch_related(_component_prefetch(owner))
+        owner_measurements(owner)
+        .filter(pk=measurement_id)
+        .prefetch_related(component_prefetch(owner))
         .first()
     )
     if row is None:
@@ -115,12 +166,7 @@ def measurement_detail(owner, measurement_id) -> dict | None:
 
 
 def summary_data(owner) -> list[dict]:
-    rows = (
-        Measurement.objects.filter(owner=owner)
-        .values("metric")
-        .annotate(count=Count("id"), first=Min("at"), last=Max("at"))
-        .order_by("metric")
-    )
+    rows = metric_bounds(owner)
     return [
         {
             "metric": row["metric"],
@@ -158,11 +204,10 @@ def _import_record(run) -> dict:
 
 
 def imports_data(owner, *, limit=DEFAULT_LIMIT, offset=0, request=None) -> dict:
-    runs = ImportRun.objects.filter(owner=owner)
+    runs = newest_runs(owner)
     count = runs.count()
-    bounds = Measurement.objects.filter(owner=owner).aggregate(first=Min("at"), last=Max("at"))
-    newest = runs.order_by("-imported_at", "-id")
-    items = [_import_record(run) for run in newest[offset : offset + limit]]
+    bounds = owner_measurements(owner).aggregate(first=Min("at"), last=Max("at"))
+    items = [_import_record(run) for run in runs[offset : offset + limit]]
     page = build_page(request, items, count, limit, offset)
     page["first_at"] = optional_timestamp(bounds["first"])
     page["last_at"] = optional_timestamp(bounds["last"])

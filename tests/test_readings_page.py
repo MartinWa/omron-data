@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -12,10 +13,14 @@ from django.utils import timezone
 
 from parsing.report import parse_text
 from records.importer import import_readings
-from records.models import METRICS, Measurement
+from records.models import METRICS, PANEL, Measurement
+from records.queries import measurement_page, timestamp
+from records.reports import METRIC_LABELS
 from tests.test_import import report
 
 DETAILS = '<details class="card session" data-print-open>'
+CLOCK = re.compile(r'<time datetime="([^"]+)"')
+CELL = re.compile(r"<td>([^<]+)</td>")
 
 
 def zone() -> ZoneInfo:
@@ -45,6 +50,28 @@ def panels(*days: int) -> list[str]:
 
 def events(content: str) -> list[str]:
     return content.split(DETAILS)[1:]
+
+
+def card_time(card: str) -> str:
+    return timestamp(datetime.fromisoformat(CLOCK.search(card)[1]))
+
+
+def component_ids(owner) -> dict[tuple[str, str], int]:
+    return {
+        (timestamp(at), METRIC_LABELS[metric]): component_id
+        for component_id, metric, at in Measurement.objects.filter(
+            owner=owner, parent__isnull=False
+        ).values_list("id", "metric", "at")
+    }
+
+
+def panel_ids(owner) -> dict[str, int]:
+    return {
+        timestamp(at): panel_id
+        for at, panel_id in Measurement.objects.filter(
+            owner=owner, parent__isnull=True
+        ).values_list("at", "id")
+    }
 
 
 def pager_links(content: str) -> list[str]:
@@ -330,3 +357,39 @@ def test_the_last_row_rule_still_draws_lines_between_single_row_groups():
 
     assert "td," in block
     assert "th {" in block
+
+
+@pytest.mark.django_db
+def test_the_readings_page_renders_the_panels_measurement_page_returns(client):
+    owner = owner_with("alice", *panels(9, 10, 11, 12, 13))
+    client.force_login(owner)
+    window = {"from": "2024-06-10", "to": "2024-06-12"}
+    api = measurement_page(
+        owner,
+        metric=PANEL,
+        level="panel",
+        include_components=True,
+        since=datetime(2024, 6, 10, tzinfo=zone()),
+        until=datetime(2024, 6, 12, 23, 59, tzinfo=zone()),
+    )
+    by_time = panel_ids(owner)
+    components = component_ids(owner)
+    cards = events(client.get(reverse("readings"), {"metric": PANEL, **window}).content.decode())
+
+    assert cards, "the readings page rendered no card in the window"
+    assert len(cards) == len(api["items"])
+    assert all(len(item["components"]) == 3 for item in api["items"])
+    assert [by_time[card_time(card)] for card in cards] == [item["id"] for item in api["items"]]
+    assert [
+        [components[(card_time(card), label)] for label in CELL.findall(card)] for card in cards
+    ] == [[component["id"] for component in item["components"]] for item in api["items"]]
+
+    pulse = events(client.get(reverse("readings"), {"metric": "pulse", **window}).content.decode())
+    carrying = {
+        item["id"]
+        for item in api["items"]
+        if any(component["metric"] == "pulse" for component in item["components"])
+    }
+
+    assert carrying
+    assert carrying == {by_time[card_time(card)] for card in pulse}
