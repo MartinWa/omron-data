@@ -87,7 +87,10 @@ the source no longer marks, or when a `gettext` call takes its message from a va
 would hide the string from the extraction. Adding a translated string means adding its entry to
 the `.po`. The
 suite compiles the catalogue into a temporary directory of its own, so `uv run pytest -q` renders
-Swedish from a clean checkout without a local `.mo`.
+Swedish from a clean checkout without a local `.mo`. `uv run python manage.py check` warns when a
+catalogue has no compiled sibling or when the `.mo` is older than the `.po` it came from, so a
+working copy that forgot the compile says so instead of rendering English under a Swedish
+language header.
 
 ## Commands
 
@@ -548,12 +551,12 @@ but the directory does not hold, and a picture that nothing names.
 | `test_api_contract.py` | The envelope, every parameter guardrail, level and include, paging, `Cache-Control` |
 | `test_shell.py` | The base template, the navigation, the account menu, the theme bootstrap, static assets, formatting filters |
 | `test_i18n.py` | The language cookie in both directions, the English-only admin and API, the number formatting per language, and the machine-readable values that stay unlocalised |
-| `test_translations.py` | Every marked message against the Swedish catalogue in both directions, and that the catalogue is complete and compiles |
+| `test_translations.py` | Every marked message against the Swedish catalogue in both directions, that the catalogue is complete and compiles, and that a missing or stale compiled catalogue is reported |
 | `test_error_pages.py` | The 404 and 500 pages |
 | `test_login.py` | That a fresh login lands on the dashboards, and that a page asked for before signing in is where the login returns |
 | `test_settings.py` | Every setting's parsing and its fail-loud default, the host and origin validator, the middleware order |
-| `test_security_headers.py` | One CSP with a per-request nonce on every page including the API reference and the error pages, and `no-store` on answers that carry data |
-| `test_rate_limiting.py` | The lockout after repeated wrong passwords on the login and the admin login route, and the refusal of the right password while it lasts |
+| `test_security_headers.py` | One CSP with a per-request nonce on every page including the API reference and the error pages, and `no-store` on every HTML page and every answer that carries data |
+| `test_rate_limiting.py` | The lockout after repeated wrong passwords on the login and the admin login route, the refusal of the right password while it lasts, and the lockout page in the shell and in Swedish |
 | `test_compose.py` | What Compose passes to the container and what the overlays add |
 | `test_repo_hygiene.py` | Ignore rules, `.env.example` against the settings module, the Dockerfile, the Compose files, and the private-data scan |
 | `test_parity.py` | The opt-in real-export check above |
