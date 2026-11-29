@@ -152,8 +152,16 @@ def test_the_language_selector_submits_without_a_visible_change_button():
     assert '<select id="language-select" name="language" data-language-select>' in menu
     assert "records/language.js" in base_source()
     assert "submit.hidden = true" in script
-    assert "select.form.requestSubmit();" in script
+    assert "form.requestSubmit();" in script
     assert "api_docs_url" not in script
+
+
+def test_the_language_selector_keeps_the_button_where_request_submit_is_missing():
+    script = static_source("language.js")
+
+    guard = 'if (typeof form.requestSubmit !== "function") return;'
+    assert script.index(guard) < script.index("submit.hidden = true")
+    assert "hint" not in script
 
 
 def test_the_account_menu_falls_back_to_the_header_without_the_popover_api():
