@@ -13,7 +13,9 @@ token. Every page and every endpoint shows one account's rows and never another'
 ## Accounts
 
 Every account is created by an administrator; see [accounts](deployment.md#accounts-and-tokens).
-Log in at `/accounts/login/`; a successful login opens the [dashboards](#the-dashboards-pages).
+Log in at `/accounts/login/`. The [dashboards](#the-dashboards-pages) are the default
+destination, so a plain login opens them; ask for a page before signing in and you land on
+that page instead.
 *Remember me* is ticked by default; clear it and the session ends when the browser closes.
 There is no self-service registration and no password reset by e-mail.
 
@@ -143,9 +145,10 @@ only fill gaps.
 ## The readings page
 
 `/readings/` holds the stored history: one card per event, newest first, 25 events per page.
-The site root redirects here, and a login opens the dashboards instead. The
-line above the list states how much is stored, for example *12 readings in 4 events
-stored for your account*, and adds how many events match the filters when any are set.
+The site root redirects here, and a login lands here when this page is the one you asked
+for; a plain login opens the dashboards, the default destination. The line above the list
+states how much is stored, for example *12 readings in 4 events stored for your account*,
+and adds how many events match the filters when any are set.
 
 ![The readings page: the filter bar, then one card per event with a badge per group](images/readings.png)
 
