@@ -1,6 +1,7 @@
 """Every marked message must exist in the Swedish catalogue, and compile."""
 
 import ast
+import os
 import sys
 from pathlib import Path
 
@@ -8,7 +9,9 @@ import polib
 import pytest
 from django.template import engines
 from django.templatetags.i18n import BlockTranslateNode, TranslateNode
+from django.test import override_settings
 
+from records.checks import compiled_catalogues
 from tools import compile_translations
 from tools.compile_translations import (
     catalogue_paths,
@@ -237,3 +240,42 @@ def test_the_compiler_refuses_to_pass_without_a_catalogue(monkeypatch, tmp_path)
     assert compile_translations.main() == 1
     with pytest.raises(ValueError):
         compile_translations.compile_catalogs(output=tmp_path / "compiled")
+
+
+def catalogue_pair(tmp_path: Path) -> tuple[Path, Path]:
+    source = tmp_path / "sv" / "LC_MESSAGES" / "django.po"
+    source.parent.mkdir(parents=True)
+    source.write_text("", encoding="utf-8")
+    return source, source.with_suffix(".mo")
+
+
+def catalogue_warnings(tmp_path: Path):
+    with override_settings(LOCALE_PATHS=[tmp_path]):
+        return compiled_catalogues(None)
+
+
+def test_a_catalogue_without_a_compiled_mo_warns(tmp_path):
+    catalogue_pair(tmp_path)
+
+    warnings = catalogue_warnings(tmp_path)
+
+    assert [warning.id for warning in warnings] == ["records.W001"]
+    assert "tools/compile_translations.py" in warnings[0].hint
+
+
+def test_a_compiled_mo_beside_its_source_warns_about_nothing(tmp_path):
+    source, compiled = catalogue_pair(tmp_path)
+    compiled.write_bytes(b"")
+    os.utime(compiled, (1_000_000, 1_000_000))
+    os.utime(source, (900_000, 900_000))
+
+    assert catalogue_warnings(tmp_path) == []
+
+
+def test_a_compiled_mo_older_than_its_source_warns(tmp_path):
+    source, compiled = catalogue_pair(tmp_path)
+    compiled.write_bytes(b"")
+    os.utime(compiled, (900_000, 900_000))
+    os.utime(source, (1_000_000, 1_000_000))
+
+    assert [warning.id for warning in catalogue_warnings(tmp_path)] == ["records.W001"]
