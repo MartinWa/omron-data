@@ -55,7 +55,7 @@ The reports turn the same rows into numbers you can compare: KPIs and extremes o
 overview, then a page per section with a chart and the readings behind it —
 [the reports pages](docs/usage.md#the-reports-pages).
 
-![The reports overview: six KPI cards, the range chips, three section cards and the extremes list](docs/images/reports.png)
+![The reports overview: six KPI cards, the range chips, four section cards and the extremes list](docs/images/reports.png)
 
 Each section opens its own report: a chart over the range you pick, the dashed weekly
 average drawn through it, a reference domain where the metric has one, and the readings in a

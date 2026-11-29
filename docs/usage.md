@@ -216,14 +216,14 @@ opens every card, and prints on a white sheet even in the dark theme.
 
 ## The reports pages
 
-`/reports/` turns the stored history into six KPI cards, three section cards that
+`/reports/` turns the stored history into six KPI cards, four section cards that
 summarise and link to the dedicated pages, and a list of extremes. Every number on every
 page comes from the stored rows, so a reading you have not imported cannot appear in a
 chart. The line under the heading states the window, how many readings it holds, how long
 ago the newest of them was taken (*last reading today*, or *last reading N days ago*) and
 when the last import ran.
 
-![The reports overview: the range chips, the six KPI cards, the three section cards and the extremes list](images/reports.png)
+![The reports overview: the range chips, the six KPI cards, the four section cards and the extremes list](images/reports.png)
 
 Every chart element carries its numbers as a hover title — each line names its series,
 each dot its reading with date, time and value, each bar its bucket and its count — and a
