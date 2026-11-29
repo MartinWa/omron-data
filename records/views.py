@@ -41,10 +41,10 @@ from .queries import (
 from .reports import (
     METRIC_LABELS,
     _day_start,
-    build_dashboard_consistency,
-    build_dashboard_weight,
-    build_dashboards,
-    build_metric_dashboard,
+    build_metric_report,
+    build_report_consistency,
+    build_report_weight,
+    build_reports,
 )
 from .templatetags.formatting import num
 from .tokens import issue
@@ -266,41 +266,39 @@ def readings(request):
 
 
 @login_required
-def dashboards(request):
+def reports(request):
     return render(
         request,
-        "records/dashboards.html",
-        build_dashboards(request.user, request.GET, timezone.localdate()),
+        "records/reports.html",
+        build_reports(request.user, request.GET, timezone.localdate()),
     )
 
 
 @login_required
-def dashboard_weight(request):
+def report_weight(request):
     return render(
         request,
-        "records/dashboard_weight.html",
-        build_dashboard_weight(request.user, request.GET, timezone.localdate()),
+        "records/report_weight.html",
+        build_report_weight(request.user, request.GET, timezone.localdate()),
     )
 
 
 @login_required
-def dashboard_consistency(request):
+def report_consistency(request):
     return render(
         request,
-        "records/dashboard_consistency.html",
-        build_dashboard_consistency(request.user, request.GET, timezone.localdate()),
+        "records/report_consistency.html",
+        build_report_consistency(request.user, request.GET, timezone.localdate()),
     )
 
 
 @login_required
-def dashboard_metric(request, metric):
-    context = build_metric_dashboard(request.user, metric, request.GET, timezone.localdate())
+def report_metric(request, metric):
+    context = build_metric_report(request.user, metric, request.GET, timezone.localdate())
     if context is None:
         raise Http404(UNKNOWN_METRIC_MESSAGE)
     template = (
-        "records/dashboard_blood_pressure.html"
-        if metric == PANEL
-        else "records/dashboard_metric.html"
+        "records/report_blood_pressure.html" if metric == PANEL else "records/report_metric.html"
     )
     return render(request, template, context)
 

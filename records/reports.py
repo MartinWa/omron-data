@@ -586,7 +586,7 @@ def metric_lede(period, readings_total: int, unit: str) -> str:
     return gettext("%(period)s · %(readings)s") % {"period": period, "readings": readings}
 
 
-def dashboards_lede(context, *, last_reading=False, last_import=False) -> str:
+def reports_lede(context, *, last_reading=False, last_import=False) -> str:
     lede = gettext("%(period)s · %(readings)s") % {
         "period": context["period_label"],
         "readings": counts_phrase("reading", context["readings_total"]),
@@ -621,7 +621,7 @@ def _date_param(params, key):
         return None
 
 
-def parse_dashboard_params(params):
+def parse_report_params(params):
     return {
         "range": _param(params, "range", RANGE_KEYS, DEFAULT_RANGE),
         "metric": _param(params, "metric", COMPOSITION_METRICS, DEFAULT_COMPOSITION),
@@ -1821,7 +1821,7 @@ def _extremes_card(series, resolved):
                 "low": _extreme(min(points, key=lambda point: (point["value"], point["at"])), unit),
                 "latest": _extreme(points[-1], unit),
                 "url": filtered_url(
-                    reverse("dashboard_metric", kwargs={"metric": code}),
+                    reverse("report_metric", kwargs={"metric": code}),
                     _range_query(resolved["key"], resolved["start"], resolved["end"]),
                 ),
             }
@@ -1829,23 +1829,23 @@ def _extremes_card(series, resolved):
     return items
 
 
-DASHBOARD_NAV_ITEMS = (
-    ("overview", gettext_lazy("Overview"), "dashboards"),
-    ("blood_pressure", METRIC_LABELS["blood_pressure"], "dashboard_metric"),
-    ("weight", gettext_lazy("Weight & composition"), "dashboard_weight"),
-    ("consistency", gettext_lazy("Consistency"), "dashboard_consistency"),
+REPORT_NAV_ITEMS = (
+    ("overview", gettext_lazy("Overview"), "reports"),
+    ("blood_pressure", METRIC_LABELS["blood_pressure"], "report_metric"),
+    ("weight", gettext_lazy("Weight & composition"), "report_weight"),
+    ("consistency", gettext_lazy("Consistency"), "report_consistency"),
 )
 
 
-def _dashboard_nav(parsed, active):
+def _report_nav(parsed, active):
     query = {
         **_range_query(parsed["range"], parsed["from"], parsed["to"]),
         "metric": parsed["metric"],
     }
     items = []
-    for key, label, name in DASHBOARD_NAV_ITEMS:
-        if name == "dashboard_metric":
-            path = reverse("dashboard_metric", kwargs={"metric": PANEL})
+    for key, label, name in REPORT_NAV_ITEMS:
+        if name == "report_metric":
+            path = reverse("report_metric", kwargs={"metric": PANEL})
         else:
             path = reverse(name)
         items.append(
@@ -1873,8 +1873,8 @@ def _toolbar_dates(resolved, today):
     return start.isoformat(), end.isoformat()
 
 
-def _dashboard_scaffold(owner, params, today, active):
-    parsed = parse_dashboard_params(params)
+def _report_scaffold(owner, params, today, active):
+    parsed = parse_report_params(params)
     earliest = _first_date(owner)
     resolved = (
         resolve_range(parsed["range"], today, earliest, parsed["from"], parsed["to"])
@@ -1892,9 +1892,9 @@ def _dashboard_scaffold(owner, params, today, active):
         "custom_to": custom_to,
         "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
         "metric_options": _composition_options(parsed["metric"]),
-        "dashboard_nav": _dashboard_nav(parsed, active),
-        "dashboards_url": filtered_url(
-            reverse("dashboards"),
+        "report_nav": _report_nav(parsed, active),
+        "reports_url": filtered_url(
+            reverse("reports"),
             {
                 **_range_query(parsed["range"], parsed["from"], parsed["to"]),
                 "metric": parsed["metric"],
@@ -1935,7 +1935,7 @@ def _latest_window_pair(series, start, end):
 
 
 def _section_cards(context, pair, weight_text):
-    nav = {item["key"]: item for item in context["dashboard_nav"]}
+    nav = {item["key"]: item for item in context["report_nav"]}
     kpis = {card["key"]: card for card in context["kpis"]}
     if pair is not None:
         category = _bp_category(*pair)
@@ -1997,12 +1997,12 @@ def _section_cards(context, pair, weight_text):
     ]
 
 
-def build_dashboards(owner, params, today):
-    context, parsed, resolved, series = _dashboard_scaffold(owner, params, today, "overview")
+def build_reports(owner, params, today):
+    context, parsed, resolved, series = _report_scaffold(owner, params, today, "overview")
     if resolved is None:
         return context
     context["kpis"] = _kpi_cards(owner, series, resolved, context["last_import"])
-    context["lede"] = dashboards_lede(context, last_reading=True, last_import=True)
+    context["lede"] = reports_lede(context, last_reading=True, last_import=True)
     if context["range_empty"]:
         return context
     start = resolved["start"]
@@ -2020,13 +2020,13 @@ def build_dashboards(owner, params, today):
     return context
 
 
-def build_dashboard_weight(owner, params, today):
-    context, parsed, resolved, series = _dashboard_scaffold(owner, params, today, "weight")
+def build_report_weight(owner, params, today):
+    context, parsed, resolved, series = _report_scaffold(owner, params, today, "weight")
     if resolved is None:
         return context
     context.update(
         {
-            "lede": dashboards_lede(context, last_reading=True),
+            "lede": reports_lede(context, last_reading=True),
             "weight": _weight_card(series, resolved),
             "composition": _composition_card(series, parsed["metric"], resolved),
         }
@@ -2034,13 +2034,13 @@ def build_dashboard_weight(owner, params, today):
     return context
 
 
-def build_dashboard_consistency(owner, params, today):
-    context, parsed, resolved, series = _dashboard_scaffold(owner, params, today, "consistency")
+def build_report_consistency(owner, params, today):
+    context, parsed, resolved, series = _report_scaffold(owner, params, today, "consistency")
     if resolved is None:
         return context
     context.update(
         {
-            "lede": dashboards_lede(context, last_reading=True),
+            "lede": reports_lede(context, last_reading=True),
             "consistency": _consistency_card(series, resolved),
             "weekly": _weekly_card(series, resolved, today),
             "weekday": _weekday_card(series, resolved),
@@ -2049,8 +2049,8 @@ def build_dashboard_consistency(owner, params, today):
     return context
 
 
-def _build_panel_dashboard(owner, params, today):
-    context, parsed, resolved, series = _dashboard_scaffold(owner, params, today, "blood_pressure")
+def _build_panel_report(owner, params, today):
+    context, parsed, resolved, series = _report_scaffold(owner, params, today, "blood_pressure")
     context.update(
         {
             "metric": PANEL,
@@ -2073,12 +2073,12 @@ def _build_panel_dashboard(owner, params, today):
     return context
 
 
-def build_metric_dashboard(owner, metric, params, today):
+def build_metric_report(owner, metric, params, today):
     if metric not in METRICS:
         return None
     if metric == PANEL:
-        return _build_panel_dashboard(owner, params, today)
-    parsed = parse_dashboard_params(params)
+        return _build_panel_report(owner, params, today)
+    parsed = parse_report_params(params)
     earliest = _first_date(owner)
     resolved = resolve_range(parsed["range"], today, earliest, parsed["from"], parsed["to"])
     start = resolved["start"]
@@ -2175,13 +2175,13 @@ def build_metric_dashboard(owner, metric, params, today):
         "custom_to": custom_to,
         "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
         "metric_options": _composition_options(parsed["metric"]),
-        "dashboard_nav": _dashboard_nav(parsed, _nav_active_for_metric(metric)),
+        "report_nav": _report_nav(parsed, _nav_active_for_metric(metric)),
         "range": resolved,
         "period_label": resolved["label"],
         "lede": metric_lede(resolved["label"], len(points), unit),
         "today": today,
-        "dashboards_url": filtered_url(
-            reverse("dashboards"),
+        "reports_url": filtered_url(
+            reverse("reports"),
             {
                 **_range_query(parsed["range"], parsed["from"], parsed["to"]),
                 "metric": parsed["metric"],

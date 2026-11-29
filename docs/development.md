@@ -193,8 +193,8 @@ page computes a coordinate, and no template does arithmetic.
   lone dot still renders (a zero-point line is the only one skipped, so an empty series
   never reaches the legend).
   Both take an optional keyword `height=None`: the default frame is a 720 × 240 viewBox
-  (`CHART_HEIGHT`) with three labelled y ticks, and the dashboard card builders pass
-  `height=TALL_CHART_HEIGHT` (380) so every chart on a dedicated dashboards page renders a
+  (`CHART_HEIGHT`) with three labelled y ticks, and the report card builders pass
+  `height=TALL_CHART_HEIGHT` (380) so every chart on a dedicated reports page renders a
   720 × 380 viewBox — except the readings-per-weekday chart, which keeps the default frame —
   and the returned `height` is the value actually used, and the SVG scales
   responsively (`width: 100%; height: auto`, so no CSS caps it).
@@ -212,7 +212,7 @@ page computes a coordinate, and no template does arithmetic.
   the chart ticks, KPI texts, deltas and table cells all go through it. Anything a browser or a
   script reads back stays unlocalised — SVG coordinates keep `width="9.25"` and the upload card
   keeps `data-max-bytes="..."`, so a Swedish page never renders a decimal comma where a number
-  is a number. Table cells and API responses keep ISO dates; the short dates in dashboard and
+  is a number. Table cells and API responses keep ISO dates; the short dates in report and
   chart copy take their month and weekday names from the catalogue.
 - **Domains.** A bar chart keeps a zero baseline, because every bar left on the page is a
   count and a bar is a magnitude from zero. A line chart derives its domain from the data —
@@ -285,7 +285,7 @@ page computes a coordinate, and no template does arithmetic.
 - The SVG carries `role="img"`, a non-empty `aria-label` and a `<title>` per bar, line, dot
   and mark, so a screen reader and a printed page get the numbers even without hover. Each
   SVG also ends with a hidden `.chart-tip` group (a rect and a text); `records/chart-tips.js`,
-  loaded via `{% block scripts %}` on all five dashboard templates, listens for
+  loaded via `{% block scripts %}` on all five report templates, listens for
   `mouseover`/`focusin` on `.chart-dot`, `.chart-bar` and `.chart-line`, shows the tip above the
   shape with its child `<title>` text clamped inside the viewBox (flipping below near the top),
   and hides it again on `mouseout`/`focusout` — the native `<title>` stays as the fallback. The
@@ -326,7 +326,7 @@ page computes a coordinate, and no template does arithmetic.
   "Readings per month", and an `aggregate_note` sits under the chart.
   `_day_start` converts local midnight to UTC itself and clamps to `datetime.min` UTC on
   overflow, so a `date.min` bound can never raise while preparing a query. Drill-down charts
-  (`build_metric_dashboard`) draw a dot per point (`dots_all`) with a per-point `<title>`, so
+  (`build_metric_report`) draw a dot per point (`dots_all`) with a per-point `<title>`, so
   every chart's tab stop is useful. When the combined composition table is capped, the notice
   links both metrics' readings views (`/readings/?metric=…&from=…&to=…`) instead of one
   combined link.
@@ -338,8 +338,8 @@ page computes a coordinate, and no template does arithmetic.
   `series-2 avg` 7-day-average line
   and return the card's `chart` dict plus its `rows` for the table behind *Show the numbers*,
   capped at `CARD_ROW_LIMIT` most recent rows with a `rows_total` and a `rows_url` for the
-  full list. `_dashboard_scaffold(owner, params, today, active)` builds the shared page
-  context — `parse_dashboard_params` reads `range`, `metric` and the ISO dates `from`/`to`
+  full list. `_report_scaffold(owner, params, today, active)` builds the shared page
+  context — `parse_report_params` reads `range`, `metric` and the ISO dates `from`/`to`
   (invalid ones become `None`); `resolve_range` resolves them: `custom` uses `from`/`to` as
   the window, clamps the end to today, falls back to `DEFAULT_RANGE` when they are missing,
   invalid or reversed, and gives the KPI delta the equal-length window immediately before
@@ -349,7 +349,7 @@ page computes a coordinate, and no template does arithmetic.
   1-day custom range compares disjoint days; `RANGE_DAYS` drives the day-based keys and
   `RANGE_VERSUS` words the KPI "previous …" comparisons; the range options (`RANGE_KEYS`, `7d` first, `custom` last) come
   with `custom_from`/`custom_to`/`query_metric` for the shared toolbar partial
-  (`templates/partials/dashboard_toolbar.html`, included by all five dashboard templates:
+  (`templates/partials/report_toolbar.html`, included by all five report templates:
   the range pills, where Custom is a `popovertarget` button that opens the
   `custom-range-popover` popover — a GET form with the hidden `range=custom` (plus `metric`
   when the query carries one), the two date inputs and the Apply button laid out in one row —
@@ -371,21 +371,21 @@ page computes a coordinate, and no template does arithmetic.
   composition switcher (`COMPOSITION_SWITCHER`: one *Body fat & muscle* pill for the
   `COMBINED_COMPOSITION` pair, marked current for either of its two `?metric=` values, plus
   the three single-metric pills), the
-  `dashboard_nav` sub-navigation (whose links keep `range` and
+  `report_nav` sub-navigation (whose links keep `range` and
   `metric` — and, for a custom range, `from`/`to` — via `filtered_url` and `_range_query`),
-  the back link and the window bookkeeping. Each of the five dashboard templates loads
+  the back link and the window bookkeeping. Each of the five report templates loads
   `records/print.js` and `records/scroll.js` in its `{% block scripts %}`; `scroll.js` stores
   `window.scrollY` under `omron-scroll:<pathname>` in `sessionStorage` when a link to the same
   path is clicked and restores it on `DOMContentLoaded`/`pageshow`, so switching range pills
   or composition pills does not jump back to the top — and
-  `build_dashboards(owner, params, today)` (overview: KPIs, section summary cards,
-  extremes), `build_dashboard_weight(...)` (weight + composition cards),
-  `build_dashboard_consistency(...)` (heatmap + weekly + weekday cards) and
-  `build_metric_dashboard(owner, metric, params, today)` (drill-down; `metric == PANEL` is
+  `build_reports(owner, params, today)` (overview: KPIs, section summary cards,
+  extremes), `build_report_weight(...)` (weight + composition cards),
+  `build_report_consistency(...)` (heatmap + weekly + weekday cards) and
+  `build_metric_report(owner, metric, params, today)` (drill-down; `metric == PANEL` is
   special-cased to the blood-pressure panel page, and `body_weight` gets a second,
   `series-2 avg` 7-day-average line with a legend and an `average` column) assemble the whole
   page context without a request object, so a page test and a shell check can call them
-  directly. The overview's `build_dashboards` stays light: it computes only the KPI cards, the
+  directly. The overview's `build_reports` stays light: it computes only the KPI cards, the
   section summary cards (from the in-window latest BP pair and latest weight) and the extremes
   list — no chart dicts. `last_reading_days` is measured against the real `today`, not the
   range end, so a historical custom range reports the true age. The readings view reuses the
@@ -394,12 +394,13 @@ page computes a coordinate, and no template does arithmetic.
   `links`/`rows_url` point at `/readings/?metric=…&from=…&to=…` — the paginated readings view
   filtered to the metric and the resolved window — not the 500-row-capped drill-down.
 
-`tests/test_reports.py` renders the partial with `render_to_string` and asserts the key set,
+`tests/test_reports.py` — the chart-geometry tests, not the page tests below — renders the
+partial with `render_to_string` and asserts the key set,
 the finite coordinates, the domain rules (a 131–132 kg series stays inside 126–136, a flat
 series keeps its height, a single point still draws a dot, a high point gets a data-only
 axis, gap splitting, per-point dot tones), the custom-range parsing and resolution (valid,
 clamped, reversed and invalid `from`/`to`), and that no `nan`, `inf` or
-`None` reaches the markup. `tests/test_dashboards.py` covers the pages: the sub-navigation
+`None` reaches the markup. `tests/test_report_pages.py` covers the pages: the sub-navigation
 and its active item on every page, the range chips, their default and the Custom button with
 its popover date form on all five pages, the six KPI numbers
 and their units, the blood-pressure page with its two panels, category-coloured dots, the
@@ -409,7 +410,7 @@ line and column, the composition card with its combined body-fat and skeletal-mu
 and its per-series 7-day average lines (or one other metric at a time, with its own average
 line) and its domain, the hover `<title>`s on every dot, line and bar plus one tab stop per
 chart with arrow-key point navigation, the scroll and chart-tip scripts loaded on all five
-dashboard pages, the table
+report pages, the table
 caps, the full-width heatmap card with its thinned week headings and the side-by-side
 weekly and weekday bar cards on the consistency page (also for a custom
 window), the heatmap reshaping with the selected range, the heatmap's hidden summary, the rolling average starting at the first reading day, a single-point line
@@ -517,13 +518,13 @@ twice that for the pixels, then scale back down:
 | File | Page |
 | --- | --- |
 | `readings.png` | `/readings/`, the first screen |
-| `dashboards.png` | `/dashboards/?range=custom&from=2025-11-25&to=2026-11-25`, the whole page |
-| `blood-pressure.png` | `/dashboards/blood_pressure/?range=custom&from=2025-11-25&to=2026-11-25`, the chart card |
+| `reports.png` | `/reports/?range=custom&from=2025-11-25&to=2026-11-25`, the whole page |
+| `blood-pressure.png` | `/reports/blood_pressure/?range=custom&from=2025-11-25&to=2026-11-25`, the chart card |
 | `import-preview.png` | `/imports/` with the held-back report chosen, then the preview |
 | `tokens.png` | `/tokens/` |
 | `api-docs.png` | `/api/v1/docs` |
 
-Name both window ends rather than asking for *1 year*: the reports end on 25 November 2026, so a
+Name both window ends rather than asking for *1 year*: the imported windows end on 25 November 2026, so a
 relative range would show less data every month and nothing at all a year after capture.
 
 The two wordmarks are the header brand on the login page, rendered at a font size of 48 pixels
@@ -546,7 +547,7 @@ but the directory does not hold, and a picture that nothing names.
 | `test_ledger.py` | The import ledger and what the command line reports per file and in total |
 | `test_readings_page.py` | The readings page: filters, event grouping, badges, paging, the empty states |
 | `test_reports.py` | Chart geometry and the SVG partial |
-| `test_dashboards.py` | The dashboards pages: sub-navigation, range chips, KPIs, the section pages, the blood-pressure page, the weight drill-down, the heatmap, print |
+| `test_report_pages.py` | The reports pages: sub-navigation, range chips, KPIs, the section pages, the blood-pressure page, the weight drill-down, the heatmap, print |
 | `test_tokens_page.py` | Creating, revoking, expiring and deleting a token, and what is stored |
 | `test_admin.py` | The read-only admin for measurements, runs and tokens |
 | `test_api_auth.py` | Bearer tokens, revoked and expired tokens, deactivated owners, shared prefixes |
@@ -555,7 +556,7 @@ but the directory does not hold, and a picture that nothing names.
 | `test_i18n.py` | The language cookie in both directions, the English-only admin and API, the number formatting per language, and the machine-readable values that stay unlocalised |
 | `test_translations.py` | Every marked message against the Swedish catalogue in both directions, that the catalogue is complete and compiles, and that a missing or stale compiled catalogue is reported |
 | `test_error_pages.py` | The 404 and 500 pages |
-| `test_login.py` | That a fresh login lands on the dashboards, and that a page asked for before signing in is where the login returns |
+| `test_login.py` | That a fresh login lands on the report overview, and that a page asked for before signing in is where the login returns |
 | `test_settings.py` | Every setting's parsing and its fail-loud default, the host and origin validator, the middleware order |
 | `test_security_headers.py` | One CSP with a per-request nonce on every page including the API reference and the error pages, and `no-store` on every HTML page and every answer that carries data |
 | `test_rate_limiting.py` | The lockout after repeated wrong passwords on the login and the admin login route, the refusal of the right password while it lasts, and the lockout page in the shell and in Swedish |

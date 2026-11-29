@@ -1,7 +1,7 @@
 {% load i18n %}
-<nav class="dashboard-nav" aria-label="{% translate 'Dashboards' %}">
-  <span class="segmented" role="group" aria-label="{% translate 'Dashboard sections' %}">
-    {% for item in dashboard_nav %}
+<nav class="report-nav" aria-label="{% translate 'Reports' %}">
+  <span class="segmented" role="group" aria-label="{% translate 'Report sections' %}">
+    {% for item in report_nav %}
     <a class="segmented-item{% if item.current %} is-current{% endif %}" href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a>
     {% endfor %}
   </span>

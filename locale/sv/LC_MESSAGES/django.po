@@ -325,11 +325,11 @@ msgstr "Daglig vikt och 7-dagarsmedel från %(period)s"
 msgid "Dark theme"
 msgstr "Mörkt tema"
 
-msgid "Dashboard sections"
-msgstr "Instrumentpanelsavsnitt"
+msgid "Report sections"
+msgstr "Rapportavsnitt"
 
-msgid "Dashboards"
-msgstr "Instrumentpaneler"
+msgid "Reports"
+msgstr "Rapporter"
 
 msgid "Date"
 msgstr "Datum"

@@ -18,7 +18,7 @@ private SQLite database you run yourself, a server-rendered web UI and a read-on
 Your readings live in the OMRON connect app, and the app is the only way to get them out: it
 has no API, and it exports a date range at a time as a CSV report. This service imports those
 reports, merges them into one history per person, and reads that history back — readings,
-dashboards, imports and tokens over the pages it serves, and the same data over a
+report pages, imports and tokens over the pages it serves, and the same data over a
 token-authenticated API. The database stays yours: one file on one host, no account anywhere
 else, and each person's history is their own.
 
@@ -26,13 +26,14 @@ else, and each person's history is their own.
   nothing loaded from a CDN
 - Merge, never replace: each export is a window, so imports add to the history and skip
   what is already stored
-- Dashboards over the stored history, each section on its own page behind a sub-navigation:
+- Reports over the stored history, each section on its own page behind a sub-navigation:
   overview with KPIs and extremes, blood pressure (with AHA-category coloured dots), weight &
   composition, and consistency, plus a drill-down per metric — drawn as inline SVG in either
   theme, with a title on every line, dot and bar that a pointer shows on hover and the arrow
   keys reach from the chart itself, printable, and each chart carries its numbers in a table
 - English and Swedish interface, chosen in the account menu and kept in a cookie: display
-  numbers and the month names in dashboard and chart copy follow the language, table dates
+  numbers and the month names in the report pages' copy and in chart copy follow the language,
+  table dates
   stay ISO, and the admin and the API stay English
 - Read-only, versioned, owner-scoped API with a contract envelope on every response, where
   a blood-pressure reading is a panel with systolic, diastolic and pulse components,
@@ -50,18 +51,18 @@ was taken as — [the readings page](docs/usage.md#the-readings-page).
 
 ![The readings page: the filter bar, then one card per event with a badge per group](docs/images/readings.png)
 
-The dashboards turn the same rows into numbers you can compare: KPIs and extremes on the
+The reports turn the same rows into numbers you can compare: KPIs and extremes on the
 overview, then a page per section with a chart and the readings behind it —
-[the dashboards pages](docs/usage.md#the-dashboards-pages).
+[the reports pages](docs/usage.md#the-reports-pages).
 
-![The dashboards overview: six KPI cards, the range chips, three section cards and the extremes list](docs/images/dashboards.png)
+![The reports overview: six KPI cards, the range chips, three section cards and the extremes list](docs/images/reports.png)
 
-Each section opens its own dashboard: a chart over the range you pick, the dashed weekly
+Each section opens its own report: a chart over the range you pick, the dashed weekly
 average drawn through it, a reference domain where the metric has one, and the readings in a
-table under the chart — [blood pressure](docs/usage.md#the-dashboards-pages),
+table under the chart — [blood pressure](docs/usage.md#the-reports-pages),
 [weight and composition](docs/usage.md#composition-display-domains) and consistency.
 
-![The blood-pressure dashboard: the systolic and diastolic chart, its two legend rows, the dashed averages and the AHA category of each dot](docs/images/blood-pressure.png)
+![The blood-pressure report: the systolic and diastolic chart, its two legend rows, the dashed averages and the AHA category of each dot](docs/images/blood-pressure.png)
 
 Importing is always two steps: preview the file, then confirm to write — [import a
 window](docs/usage.md#import-a-window).

@@ -44,7 +44,7 @@ def base_source() -> str:
 def account_menu_source() -> str:
     source = base_source()
     start = source.index('<div id="account-menu"')
-    end = source.index("</p>", source.index('<p class="account-meta">'))
+    end = source.index("</div>", source.index('<form class="logout"'))
     return source[start:end]
 
 
@@ -140,8 +140,20 @@ def test_the_account_menu_holds_tokens_the_api_reference_and_a_post_logout():
     assert "{% csrf_token %}" in menu
     assert "{% url 'admin:index' %}" in menu
     assert "{% if user.is_staff %}" in menu
-    assert "<span>omron-data {{ app_version }}</span>" in menu
-    assert '<a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>' in menu
+    assert "account-meta" not in menu
+    assert "app_version" not in menu
+    assert "app_repository_url" not in menu
+
+
+def test_the_language_selector_submits_without_a_visible_change_button():
+    menu = account_menu_source()
+    script = static_source("language.js")
+
+    assert '<select id="language-select" name="language" data-language-select>' in menu
+    assert "records/language.js" in base_source()
+    assert "submit.hidden = true" in script
+    assert "select.form.requestSubmit();" in script
+    assert "api_docs_url" not in script
 
 
 def test_the_account_menu_falls_back_to_the_header_without_the_popover_api():
@@ -229,6 +241,27 @@ def test_the_footer_keeps_only_the_version_and_the_repository_link():
     assert "footer-links" not in footer
 
 
+def test_the_footer_puts_the_version_and_the_repository_link_on_the_right():
+    css = APP_CSS.read_text(encoding="utf-8")
+
+    inner = css_block(css, ".footer-inner {")
+    assert "justify-content: flex-end;" in inner
+    assert "space-between" not in inner
+    assert ".account-meta" not in css
+
+
+def test_the_log_out_row_right_aligns_its_label():
+    css = APP_CSS.read_text(encoding="utf-8")
+
+    logout = css_block(css, ".account-menu .logout .btn {")
+    assert "width: 100%;" in logout
+    assert "justify-content: flex-end;" in logout
+    assert "padding: 0.45rem 0.6rem;" in logout
+    assert "font-size: 0.9rem;" in logout
+    assert "line-height: 1.5;" in logout
+    assert "color: var(--text);" in logout
+
+
 @pytest.mark.django_db
 def test_the_admin_link_is_offered_to_staff_only(client):
     assert reverse("admin:index") not in client.get(reverse("login")).content.decode()
@@ -257,29 +290,29 @@ def test_logging_out_stays_a_csrf_protected_post(client):
     assert client.get(reverse("logout")).status_code == 405
 
 
-def test_the_site_nav_covers_every_dashboards_route_in_the_base_template():
+def test_the_site_nav_covers_every_reports_route_in_the_base_template():
     anchor = re.search(
-        r"""<a href="\{% url 'dashboards' %\}"(.*?)>\{% translate "Dashboards" %\}</a>""",
+        r"""<a href="\{% url 'reports' %\}"(.*?)>\{% translate "Reports" %\}</a>""",
         base_source(),
         re.S,
     )
 
     assert anchor
-    for name in ("dashboards", "dashboard_metric", "dashboard_weight", "dashboard_consistency"):
+    for name in ("reports", "report_metric", "report_weight", "report_consistency"):
         assert f"url_name == '{name}'" in anchor.group(1)
 
 
 @pytest.mark.django_db
-def test_the_site_nav_marks_dashboards_active_on_the_dedicated_pages(client):
+def test_the_site_nav_marks_reports_active_on_the_dedicated_pages(client):
     visitor = get_user_model().objects.create_user(username="navdash")
     client.force_login(visitor)
 
-    for name in ("dashboards", "dashboard_weight", "dashboard_consistency"):
+    for name in ("reports", "report_weight", "report_consistency"):
         body = client.get(reverse(name)).content.decode()
         marked = re.findall(
             r'<a href="([^"]+)" class="active" aria-current="page">([^<]+)</a>', body
         )
-        assert marked == [("/dashboards/", "Dashboards")], name
+        assert marked == [("/reports/", "Reports")], name
 
 
 def _hex_luminance(value: str) -> float:

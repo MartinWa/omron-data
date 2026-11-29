@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load assets formatting i18n %}
-{% block title %}{% translate "Blood pressure" %} — {% translate "Dashboards" %} — omron-data{% endblock %}
+{% block title %}{% translate "Blood pressure" %} — {% translate "Reports" %} — omron-data{% endblock %}
 {% block scripts %}
 <script src="{% asset 'records/print.js' %}" defer></script>
 <script src="{% asset 'records/scroll.js' %}" defer></script>
@@ -8,7 +8,7 @@
 {% endblock %}
 {% block content %}
 <div class="page-head report-head">
-  <p class="report-back"><a href="{{ dashboards_url }}">← {% translate "Dashboards" %}</a></p>
+  <p class="report-back"><a href="{{ reports_url }}">← {% translate "Reports" %}</a></p>
   <h1>{% translate "Blood pressure" %}</h1>
   {% if has_data %}
   <p class="lede">{{ lede }}</p>
@@ -16,7 +16,7 @@
   <p class="lede">{% translate "Systolic, diastolic and pulse from your imported readings." %}</p>
   {% endif %}
 </div>
-{% include "partials/dashboard_nav.html" %}
+{% include "partials/report_nav.html" %}
 
 {% if not has_data %}
 <div class="empty">
@@ -27,7 +27,7 @@
 </div>
 {% else %}
 
-{% include "partials/dashboard_toolbar.html" %}
+{% include "partials/report_toolbar.html" %}
 
 {% if range_empty %}
 <div class="notice report-notice">

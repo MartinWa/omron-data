@@ -35,7 +35,7 @@
       {% if user.is_authenticated %}
       <nav class="site-nav" aria-label="{% translate 'Main' %}">
         <a href="{% url 'readings' %}"{% if request.resolver_match.url_name == 'readings' %} class="active" aria-current="page"{% endif %}>{% translate "Readings" %}</a>
-        <a href="{% url 'dashboards' %}"{% if request.resolver_match.url_name == 'dashboards' or request.resolver_match.url_name == 'dashboard_metric' or request.resolver_match.url_name == 'dashboard_weight' or request.resolver_match.url_name == 'dashboard_consistency' %} class="active" aria-current="page"{% endif %}>{% translate "Dashboards" %}</a>
+        <a href="{% url 'reports' %}"{% if request.resolver_match.url_name == 'reports' or request.resolver_match.url_name == 'report_metric' or request.resolver_match.url_name == 'report_weight' or request.resolver_match.url_name == 'report_consistency' %} class="active" aria-current="page"{% endif %}>{% translate "Reports" %}</a>
         <a href="{% url 'imports' %}"{% if request.resolver_match.url_name == 'imports' or request.resolver_match.url_name == 'import_preview' %} class="active" aria-current="page"{% endif %}>{% translate "Imports" %}</a>
       </nav>
       {% endif %}
@@ -62,7 +62,7 @@
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
             <label class="language-label" for="language-select">{% translate "Language" %}</label>
-            <select id="language-select" name="language">
+            <select id="language-select" name="language" data-language-select>
               {% for code, name in LANGUAGES %}<option value="{{ code }}" lang="{{ code }}"{% if code == LANGUAGE_CODE %} selected{% endif %}>{{ name }}</option>{% endfor %}
             </select>
             <button class="btn btn-ghost btn-sm" type="submit">{% translate "Change" %}</button>
@@ -72,10 +72,6 @@
             {% csrf_token %}
             <button class="btn btn-ghost btn-sm" type="submit">{% translate "Log out" %}</button>
           </form>
-          <p class="account-meta">
-            <span>omron-data {{ app_version }}</span>
-            <a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>
-          </p>
         </div>
         {% endif %}
       </div>
@@ -104,6 +100,7 @@
     </div>
   </footer>
   {% block scripts %}{% endblock %}
+  <script src="{% asset 'records/language.js' %}" defer></script>
   <script src="{% asset 'records/theme.js' %}" defer></script>
 </body>
 </html>

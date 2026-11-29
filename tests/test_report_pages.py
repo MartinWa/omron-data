@@ -31,10 +31,10 @@ from records.reports import (
     _history,
     _rolling_average,
     _tick_bucket_label,
-    build_dashboard_consistency,
-    build_dashboard_weight,
-    build_dashboards,
-    build_metric_dashboard,
+    build_metric_report,
+    build_report_consistency,
+    build_report_weight,
+    build_reports,
 )
 
 SPAN = 60
@@ -119,7 +119,7 @@ def pinned_today(monkeypatch):
 
 @pytest.fixture
 def owner(db):
-    user = get_user_model().objects.create_user(username="dashboards")
+    user = get_user_model().objects.create_user(username="reports")
     history(user, timezone.localdate())
     return user
 
@@ -175,61 +175,61 @@ def centre(bar) -> float:
 
 
 def bp_url() -> str:
-    return reverse("dashboard_metric", kwargs={"metric": PANEL})
+    return reverse("report_metric", kwargs={"metric": PANEL})
 
 
 def chart_pages() -> list[str]:
     return [
-        reverse("dashboard_weight"),
-        reverse("dashboard_consistency"),
+        reverse("report_weight"),
+        reverse("report_consistency"),
         bp_url(),
-        reverse("dashboard_metric", kwargs={"metric": "body_weight"}),
+        reverse("report_metric", kwargs={"metric": "body_weight"}),
     ]
 
 
 @pytest.mark.django_db
 def test_the_first_visit_sends_anonymous_visitors_to_the_login_page(client):
-    response = client.get(reverse("dashboards"))
+    response = client.get(reverse("reports"))
 
     assert response.status_code == 302
     assert reverse("login") in response.url
 
 
-def test_the_nav_marks_dashboards_active_on_every_dashboard_page(signed_in):
+def test_the_nav_marks_reports_active_on_every_report_page(signed_in):
     pages = [
-        reverse("dashboards"),
-        reverse("dashboard_weight"),
-        reverse("dashboard_consistency"),
+        reverse("reports"),
+        reverse("report_weight"),
+        reverse("report_consistency"),
         bp_url(),
-        reverse("dashboard_metric", kwargs={"metric": "body_weight"}),
-        reverse("dashboard_metric", kwargs={"metric": "pulse"}),
+        reverse("report_metric", kwargs={"metric": "body_weight"}),
+        reverse("report_metric", kwargs={"metric": "pulse"}),
     ]
     for page in pages:
         body = content_of(signed_in.get(page))
-        assert 'href="/dashboards/" class="active" aria-current="page"' in body
+        assert 'href="/reports/" class="active" aria-current="page"' in body
 
-    body = content_of(signed_in.get(reverse("dashboards")))
+    body = content_of(signed_in.get(reverse("reports")))
     assert body.count('aria-current="page"') == 2
-    drill = content_of(signed_in.get(reverse("dashboard_metric", kwargs={"metric": "pulse"})))
+    drill = content_of(signed_in.get(reverse("report_metric", kwargs={"metric": "pulse"})))
     assert drill.count('aria-current="page"') == 1
 
 
 def test_the_sub_nav_lists_the_sections_and_marks_the_active_one(signed_in):
     cases = [
-        (reverse("dashboards"), "Overview"),
+        (reverse("reports"), "Overview"),
         (bp_url(), "Blood pressure"),
-        (reverse("dashboard_weight"), "Weight &amp; composition"),
-        (reverse("dashboard_consistency"), "Consistency"),
-        (reverse("dashboard_metric", kwargs={"metric": "body_weight"}), "Weight &amp; composition"),
+        (reverse("report_weight"), "Weight &amp; composition"),
+        (reverse("report_consistency"), "Consistency"),
+        (reverse("report_metric", kwargs={"metric": "body_weight"}), "Weight &amp; composition"),
         (
-            reverse("dashboard_metric", kwargs={"metric": "body_fat_pct"}),
+            reverse("report_metric", kwargs={"metric": "body_fat_pct"}),
             "Weight &amp; composition",
         ),
-        (reverse("dashboard_metric", kwargs={"metric": "pulse"}), None),
+        (reverse("report_metric", kwargs={"metric": "pulse"}), None),
     ]
     for page, active in cases:
         body = content_of(signed_in.get(page, {"range": "90d", "metric": "impedance"}))
-        nav = body.split('aria-label="Dashboard sections">', 1)[1].split("</nav>", 1)[0]
+        nav = body.split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
         for label in ("Overview", "Blood pressure", "Weight &amp; composition", "Consistency"):
             assert f">{label}</a>" in nav
         marked = re.findall(
@@ -247,7 +247,7 @@ def test_the_sub_nav_lists_the_sections_and_marks_the_active_one(signed_in):
 
 
 def test_the_dedicated_paths_beat_the_metric_slug(signed_in):
-    for name in ("dashboard_weight", "dashboard_consistency"):
+    for name in ("report_weight", "report_consistency"):
         response = signed_in.get(reverse(name))
 
         assert response.status_code == 200
@@ -255,7 +255,7 @@ def test_the_dedicated_paths_beat_the_metric_slug(signed_in):
 
 
 def test_the_new_pages_return_200_with_their_cards(signed_in):
-    weight = signed_in.get(reverse("dashboard_weight"), {"range": "90d"})
+    weight = signed_in.get(reverse("report_weight"), {"range": "90d"})
     weight_body = content_of(weight)
     assert weight.status_code == 200
     assert weight.context["weight"]["has_points"] is True
@@ -265,7 +265,7 @@ def test_the_new_pages_return_200_with_their_cards(signed_in):
     assert "Line: 7-day rolling average." in weight_body
     assert 'class="heatmap-grid"' not in weight_body
 
-    consistency = signed_in.get(reverse("dashboard_consistency"), {"range": "90d"})
+    consistency = signed_in.get(reverse("report_consistency"), {"range": "90d"})
     consistency_body = content_of(consistency)
     assert consistency.status_code == 200
     assert consistency.context["consistency"]["has_heatmap"] is True
@@ -277,7 +277,7 @@ def test_the_new_pages_return_200_with_their_cards(signed_in):
 
 
 def test_the_weight_page_stacks_its_two_cards_full_width_like_the_blood_pressure_page(signed_in):
-    body = content_of(signed_in.get(reverse("dashboard_weight"), {"range": "90d"}))
+    body = content_of(signed_in.get(reverse("report_weight"), {"range": "90d"}))
 
     assert 'class="report-grid"' not in body
     assert body.count('class="card report-card"') == 2
@@ -342,19 +342,19 @@ def test_the_blood_pressure_page_shows_the_notice_when_the_range_has_none(client
 
 
 def test_the_overview_keeps_the_kpis_and_links_the_three_section_pages(signed_in):
-    response = signed_in.get(reverse("dashboards"))
+    response = signed_in.get(reverse("reports"))
     body = content_of(response)
 
     assert response.status_code == 200
     assert response.context["has_data"] is True
     assert 'class="stat-grid report-kpis"' in body
     assert "Extremes" in body
-    assert 'class="dashboard-nav"' in body
+    assert 'class="report-nav"' in body
     for label in ("Blood pressure", "Weight &amp; composition", "Consistency"):
         assert label in body
-    assert 'href="/dashboards/blood_pressure/?range=30d&amp;metric=body_fat_pct"' in body
-    assert 'href="/dashboards/weight/?range=30d&amp;metric=body_fat_pct"' in body
-    assert 'href="/dashboards/consistency/?range=30d&amp;metric=body_fat_pct"' in body
+    assert 'href="/reports/blood_pressure/?range=30d&amp;metric=body_fat_pct"' in body
+    assert 'href="/reports/weight/?range=30d&amp;metric=body_fat_pct"' in body
+    assert 'href="/reports/consistency/?range=30d&amp;metric=body_fat_pct"' in body
     assert body.count('class="chart chart-') == 0
     assert 'class="heatmap-grid"' not in body
     sections = response.context["sections"]
@@ -366,7 +366,7 @@ def test_the_overview_keeps_the_kpis_and_links_the_three_section_pages(signed_in
 
 
 def test_the_default_range_is_thirty_days(signed_in):
-    context = signed_in.get(reverse("dashboards")).context
+    context = signed_in.get(reverse("reports")).context
 
     assert context["range_key"] == "30d"
     assert context["range"]["start"] == timezone.localdate() - timedelta(days=29)
@@ -376,7 +376,7 @@ def test_the_default_range_is_thirty_days(signed_in):
 
 @pytest.mark.parametrize("key", RANGE_KEYS)
 def test_each_range_key_renders_and_marks_the_current_option(signed_in, key):
-    response = signed_in.get(reverse("dashboards"), {"range": key})
+    response = signed_in.get(reverse("reports"), {"range": key})
     body = content_of(response)
     options = group(body, "Date range")
 
@@ -399,7 +399,7 @@ def test_each_range_key_renders_and_marks_the_current_option(signed_in, key):
 
 
 def test_an_unknown_range_key_falls_back_to_the_default(signed_in):
-    response = signed_in.get(reverse("dashboards"), {"range": "forever"})
+    response = signed_in.get(reverse("reports"), {"range": "forever"})
 
     assert response.status_code == 200
     assert response.context["range_key"] == "30d"
@@ -417,10 +417,10 @@ def _custom(from_day, to_day):
     return {"range": "custom", "from": from_day.isoformat(), "to": to_day.isoformat()}
 
 
-def test_the_custom_button_and_popover_are_on_every_dashboard_page(signed_in):
+def test_the_custom_button_and_popover_are_on_every_report_page(signed_in):
     today = timezone.localdate()
     params = custom_params(today)
-    for page in [reverse("dashboards"), *chart_pages()]:
+    for page in [reverse("reports"), *chart_pages()]:
         response = signed_in.get(page, params)
         body = content_of(response)
 
@@ -453,7 +453,7 @@ def test_the_custom_button_and_popover_are_on_every_dashboard_page(signed_in):
 
 def test_submitting_the_popover_form_applies_the_chosen_window(signed_in):
     today = timezone.localdate()
-    page = signed_in.get(reverse("dashboards"), {"range": "90d"})
+    page = signed_in.get(reverse("reports"), {"range": "90d"})
     popover = content_of(page).split('id="custom-range-popover"', 1)[1].split("</form>", 1)[0]
     fields = dict(re.findall(r'name="([^"]+)" value="([^"]*)"', popover))
     assert fields["range"] == "custom"
@@ -461,7 +461,7 @@ def test_submitting_the_popover_form_applies_the_chosen_window(signed_in):
     date_to = today - timedelta(days=6)
     fields.update({"from": date_from.isoformat(), "to": date_to.isoformat()})
 
-    response = signed_in.get(reverse("dashboards"), fields)
+    response = signed_in.get(reverse("reports"), fields)
 
     assert response.status_code == 200
     assert response.context["range_key"] == "custom"
@@ -472,17 +472,17 @@ def test_submitting_the_popover_form_applies_the_chosen_window(signed_in):
 
 def test_the_custom_form_keeps_the_metric_param_only_when_present(signed_in):
     body = content_of(
-        signed_in.get(reverse("dashboard_weight"), {"range": "30d", "metric": "impedance"})
+        signed_in.get(reverse("report_weight"), {"range": "30d", "metric": "impedance"})
     )
     form = body.split('id="custom-range-popover"', 1)[1].split("</form>", 1)[0]
     assert '<input type="hidden" name="metric" value="impedance">' in form
 
-    body = content_of(signed_in.get(reverse("dashboards"), {"range": "30d"}))
+    body = content_of(signed_in.get(reverse("reports"), {"range": "30d"}))
     form = body.split('id="custom-range-popover"', 1)[1].split("</form>", 1)[0]
     assert 'name="metric"' not in form
 
     drill = content_of(
-        signed_in.get(reverse("dashboard_metric", kwargs={"metric": "pulse"}), {"range": "90d"})
+        signed_in.get(reverse("report_metric", kwargs={"metric": "pulse"}), {"range": "90d"})
     )
     form = drill.split('id="custom-range-popover"', 1)[1].split("</form>", 1)[0]
     assert 'name="metric"' not in form
@@ -492,7 +492,7 @@ def test_the_popover_dates_default_to_the_current_window_when_switching_from_ano
     signed_in,
 ):
     today = timezone.localdate()
-    body = content_of(signed_in.get(reverse("dashboards"), {"range": "90d"}))
+    body = content_of(signed_in.get(reverse("reports"), {"range": "90d"}))
     popover = body.split('id="custom-range-popover"', 1)[1].split("</form>", 1)[0]
 
     assert (
@@ -504,7 +504,7 @@ def test_the_popover_dates_default_to_the_current_window_when_switching_from_ano
 
 def test_the_other_pills_drop_from_and_to(signed_in):
     today = timezone.localdate()
-    body = content_of(signed_in.get(reverse("dashboards"), custom_params(today)))
+    body = content_of(signed_in.get(reverse("reports"), custom_params(today)))
     options = group(body, "Date range")
 
     assert re.search(
@@ -524,7 +524,7 @@ def test_the_custom_range_resolves_on_the_page_and_names_the_previous_period(sig
     today = timezone.localdate()
     date_from = today - timedelta(days=13)
     date_to = today - timedelta(days=4)
-    response = signed_in.get(reverse("dashboards"), custom_params(today))
+    response = signed_in.get(reverse("reports"), custom_params(today))
     context = response.context
 
     assert context["range_key"] == "custom"
@@ -546,7 +546,7 @@ def test_a_custom_end_in_the_future_is_clamped_to_today(signed_in):
         "from": (today - timedelta(days=9)).isoformat(),
         "to": (today + timedelta(days=30)).isoformat(),
     }
-    response = signed_in.get(reverse("dashboards"), params)
+    response = signed_in.get(reverse("reports"), params)
 
     assert response.context["range"]["key"] == "custom"
     assert response.context["range"]["end"] == today
@@ -572,7 +572,7 @@ def test_a_broken_custom_range_falls_back_to_the_default_window(signed_in):
         },
     ]
     for params in cases:
-        response = signed_in.get(reverse("dashboards"), params)
+        response = signed_in.get(reverse("reports"), params)
 
         assert response.context["range_key"] == "custom", params
         assert response.context["range"]["key"] == "30d", params
@@ -584,7 +584,7 @@ def test_the_consistency_cards_work_for_a_custom_window(signed_in):
     today = timezone.localdate()
     date_from = today - timedelta(days=40)
     response = signed_in.get(
-        reverse("dashboard_consistency"),
+        reverse("report_consistency"),
         {"range": "custom", "from": date_from.isoformat(), "to": today.isoformat()},
     )
     body = content_of(response)
@@ -612,7 +612,7 @@ def test_a_custom_range_across_a_year_boundary_labels_january_ticks_with_the_yea
             note="",
         )
 
-    across = build_dashboard_weight(
+    across = build_report_weight(
         user, {"range": "custom", "from": "2025-12-20", "to": "2026-01-10"}, date(2026, 1, 10)
     )
     labels = [label["label"] for label in across["weight"]["chart"]["xlabels"]]
@@ -623,7 +623,7 @@ def test_a_custom_range_across_a_year_boundary_labels_january_ticks_with_the_yea
 
 
 def test_the_last_seven_days_chip_is_offered_first_and_custom_last(signed_in):
-    body = content_of(signed_in.get(reverse("dashboards")))
+    body = content_of(signed_in.get(reverse("reports")))
     options_group = group(body, "Date range")
     options = re.findall(r'href="\?range=([^"&]+)[^"]*"[^>]*>([^<]+)</a>', options_group)
 
@@ -635,7 +635,7 @@ def test_the_last_seven_days_chip_is_offered_first_and_custom_last(signed_in):
         options_group,
     )
 
-    response = signed_in.get(reverse("dashboards"), {"range": "7d"})
+    response = signed_in.get(reverse("reports"), {"range": "7d"})
     today = timezone.localdate()
 
     assert response.status_code == 200
@@ -656,13 +656,13 @@ def test_the_dedicated_pages_render_the_taller_chart_frame(signed_in):
         assert 'viewBox="0 0 720 380"' in body
         assert 'viewBox="0 0 720 240"' not in body
 
-    overview = content_of(signed_in.get(reverse("dashboards")))
+    overview = content_of(signed_in.get(reverse("reports")))
     assert 'class="chart chart-' not in overview
 
 
 def test_range_and_metric_links_preserve_each_other(signed_in):
     body = content_of(
-        signed_in.get(reverse("dashboard_weight"), {"range": "1y", "metric": "impedance"})
+        signed_in.get(reverse("report_weight"), {"range": "1y", "metric": "impedance"})
     )
 
     range_links = links_with(group(body, "Date range"), "range")
@@ -709,7 +709,7 @@ def test_an_empty_range_shows_the_notice_without_a_traceback(client, db):
     )
     client.force_login(user)
 
-    response = client.get(reverse("dashboards"), {"range": "30d"})
+    response = client.get(reverse("reports"), {"range": "30d"})
     body = content_of(response)
 
     assert response.status_code == 200
@@ -723,7 +723,7 @@ def test_an_empty_database_shows_the_import_call_to_action(client, db):
     user = get_user_model().objects.create_user(username="nothing")
     client.force_login(user)
 
-    body = content_of(client.get(reverse("dashboards")))
+    body = content_of(client.get(reverse("reports")))
 
     assert "No readings yet." in body
     assert 'href="/imports/"' in body
@@ -756,7 +756,7 @@ def range_params(today):
 
 def test_no_chart_attribute_carries_nan_inf_or_none(signed_in):
     today = timezone.localdate()
-    for page in [reverse("dashboards"), *chart_pages()]:
+    for page in [reverse("reports"), *chart_pages()]:
         for params in range_params(today):
             body = content_of(signed_in.get(page, params))
             for match in COORDINATES.finditer(body):
@@ -778,7 +778,7 @@ def test_every_chart_coordinate_is_numeric(signed_in):
 
 
 def test_heatmap_cells_are_whole_weeks_of_the_resolved_range(signed_in):
-    response = signed_in.get(reverse("dashboard_consistency"), {"range": "all"})
+    response = signed_in.get(reverse("report_consistency"), {"range": "all"})
     body = content_of(response)
     grid = heatmap_grid(body)
     weeks = response.context["consistency"]["weeks"]
@@ -794,7 +794,7 @@ def test_heatmap_cells_are_whole_weeks_of_the_resolved_range(signed_in):
 def test_the_heatmap_follows_the_resolved_range(signed_in):
     today = timezone.localdate()
 
-    week = signed_in.get(reverse("dashboard_consistency"), {"range": "7d"})
+    week = signed_in.get(reverse("report_consistency"), {"range": "7d"})
     consistency = week.context["consistency"]
     assert 1 <= len(consistency["weeks"]) <= 2
     assert consistency["window_label"] == week.context["range"]["label"]
@@ -806,13 +806,13 @@ def test_the_heatmap_follows_the_resolved_range(signed_in):
     body = content_of(week)
     assert f"{consistency['window_label']} · {consistency['days']} days with readings" in body
 
-    month = signed_in.get(reverse("dashboard_consistency"), {"range": "30d"})
+    month = signed_in.get(reverse("report_consistency"), {"range": "30d"})
     consistency = month.context["consistency"]
     assert 4 <= len(consistency["weeks"]) <= 6
     assert consistency["window_label"] == month.context["range"]["label"]
     assert consistency["readings"] == month.context["readings_total"]
 
-    everything = signed_in.get(reverse("dashboard_consistency"), {"range": "all"})
+    everything = signed_in.get(reverse("report_consistency"), {"range": "all"})
     consistency = everything.context["consistency"]
     assert consistency["window_label"] == everything.context["range"]["label"]
     assert consistency["days"] == SPAN // STEP
@@ -833,14 +833,14 @@ def test_the_heatmap_week_headings_never_collide_on_small_grids(signed_in):
         assert labeled == list(range(0, len(weeks), step))
         return weeks, labeled
 
-    week = signed_in.get(reverse("dashboard_consistency"), {"range": "7d"})
+    week = signed_in.get(reverse("report_consistency"), {"range": "7d"})
     weeks, labeled = labeled_columns(week)
     assert 1 <= len(weeks) <= 2
     if len(weeks) == 2:
         assert labeled == [0]
     assert all(later - earlier >= 2 for earlier, later in zip(labeled, labeled[1:], strict=False))
 
-    month = signed_in.get(reverse("dashboard_consistency"), {"range": "30d"})
+    month = signed_in.get(reverse("report_consistency"), {"range": "30d"})
     weeks, labeled = labeled_columns(month)
     assert 4 <= len(weeks) <= 6
     assert all(later - earlier >= 2 for earlier, later in zip(labeled, labeled[1:], strict=False))
@@ -848,7 +848,7 @@ def test_the_heatmap_week_headings_never_collide_on_small_grids(signed_in):
 
 def test_the_heatmap_grid_wraps_each_week_in_a_stretchable_column(signed_in):
     for params in ({"range": "30d"}, {"range": "all"}):
-        response = signed_in.get(reverse("dashboard_consistency"), params)
+        response = signed_in.get(reverse("report_consistency"), params)
         body = content_of(response)
         weeks = response.context["consistency"]["weeks"]
 
@@ -870,7 +870,7 @@ def test_the_pulse_axis_uses_integer_ticks(signed_in):
 
 
 def test_the_custom_button_carries_aria_expanded(signed_in):
-    body = content_of(signed_in.get(reverse("dashboards")))
+    body = content_of(signed_in.get(reverse("reports")))
 
     assert (
         '<button type="button" popovertarget="custom-range-popover" aria-expanded="false" '
@@ -881,7 +881,7 @@ def test_the_custom_button_carries_aria_expanded(signed_in):
 def test_only_the_current_week_bar_is_shaded(signed_in):
     today = timezone.localdate()
 
-    week = signed_in.get(reverse("dashboard_consistency"), {"range": "7d"})
+    week = signed_in.get(reverse("report_consistency"), {"range": "7d"})
     bars = week.context["weekly"]["chart"]["bars"]
     assert bars
     assert [bar["partial"] for bar in bars[:-1]] == [False] * (len(bars) - 1)
@@ -892,7 +892,7 @@ def test_only_the_current_week_bar_is_shaded(signed_in):
     assert "Shaded bar: the current week, still in progress." in weekly_section
 
     past = signed_in.get(
-        reverse("dashboard_consistency"),
+        reverse("report_consistency"),
         {
             "range": "custom",
             "from": (today - timedelta(days=40)).isoformat(),
@@ -906,7 +906,7 @@ def test_only_the_current_week_bar_is_shaded(signed_in):
     past_section = content_of(past).split("Readings per week<", 1)[1].split("</section>", 1)[0]
     assert "bar-partial" not in past_section
 
-    month = signed_in.get(reverse("dashboard_consistency"), {"range": "30d"})
+    month = signed_in.get(reverse("report_consistency"), {"range": "30d"})
     bars = month.context["weekly"]["chart"]["bars"]
     assert [bar["partial"] for bar in bars[:-1]] == [False] * (len(bars) - 1)
     assert bars[-1]["partial"] is True
@@ -916,7 +916,7 @@ def test_a_week_that_ends_today_is_complete_rather_than_in_progress(signed_in, m
     sunday = date(2026, 3, 22)
     monkeypatch.setattr(timezone, "localdate", lambda: sunday)
 
-    response = signed_in.get(reverse("dashboard_consistency"), {"range": "7d"})
+    response = signed_in.get(reverse("report_consistency"), {"range": "7d"})
     bars = response.context["weekly"]["chart"]["bars"]
 
     assert bars[-1]["in_progress"] is False
@@ -937,7 +937,7 @@ def test_an_in_progress_week_without_readings_claims_no_shaded_bar(client, db):
         )
     client.force_login(user)
 
-    response = client.get(reverse("dashboard_consistency"), {"range": "30d"})
+    response = client.get(reverse("report_consistency"), {"range": "30d"})
     weekly = response.context["weekly"]
     bars = weekly["chart"]["bars"]
 
@@ -948,7 +948,7 @@ def test_an_in_progress_week_without_readings_claims_no_shaded_bar(client, db):
 
 
 def test_the_heatmap_card_is_full_width_with_thinned_week_headings_above_the_grid(signed_in):
-    response = signed_in.get(reverse("dashboard_consistency"), {"range": "all"})
+    response = signed_in.get(reverse("report_consistency"), {"range": "all"})
     body = content_of(response)
     weeks = response.context["consistency"]["weeks"]
 
@@ -974,7 +974,7 @@ def test_the_heatmap_card_is_full_width_with_thinned_week_headings_above_the_gri
 
 
 def test_the_weekly_and_weekday_cards_sit_side_by_side_in_one_grid(signed_in):
-    body = content_of(signed_in.get(reverse("dashboard_consistency"), {"range": "30d"}))
+    body = content_of(signed_in.get(reverse("report_consistency"), {"range": "30d"}))
     grid = body.split('<div class="report-grid">', 1)[1]
 
     assert "Readings per week" in grid
@@ -984,7 +984,7 @@ def test_the_weekly_and_weekday_cards_sit_side_by_side_in_one_grid(signed_in):
 
 
 def test_the_readings_per_weekday_card_charts_mon_to_sun_counts(signed_in, owner):
-    response = signed_in.get(reverse("dashboard_consistency"), {"range": "30d"})
+    response = signed_in.get(reverse("report_consistency"), {"range": "30d"})
     weekday = response.context["weekday"]
     resolved = response.context["range"]
     body = content_of(response)
@@ -1019,7 +1019,7 @@ def test_the_readings_per_weekday_card_charts_mon_to_sun_counts(signed_in, owner
 
 
 def test_the_heatmap_table_fallback_holds_the_same_counts(signed_in):
-    body = content_of(signed_in.get(reverse("dashboard_consistency")))
+    body = content_of(signed_in.get(reverse("report_consistency")))
     grid = heatmap_grid(body)
     titles = re.findall(r'title="[^"]*: (\d+) reading', grid)
     cells_with_readings = len(re.findall(r"heat-cell level-[123]", grid))
@@ -1046,7 +1046,7 @@ def test_series_colours_come_only_from_css_classes(signed_in):
 
 def test_the_rendered_pages_carry_no_raw_floats(signed_in):
     today = timezone.localdate()
-    for page in [reverse("dashboards"), *chart_pages()]:
+    for page in [reverse("reports"), *chart_pages()]:
         for params in range_params(today):
             body = content_of(signed_in.get(page, params))
 
@@ -1054,7 +1054,7 @@ def test_the_rendered_pages_carry_no_raw_floats(signed_in):
 
 
 def test_every_kpi_delta_pairs_an_arrow_with_hidden_words(signed_in):
-    body = content_of(signed_in.get(reverse("dashboards")))
+    body = content_of(signed_in.get(reverse("reports")))
     blocks = delta_blocks(body)
 
     assert len(blocks) >= 3
@@ -1066,7 +1066,7 @@ def test_every_kpi_delta_pairs_an_arrow_with_hidden_words(signed_in):
 
 
 def test_the_kpis_cover_the_six_numbers_the_page_promises(signed_in):
-    context = signed_in.get(reverse("dashboards")).context
+    context = signed_in.get(reverse("reports")).context
 
     assert [card["key"] for card in context["kpis"]] == [
         "blood-pressure",
@@ -1085,7 +1085,7 @@ def test_the_kpis_cover_the_six_numbers_the_page_promises(signed_in):
         "Readings",
         "Last import",
     ]
-    assert "Readings in range" not in content_of(signed_in.get(reverse("dashboards")))
+    assert "Readings in range" not in content_of(signed_in.get(reverse("reports")))
 
 
 def test_the_blood_pressure_card_draws_two_panels_with_coloured_dots_and_a_category(signed_in):
@@ -1276,7 +1276,7 @@ def test_the_latest_reading_pair_is_classified_into_an_aha_category():
 
 
 def test_the_weight_card_draws_daily_points_a_seven_day_average_and_a_latest_dot(signed_in):
-    response = signed_in.get(reverse("dashboard_weight"), {"range": "90d"})
+    response = signed_in.get(reverse("report_weight"), {"range": "90d"})
     body = content_of(response)
     weight = response.context["weight"]
 
@@ -1306,7 +1306,7 @@ def test_the_seven_day_average_starts_at_the_first_reading(client, db):
     weigh_ins(user, today, list(range(6)))
     client.force_login(user)
 
-    weight = client.get(reverse("dashboard_weight"), {"range": "all"}).context["weight"]
+    weight = client.get(reverse("report_weight"), {"range": "all"}).context["weight"]
     assert [line["label"] for line in weight["chart"]["lines"]] == ["Daily weight", "7-day average"]
     average_line = weight["chart"]["lines"][1]
     assert len(average_line["segments"]) == 1
@@ -1314,7 +1314,7 @@ def test_the_seven_day_average_starts_at_the_first_reading(client, db):
     assert all(row["average"] == "72.0 kg" for row in weight["rows"])
 
     weigh_ins(user, today, [6])
-    weight = client.get(reverse("dashboard_weight"), {"range": "all"}).context["weight"]
+    weight = client.get(reverse("report_weight"), {"range": "all"}).context["weight"]
     assert [line["label"] for line in weight["chart"]["lines"]] == ["Daily weight", "7-day average"]
     average_line = weight["chart"]["lines"][1]
     assert len(average_line["segments"][0].split()) == 7
@@ -1322,7 +1322,7 @@ def test_the_seven_day_average_starts_at_the_first_reading(client, db):
 
 
 def test_the_weight_page_shows_the_average_caption_whenever_the_average_line_is_drawn(signed_in):
-    response = signed_in.get(reverse("dashboard_weight"), {"range": "7d"})
+    response = signed_in.get(reverse("report_weight"), {"range": "7d"})
     weight = response.context["weight"]
     assert weight["has_average"] is True
     assert [line["label"] for line in weight["chart"]["lines"]] == ["Daily weight", "7-day average"]
@@ -1336,7 +1336,7 @@ def test_the_weight_page_shows_the_average_caption_whenever_the_average_line_is_
     )
 
     drill = signed_in.get(
-        reverse("dashboard_metric", kwargs={"metric": "body_weight"}), {"range": "7d"}
+        reverse("report_metric", kwargs={"metric": "body_weight"}), {"range": "7d"}
     )
     assert [(item["label"], item["class"]) for item in drill.context["legend"]] == [
         ("Daily weight", "series-1"),
@@ -1344,7 +1344,7 @@ def test_the_weight_page_shows_the_average_caption_whenever_the_average_line_is_
     ]
     assert "Line: 7-day rolling average." not in content_of(drill)
 
-    response = signed_in.get(reverse("dashboard_weight"), {"range": "30d"})
+    response = signed_in.get(reverse("report_weight"), {"range": "30d"})
     weight = response.context["weight"]
     assert weight["has_average"] is True
     assert [line["label"] for line in weight["chart"]["lines"]] == ["Daily weight", "7-day average"]
@@ -1387,7 +1387,7 @@ def test_the_seven_day_window_arithmetic_crosses_a_month_boundary():
 def test_the_heatmap_caps_its_columns_for_a_huge_custom_range(signed_in):
     today = timezone.localdate()
     response = signed_in.get(
-        reverse("dashboard_consistency"),
+        reverse("report_consistency"),
         {
             "range": "custom",
             "from": (today - timedelta(days=800)).isoformat(),
@@ -1401,7 +1401,7 @@ def test_the_heatmap_caps_its_columns_for_a_huge_custom_range(signed_in):
     assert 372 <= consistency["clamped_days"] <= 378
     assert f"capped to the most recent {consistency['clamped_days']} days" in content_of(response)
 
-    normal = signed_in.get(reverse("dashboard_consistency"), {"range": "all"})
+    normal = signed_in.get(reverse("report_consistency"), {"range": "all"})
     assert normal.context["consistency"]["clamped"] is False
     assert "capped to the most recent" not in content_of(normal)
 
@@ -1422,7 +1422,7 @@ def test_the_seven_day_kpi_lookbacks_are_clamped_to_their_own_periods(client, db
 
     day = today - timedelta(days=5)
     response = client.get(
-        reverse("dashboards"), {"range": "custom", "from": day.isoformat(), "to": day.isoformat()}
+        reverse("reports"), {"range": "custom", "from": day.isoformat(), "to": day.isoformat()}
     )
     seven = {card["key"]: card for card in response.context["kpis"]}["seven-day"]
 
@@ -1433,7 +1433,7 @@ def test_the_seven_day_kpi_lookbacks_are_clamped_to_their_own_periods(client, db
 
 def test_the_metric_drill_down_renders_a_dot_per_point_and_a_tab_stop(signed_in):
     response = signed_in.get(
-        reverse("dashboard_metric", kwargs={"metric": "visceral_fat"}), {"range": "30d"}
+        reverse("report_metric", kwargs={"metric": "visceral_fat"}), {"range": "30d"}
     )
     chart = response.context["chart"]
     body = content_of(response)
@@ -1456,7 +1456,7 @@ def test_the_day_start_bound_never_raises_for_date_min(owner):
 def test_the_reading_age_uses_the_real_today_not_the_range_end(signed_in):
     today = timezone.localdate()
     response = signed_in.get(
-        reverse("dashboard_weight"),
+        reverse("report_weight"),
         {
             "range": "custom",
             "from": (today - timedelta(days=40)).isoformat(),
@@ -1473,7 +1473,7 @@ def test_a_single_weigh_in_still_renders_a_dot_and_a_row(client, db):
     weigh_ins(user, timezone.localdate(), [0])
     client.force_login(user)
 
-    response = client.get(reverse("dashboard_weight"), {"range": "all"})
+    response = client.get(reverse("report_weight"), {"range": "all"})
     weight = response.context["weight"]
     body = content_of(response)
 
@@ -1496,7 +1496,7 @@ def test_weigh_ins_more_than_a_week_apart_break_the_line_into_segments(client, d
     weigh_ins(user, today, [0, 8, 16, 24, 32, 40, 48])
     client.force_login(user)
 
-    weight = client.get(reverse("dashboard_weight"), {"range": "all"}).context["weight"]
+    weight = client.get(reverse("report_weight"), {"range": "all"}).context["weight"]
     line = weight["chart"]["lines"][0]
 
     assert len(line["segments"]) == 7
@@ -1510,7 +1510,7 @@ def test_the_weight_table_caps_at_two_hundred_rows_with_a_note_and_a_link(client
     weigh_ins(user, today, list(range(CARD_ROW_LIMIT + 50)))
     client.force_login(user)
 
-    response = client.get(reverse("dashboard_weight"), {"range": "all"})
+    response = client.get(reverse("report_weight"), {"range": "all"})
     weight = response.context["weight"]
     body = content_of(response)
 
@@ -1523,7 +1523,7 @@ def test_the_weight_table_caps_at_two_hundred_rows_with_a_note_and_a_link(client
 
 def test_the_metric_switch_draws_the_combined_chart_for_the_two_percentages(signed_in):
     for metric in ("body_fat_pct", "skeletal_muscle_pct"):
-        response = signed_in.get(reverse("dashboard_weight"), {"metric": metric})
+        response = signed_in.get(reverse("report_weight"), {"metric": metric})
         composition = response.context["composition"]
 
         assert composition["metric"] == metric
@@ -1555,7 +1555,7 @@ def test_the_metric_switch_draws_the_combined_chart_for_the_two_percentages(sign
         ]
         assert [link["url"] for link in composition["links"]] == expected
 
-    body = content_of(signed_in.get(reverse("dashboard_weight")))
+    body = content_of(signed_in.get(reverse("report_weight")))
     section = body.split("Body composition", 1)[1].split("</section>", 1)[0]
     assert section.count("<polyline") == 4
     assert 'class="chart-line series-1"' in section
@@ -1574,7 +1574,7 @@ def test_the_metric_switch_draws_the_combined_chart_for_the_two_percentages(sign
 
 
 def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_in):
-    body = content_of(signed_in.get(reverse("dashboard_weight")))
+    body = content_of(signed_in.get(reverse("report_weight")))
     switcher = group(body, "Body composition metric")
     pills = re.findall(r'<a class="segmented-item[^"]*" href="([^"]+)"[^>]*>([^<]+)</a>', switcher)
 
@@ -1587,7 +1587,7 @@ def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_
     assert "skeletal_muscle_pct" not in switcher
 
     for metric in ("body_fat_pct", "skeletal_muscle_pct"):
-        response = signed_in.get(reverse("dashboard_weight"), {"metric": metric})
+        response = signed_in.get(reverse("report_weight"), {"metric": metric})
         current = re.findall(
             r'class="segmented-item is-current" href="([^"]+)" aria-current="true">([^<]+)</a>',
             group(content_of(response), "Body composition metric"),
@@ -1603,7 +1603,7 @@ def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_
         ], metric
 
     for metric in ("visceral_fat", "resting_metabolism", "impedance"):
-        response = signed_in.get(reverse("dashboard_weight"), {"metric": metric})
+        response = signed_in.get(reverse("report_weight"), {"metric": metric})
         current = re.findall(
             r'class="segmented-item is-current" href="\?metric=([^"]+)" aria-current="true">',
             group(content_of(response), "Body composition metric"),
@@ -1612,7 +1612,7 @@ def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_
 
 
 def test_the_weight_page_defaults_to_the_combined_fat_and_muscle_chart(signed_in):
-    response = signed_in.get(reverse("dashboard_weight"))
+    response = signed_in.get(reverse("report_weight"))
     composition = response.context["composition"]
 
     assert composition["metric"] == "body_fat_pct"
@@ -1634,7 +1634,7 @@ def test_the_weight_page_defaults_to_the_combined_fat_and_muscle_chart(signed_in
 
 def test_the_metric_switch_draws_one_metric_at_a_time_for_the_other_metrics(signed_in):
     for metric in ("resting_metabolism", "visceral_fat", "impedance"):
-        response = signed_in.get(reverse("dashboard_weight"), {"metric": metric})
+        response = signed_in.get(reverse("report_weight"), {"metric": metric})
         composition = response.context["composition"]
 
         assert composition["metric"] == metric
@@ -1654,7 +1654,7 @@ def test_the_metric_switch_draws_one_metric_at_a_time_for_the_other_metrics(sign
         ]
         assert METRICS[metric].unit == composition["unit"]
 
-    body = content_of(signed_in.get(reverse("dashboard_weight"), {"metric": "resting_metabolism"}))
+    body = content_of(signed_in.get(reverse("report_weight"), {"metric": "resting_metabolism"}))
     section = body.split("Body composition", 1)[1].split("</section>", 1)[0]
     assert section.count("<polyline") == 2
     assert 'class="chart-line series-2 avg"' in section
@@ -1663,7 +1663,7 @@ def test_the_metric_switch_draws_one_metric_at_a_time_for_the_other_metrics(sign
 
 
 def test_the_legend_omits_the_parens_when_the_unit_is_empty(signed_in):
-    body = content_of(signed_in.get(reverse("dashboard_weight"), {"metric": "visceral_fat"}))
+    body = content_of(signed_in.get(reverse("report_weight"), {"metric": "visceral_fat"}))
     section = body.split("Body composition", 1)[1].split("</section>", 1)[0]
 
     assert '<span class="legend-swatch series-1"></span>Visceral fat</li>' in section
@@ -1672,7 +1672,7 @@ def test_the_legend_omits_the_parens_when_the_unit_is_empty(signed_in):
     )
     assert "()" not in section
 
-    weighted = content_of(signed_in.get(reverse("dashboard_weight")))
+    weighted = content_of(signed_in.get(reverse("report_weight")))
     weight_section = weighted.split("Weight</h2>", 1)[1].split("</section>", 1)[0]
     assert '<span class="legend-swatch series-1"></span>Daily weight (kg)</li>' in weight_section
     assert (
@@ -1702,7 +1702,7 @@ def _projected_segment(chart, x_max, points):
 
 
 def test_the_combined_composition_chart_draws_a_seven_day_average_per_series(signed_in, owner):
-    response = signed_in.get(reverse("dashboard_weight"), {"range": "30d"})
+    response = signed_in.get(reverse("report_weight"), {"range": "30d"})
     composition = response.context["composition"]
     resolved = response.context["range"]
     start, end = resolved["start"], resolved["end"]
@@ -1720,9 +1720,7 @@ def test_the_combined_composition_chart_draws_a_seven_day_average_per_series(sig
 
 
 def test_the_single_composition_card_draws_one_seven_day_average_line(signed_in, owner):
-    response = signed_in.get(
-        reverse("dashboard_weight"), {"range": "30d", "metric": "visceral_fat"}
-    )
+    response = signed_in.get(reverse("report_weight"), {"range": "30d", "metric": "visceral_fat"})
     composition = response.context["composition"]
     resolved = response.context["range"]
     start, end = resolved["start"], resolved["end"]
@@ -1740,7 +1738,7 @@ def test_the_single_composition_card_draws_one_seven_day_average_line(signed_in,
 
 
 def test_the_chart_dots_and_lines_carry_hover_titles_and_are_focusable(signed_in):
-    body = content_of(signed_in.get(reverse("dashboard_weight"), {"range": "30d"}))
+    body = content_of(signed_in.get(reverse("report_weight"), {"range": "30d"}))
 
     weight_section = body.split("Weight</h2>", 1)[1].split("</section>", 1)[0]
     assert re.search(
@@ -1775,7 +1773,7 @@ def test_the_chart_dots_and_lines_carry_hover_titles_and_are_focusable(signed_in
 
 
 def test_the_weekly_bars_carry_the_bucket_label_and_the_count_in_a_title(signed_in):
-    body = content_of(signed_in.get(reverse("dashboard_consistency"), {"range": "30d"}))
+    body = content_of(signed_in.get(reverse("report_consistency"), {"range": "30d"}))
 
     titles = re.findall(r"<title>(Week of [^<]+)</title>", body)
     assert titles
@@ -1785,18 +1783,18 @@ def test_the_weekly_bars_carry_the_bucket_label_and_the_count_in_a_title(signed_
 
 
 def test_the_extremes_card_links_to_the_drill_down(signed_in):
-    body = content_of(signed_in.get(reverse("dashboards"), {"range": "90d"}))
+    body = content_of(signed_in.get(reverse("reports"), {"range": "90d"}))
 
     assert 'class="record-list"' in body
-    assert 'href="/dashboards/body_weight/?range=90d"' in body
-    assert 'href="/dashboards/systolic_bp/?range=90d"' in body
+    assert 'href="/reports/body_weight/?range=90d"' in body
+    assert 'href="/reports/systolic_bp/?range=90d"' in body
     assert "High " in body
     assert "Low " in body
 
 
 def test_the_drill_down_lists_every_reading_in_the_range(signed_in):
     response = signed_in.get(
-        reverse("dashboard_metric", kwargs={"metric": "body_weight"}), {"range": "90d"}
+        reverse("report_metric", kwargs={"metric": "body_weight"}), {"range": "90d"}
     )
     body = content_of(response)
 
@@ -1818,7 +1816,7 @@ def test_the_drill_down_lists_every_reading_in_the_range(signed_in):
 
 def test_the_weight_drill_down_charts_daily_weight_and_the_seven_day_average(signed_in):
     response = signed_in.get(
-        reverse("dashboard_metric", kwargs={"metric": "body_weight"}), {"range": "90d"}
+        reverse("report_metric", kwargs={"metric": "body_weight"}), {"range": "90d"}
     )
     body = content_of(response)
     chart = response.context["chart"]
@@ -1838,9 +1836,7 @@ def test_the_weight_drill_down_charts_daily_weight_and_the_seven_day_average(sig
 
 
 def test_a_metric_drill_down_without_a_rolling_average_has_no_legend(signed_in):
-    response = signed_in.get(
-        reverse("dashboard_metric", kwargs={"metric": "pulse"}), {"range": "90d"}
-    )
+    response = signed_in.get(reverse("report_metric", kwargs={"metric": "pulse"}), {"range": "90d"})
 
     assert response.context["legend"] is None
     assert [line["label"] for line in response.context["chart"]["lines"]] == ["Pulse"]
@@ -1851,7 +1847,7 @@ def test_a_metric_drill_down_without_a_rolling_average_has_no_legend(signed_in):
 def test_the_drill_down_marks_the_current_range(signed_in):
     for key in RANGE_KEYS:
         response = signed_in.get(
-            reverse("dashboard_metric", kwargs={"metric": "pulse"}), {"range": key}
+            reverse("report_metric", kwargs={"metric": "pulse"}), {"range": key}
         )
         body = content_of(response)
 
@@ -1871,7 +1867,7 @@ def test_the_drill_down_marks_the_current_range(signed_in):
 
 
 def test_an_unknown_metric_slug_is_not_found(signed_in):
-    response = signed_in.get(reverse("dashboard_metric", kwargs={"metric": "blood_sugar"}))
+    response = signed_in.get(reverse("report_metric", kwargs={"metric": "blood_sugar"}))
 
     assert response.status_code == 404
 
@@ -1888,8 +1884,8 @@ def test_another_owners_data_never_appears(client, owner):
     )
     client.force_login(other)
 
-    body_response = client.get(reverse("dashboards"))
-    drill = client.get(reverse("dashboard_metric", kwargs={"metric": "body_weight"}))
+    body_response = client.get(reverse("reports"))
+    drill = client.get(reverse("report_metric", kwargs={"metric": "body_weight"}))
     panel = client.get(bp_url())
     body = content_of(body_response)
 
@@ -1906,7 +1902,7 @@ def test_another_owners_data_never_appears(client, owner):
 @pytest.mark.django_db
 def test_readings_outside_the_range_do_not_add_a_single_query(signed_in, owner):
     with CaptureQueriesContext(connection) as captured:
-        before = signed_in.get(reverse("dashboards"), {"range": "30d"})
+        before = signed_in.get(reverse("reports"), {"range": "30d"})
     queries = len(captured.captured_queries)
 
     old = moment(timezone.localdate() - timedelta(days=1500))
@@ -1926,7 +1922,7 @@ def test_readings_outside_the_range_do_not_add_a_single_query(signed_in, owner):
     )
 
     with CaptureQueriesContext(connection) as captured:
-        after = signed_in.get(reverse("dashboards"), {"range": "30d"})
+        after = signed_in.get(reverse("reports"), {"range": "30d"})
 
     assert len(captured.captured_queries) == queries
     assert after.context["readings_total"] == before.context["readings_total"]
@@ -1941,13 +1937,13 @@ def test_readings_outside_the_range_do_not_add_a_single_query(signed_in, owner):
 def test_the_page_stays_under_forty_queries(signed_in):
     today = timezone.localdate()
     with CaptureQueriesContext(connection) as captured:
-        response = signed_in.get(reverse("dashboards"), {"range": "90d"})
+        response = signed_in.get(reverse("reports"), {"range": "90d"})
 
     assert response.status_code == 200
     assert len(captured.captured_queries) < 40
 
     with CaptureQueriesContext(connection) as captured:
-        custom = signed_in.get(reverse("dashboards"), custom_params(today))
+        custom = signed_in.get(reverse("reports"), custom_params(today))
 
     assert custom.status_code == 200
     assert custom.context["range"]["key"] == "custom"
@@ -1955,7 +1951,7 @@ def test_the_page_stays_under_forty_queries(signed_in):
 
 
 def test_the_printed_pages_hide_the_nav_and_keep_tables_open(signed_in):
-    bodies = [content_of(signed_in.get(page)) for page in [reverse("dashboards"), *chart_pages()]]
+    bodies = [content_of(signed_in.get(page)) for page in [reverse("reports"), *chart_pages()]]
     body = "\n".join(bodies)
     css = Path(finders.find("records/app.css")).read_text(encoding="utf-8")
     print_block = css[css.index("@media print {") :]
@@ -1982,8 +1978,8 @@ def test_the_print_script_opens_the_data_tables():
     assert "afterprint" in script
 
 
-def test_the_scroll_script_is_loaded_on_every_dashboard_page(signed_in):
-    bodies = [content_of(signed_in.get(page)) for page in [reverse("dashboards"), *chart_pages()]]
+def test_the_scroll_script_is_loaded_on_every_report_page(signed_in):
+    bodies = [content_of(signed_in.get(page)) for page in [reverse("reports"), *chart_pages()]]
 
     assert len(bodies) == 5
     assert all("records/scroll.js" in page for page in bodies)
@@ -2006,14 +2002,14 @@ def test_the_scroll_script_saves_and_restores_the_scroll_position_per_path():
     assert 'setAttribute("aria-expanded", String(event.newState === "open"))' in script
 
 
-def test_the_chart_tip_script_is_loaded_on_every_dashboard_page(signed_in):
-    bodies = [content_of(signed_in.get(page)) for page in [reverse("dashboards"), *chart_pages()]]
+def test_the_chart_tip_script_is_loaded_on_every_report_page(signed_in):
+    bodies = [content_of(signed_in.get(page)) for page in [reverse("reports"), *chart_pages()]]
 
     assert len(bodies) == 5
     assert all("records/chart-tips.js" in page for page in bodies)
-    consistency = content_of(signed_in.get(reverse("dashboard_consistency")))
+    consistency = content_of(signed_in.get(reverse("report_consistency")))
     assert consistency.count('<g class="chart-tip"') == 2
-    weight = content_of(signed_in.get(reverse("dashboard_weight")))
+    weight = content_of(signed_in.get(reverse("report_weight")))
     assert weight.count('<g class="chart-tip"') == 2
 
 
@@ -2042,7 +2038,7 @@ def test_the_chart_tip_script_shows_and_hides_the_tip_from_the_shape_title():
 
 def test_the_builders_return_the_whole_page_without_a_request(owner):
     today = timezone.localdate()
-    context = build_dashboards(owner, {}, today)
+    context = build_reports(owner, {}, today)
 
     assert context["range_key"] == "30d"
     assert context["period_label"].endswith(str(today.year))
@@ -2052,46 +2048,44 @@ def test_the_builders_return_the_whole_page_without_a_request(owner):
         "range_options",
         "metric",
         "metric_options",
-        "dashboard_nav",
-        "dashboards_url",
+        "report_nav",
+        "reports_url",
         "kpis",
         "extremes",
         "sections",
     }
     assert not {"blood_pressure", "weight", "composition", "consistency", "weekly"} & set(context)
-    assert [item["key"] for item in context["dashboard_nav"]] == [
+    assert [item["key"] for item in context["report_nav"]] == [
         "overview",
         "blood_pressure",
         "weight",
         "consistency",
     ]
-    assert context["dashboard_nav"][0]["current"] is True
-    assert context["dashboard_nav"][0]["url"] == "/dashboards/?range=30d&metric=body_fat_pct"
+    assert context["report_nav"][0]["current"] is True
+    assert context["report_nav"][0]["url"] == "/reports/?range=30d&metric=body_fat_pct"
 
-    weight_page = build_dashboard_weight(owner, {"range": "90d", "metric": "impedance"}, today)
-    assert set(weight_page) >= {"weight", "composition", "dashboard_nav", "dashboards_url"}
-    assert weight_page["dashboard_nav"][2]["current"] is True
-    assert weight_page["dashboard_nav"][2]["url"] == (
-        "/dashboards/weight/?range=90d&metric=impedance"
-    )
+    weight_page = build_report_weight(owner, {"range": "90d", "metric": "impedance"}, today)
+    assert set(weight_page) >= {"weight", "composition", "report_nav", "reports_url"}
+    assert weight_page["report_nav"][2]["current"] is True
+    assert weight_page["report_nav"][2]["url"] == ("/reports/weight/?range=90d&metric=impedance")
     assert weight_page["weight"]["has_points"] is True
 
-    consistency_page = build_dashboard_consistency(owner, {}, today)
-    assert set(consistency_page) >= {"consistency", "weekly", "dashboard_nav"}
-    assert consistency_page["dashboard_nav"][3]["current"] is True
+    consistency_page = build_report_consistency(owner, {}, today)
+    assert set(consistency_page) >= {"consistency", "weekly", "report_nav"}
+    assert consistency_page["report_nav"][3]["current"] is True
     assert consistency_page["consistency"]["has_heatmap"] is True
 
-    panel_page = build_metric_dashboard(owner, PANEL, {"range": "90d"}, today)
+    panel_page = build_metric_report(owner, PANEL, {"range": "90d"}, today)
     assert panel_page["blood_pressure"]["has_points"] is True
     assert panel_page["has_points"] is True
     assert panel_page["readings_total"] == panel_page["blood_pressure"]["rows_total"]
-    assert panel_page["dashboard_nav"][1]["current"] is True
+    assert panel_page["report_nav"][1]["current"] is True
 
-    drill = build_metric_dashboard(owner, "body_weight", {"range": "all"}, today)
+    drill = build_metric_report(owner, "body_weight", {"range": "all"}, today)
     assert drill["metric_label"] == "Weight"
     assert drill["rows"]
-    assert drill["dashboards_url"] == "/dashboards/?range=all&metric=body_fat_pct"
-    assert drill["dashboard_nav"][2]["current"] is True
+    assert drill["reports_url"] == "/reports/?range=all&metric=body_fat_pct"
+    assert drill["report_nav"][2]["current"] is True
     assert [line["label"] for line in drill["chart"]["lines"]] == [
         "Daily weight",
         "7-day average",
@@ -2100,12 +2094,12 @@ def test_the_builders_return_the_whole_page_without_a_request(owner):
 
 
 def test_the_builders_return_none_for_an_unknown_metric(owner):
-    assert build_metric_dashboard(owner, "blood_sugar", {}, timezone.localdate()) is None
+    assert build_metric_report(owner, "blood_sugar", {}, timezone.localdate()) is None
 
 
 @pytest.mark.django_db
 def test_the_kpi_texts_use_whole_mmhg_and_one_decimal_kg(signed_in):
-    kpis = signed_in.get(reverse("dashboards")).context["kpis"]
+    kpis = signed_in.get(reverse("reports")).context["kpis"]
     by_key = {card["key"]: card for card in kpis}
 
     assert by_key["blood-pressure"]["value"] == "126/78 mmHg"
@@ -2119,7 +2113,7 @@ def test_the_kpi_texts_use_whole_mmhg_and_one_decimal_kg(signed_in):
     assert by_key["readings"]["value"] == "90"
     assert by_key["last-import"]["value"] == timezone.localdate().isoformat()
 
-    body = content_of(signed_in.get(reverse("dashboards")))
+    body = content_of(signed_in.get(reverse("reports")))
     assert "127/79 mmHg" in body
     assert "based on 3 readings" in body
     assert 'class="stat-sub muted small"' in body
@@ -2139,7 +2133,7 @@ def test_the_seven_day_average_delta_is_absolute_mmhg_and_worse_when_it_rises(cl
     Measurement.objects.bulk_create(rows)
     client.force_login(user)
 
-    response = client.get(reverse("dashboards"), {"range": "30d"})
+    response = client.get(reverse("reports"), {"range": "30d"})
     body = content_of(response)
     seven = {card["key"]: card for card in response.context["kpis"]}["seven-day"]
 
@@ -2156,9 +2150,9 @@ def test_the_seven_day_average_delta_is_absolute_mmhg_and_worse_when_it_rises(cl
 @pytest.mark.django_db
 def test_the_composition_card_honours_each_metric_domain(signed_in):
     for metric, (low, high) in METRIC_DOMAINS.items():
-        chart = signed_in.get(reverse("dashboard_weight"), {"metric": metric}).context[
-            "composition"
-        ]["chart"]
+        chart = signed_in.get(reverse("report_weight"), {"metric": metric}).context["composition"][
+            "chart"
+        ]
 
         assert chart["y_min"] <= low, metric
         assert chart["y_max"] >= high, metric
@@ -2177,7 +2171,7 @@ def test_the_composition_domain_widens_instead_of_clipping_data_outside_it(clien
     client.force_login(user)
 
     chart = client.get(
-        reverse("dashboard_weight"), {"metric": "body_fat_pct", "range": "all"}
+        reverse("report_weight"), {"metric": "body_fat_pct", "range": "all"}
     ).context["composition"]["chart"]
 
     assert chart["y_min"] <= 10
@@ -2196,7 +2190,7 @@ def test_the_composition_table_caps_at_two_hundred_rows_with_a_note_and_a_link(c
     )
     client.force_login(user)
 
-    response = client.get(reverse("dashboard_weight"), {"metric": "body_fat_pct", "range": "all"})
+    response = client.get(reverse("report_weight"), {"metric": "body_fat_pct", "range": "all"})
     composition = response.context["composition"]
     body = content_of(response)
 
@@ -2215,7 +2209,7 @@ def test_the_composition_table_caps_at_two_hundred_rows_with_a_note_and_a_link(c
     assert "All skeletal muscle readings" in body
 
     uncapped = (
-        content_of(client.get(reverse("dashboard_weight"), {"metric": "body_fat_pct"}))
+        content_of(client.get(reverse("report_weight"), {"metric": "body_fat_pct"}))
         .split("Body composition", 1)[1]
         .split("</section>", 1)[0]
     )
@@ -2259,7 +2253,7 @@ def test_the_weekly_card_aggregates_to_months_for_a_long_range(client, db):
     )
     client.force_login(user)
 
-    response = client.get(reverse("dashboard_consistency"), {"range": "all"})
+    response = client.get(reverse("report_consistency"), {"range": "all"})
     weekly = response.context["weekly"]
     body = content_of(response)
 
@@ -2279,7 +2273,7 @@ def test_the_weekly_card_aggregates_to_months_for_a_long_range(client, db):
 def test_the_weekly_card_caps_months_for_a_huge_custom_range(signed_in):
     today = timezone.localdate()
     response = signed_in.get(
-        reverse("dashboard_consistency"),
+        reverse("report_consistency"),
         {
             "range": "custom",
             "from": (today - timedelta(days=4000)).isoformat(),
@@ -2299,7 +2293,7 @@ def test_the_weekly_card_caps_months_for_a_huge_custom_range(signed_in):
 def test_the_weekly_card_allocates_only_the_buckets_it_uses_for_a_long_range(signed_in):
     today = timezone.localdate()
     response = signed_in.get(
-        reverse("dashboard_consistency"),
+        reverse("report_consistency"),
         {
             "range": "custom",
             "from": (today - timedelta(days=799)).isoformat(),
@@ -2345,7 +2339,7 @@ def test_outlier_rings_have_no_title_and_are_outside_the_navigable_selector(clie
 
 
 def test_the_weekly_card_keeps_week_buckets_for_normal_ranges(signed_in):
-    response = signed_in.get(reverse("dashboard_consistency"), {"range": "30d"})
+    response = signed_in.get(reverse("report_consistency"), {"range": "30d"})
     weekly = response.context["weekly"]
 
     assert weekly["noun"] == "week"
@@ -2360,7 +2354,7 @@ def test_the_weekly_card_keeps_week_buckets_for_normal_ranges(signed_in):
 def test_the_extremes_row_carries_the_unit_and_a_single_reading_is_not_repeated(
     signed_in, client, db
 ):
-    body = content_of(signed_in.get(reverse("dashboards"), {"range": "90d"}))
+    body = content_of(signed_in.get(reverse("reports"), {"range": "90d"}))
 
     assert " mmHg" in body
     assert " kg" in body
@@ -2375,7 +2369,7 @@ def test_the_extremes_row_carries_the_unit_and_a_single_reading_is_not_repeated(
         note="",
     )
     client.force_login(user)
-    response = client.get(reverse("dashboards"), {"range": "all"})
+    response = client.get(reverse("reports"), {"range": "all"})
     body = content_of(response)
     row = next(
         row
@@ -2392,7 +2386,7 @@ def test_the_extremes_row_carries_the_unit_and_a_single_reading_is_not_repeated(
 
 
 def test_the_lede_states_how_recent_the_last_reading_is(signed_in):
-    body = content_of(signed_in.get(reverse("dashboards")))
+    body = content_of(signed_in.get(reverse("reports")))
 
     assert "last reading today" in body
 
@@ -2406,7 +2400,7 @@ def test_the_lede_counts_the_days_since_the_last_reading(client, db):
     )
     client.force_login(user)
 
-    response = client.get(reverse("dashboards"), {"range": "all"})
+    response = client.get(reverse("reports"), {"range": "all"})
     body = content_of(response)
 
     assert response.context["last_reading_days"] == 400
@@ -2414,7 +2408,7 @@ def test_the_lede_counts_the_days_since_the_last_reading(client, db):
 
 
 def test_the_heatmap_carries_a_visually_hidden_summary(signed_in):
-    response = signed_in.get(reverse("dashboard_consistency"))
+    response = signed_in.get(reverse("report_consistency"))
     body = content_of(response)
     consistency = response.context["consistency"]
 
@@ -2441,7 +2435,7 @@ def test_the_page_shows_the_year_on_january_day_ticks_across_a_year_boundary(cli
         )
     client.force_login(user)
 
-    across = build_dashboard_weight(user, {"range": "all"}, date(2026, 1, 10))
+    across = build_report_weight(user, {"range": "all"}, date(2026, 1, 10))
     labels = [label["label"] for label in across["weight"]["chart"]["xlabels"]]
     assert "3 Jan 2026" in labels
     assert "20 Dec" in labels
@@ -2457,6 +2451,6 @@ def test_the_page_shows_the_year_on_january_day_ticks_across_a_year_boundary(cli
             unit="kg",
             note="",
         )
-    single = build_dashboard_weight(single_year_user, {"range": "all"}, date(2026, 1, 9))
+    single = build_report_weight(single_year_user, {"range": "all"}, date(2026, 1, 9))
     labels = [label["label"] for label in single["weight"]["chart"]["xlabels"]]
     assert labels == ["2 Jan", "4 Jan", "7 Jan", "9 Jan"]
