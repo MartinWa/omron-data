@@ -2488,6 +2488,18 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
     margin-left: auto;
   }
 
+  .card-head .segmented {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .card-head .segmented::-webkit-scrollbar {
+    display: none;
+  }
+
   .table .secondary {
     display: none;
   }

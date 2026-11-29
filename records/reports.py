@@ -1832,7 +1832,8 @@ def _extremes_card(series, resolved):
 REPORT_NAV_ITEMS = (
     ("overview", gettext_lazy("Overview"), "reports"),
     ("blood_pressure", METRIC_LABELS["blood_pressure"], "report_metric"),
-    ("weight", gettext_lazy("Weight & composition"), "report_weight"),
+    ("weight", gettext_lazy("Weight"), "report_weight"),
+    ("composition", gettext_lazy("Body composition"), "report_composition"),
     ("consistency", gettext_lazy("Consistency"), "report_consistency"),
 )
 
@@ -1862,8 +1863,10 @@ def _report_nav(parsed, active):
 def _nav_active_for_metric(metric):
     if metric == PANEL:
         return "blood_pressure"
-    if metric == "body_weight" or metric in COMPOSITION_METRICS:
+    if metric == "body_weight":
         return "weight"
+    if metric in COMPOSITION_METRICS:
+        return "composition"
     return ""
 
 
@@ -1934,7 +1937,7 @@ def _latest_window_pair(series, start, end):
     return None
 
 
-def _section_cards(context, pair, weight_text):
+def _section_cards(context, pair, weight_text, composition_text):
     nav = {item["key"]: item for item in context["report_nav"]}
     kpis = {card["key"]: card for card in context["kpis"]}
     if pair is not None:
@@ -1950,6 +1953,12 @@ def _section_cards(context, pair, weight_text):
         bp_extra_class = ""
     total = context["readings_total"]
     weight_has_points = weight_text is not None
+    if composition_text is not None:
+        composition_summary = gettext("Latest %(value)s") % {"value": composition_text}
+    else:
+        composition_summary = gettext("No body composition readings in %(period)s") % {
+            "period": context["period_label"]
+        }
     if weight_has_points:
         weight_summary = gettext("Latest %(weight)s") % {"weight": weight_text}
     else:
@@ -1972,16 +1981,25 @@ def _section_cards(context, pair, weight_text):
         },
         {
             "key": "weight",
-            "label": gettext("Weight & composition"),
+            "label": gettext("Weight"),
             "url": nav["weight"]["url"],
             "blurb": gettext(
-                "Daily weigh-ins with the 7-day rolling average, "
-                "plus body fat and skeletal muscle on one chart, "
-                "or one other composition metric at a time."
+                "Daily weigh-ins with the 7-day rolling average and the readings behind them."
             ),
             "summary": weight_summary,
             "delta": kpis["weight"]["delta"] if weight_has_points else None,
-            "cta": gettext("Open weight & composition"),
+            "cta": gettext("Open weight"),
+        },
+        {
+            "key": "composition",
+            "label": gettext("Body composition"),
+            "url": nav["composition"]["url"],
+            "blurb": gettext(
+                "Body fat and skeletal muscle on one chart, "
+                "or one other composition metric at a time."
+            ),
+            "summary": composition_summary,
+            "cta": gettext("Open body composition"),
         },
         {
             "key": "consistency",
@@ -2009,11 +2027,13 @@ def build_reports(owner, params, today):
     end = resolved["end"]
     weights = _in_window(series.get("body_weight", []), start, end)
     weight_text = _kg_text(weights[-1]["value"]) if weights else None
+    fats = _in_window(series.get("body_fat_pct", []), start, end)
+    composition_text = _pct_text(fats[-1]["value"]) if fats else None
     context.update(
         {
             "extremes": _extremes_card(series, resolved),
             "sections": _section_cards(
-                context, _latest_window_pair(series, start, end), weight_text
+                context, _latest_window_pair(series, start, end), weight_text, composition_text
             ),
         }
     )
@@ -2021,13 +2041,25 @@ def build_reports(owner, params, today):
 
 
 def build_report_weight(owner, params, today):
-    context, parsed, resolved, series = _report_scaffold(owner, params, today, "weight")
+    context, _, resolved, series = _report_scaffold(owner, params, today, "weight")
     if resolved is None:
         return context
     context.update(
         {
             "lede": reports_lede(context, last_reading=True),
             "weight": _weight_card(series, resolved),
+        }
+    )
+    return context
+
+
+def build_report_composition(owner, params, today):
+    context, parsed, resolved, series = _report_scaffold(owner, params, today, "composition")
+    if resolved is None:
+        return context
+    context.update(
+        {
+            "lede": reports_lede(context, last_reading=True),
             "composition": _composition_card(series, parsed["metric"], resolved),
         }
     )

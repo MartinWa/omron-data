@@ -42,6 +42,7 @@ from .reports import (
     METRIC_LABELS,
     _day_start,
     build_metric_report,
+    build_report_composition,
     build_report_consistency,
     build_report_weight,
     build_reports,
@@ -280,6 +281,15 @@ def report_weight(request):
         request,
         "records/report_weight.html",
         build_report_weight(request.user, request.GET, timezone.localdate()),
+    )
+
+
+@login_required
+def report_composition(request):
+    return render(
+        request,
+        "records/report_composition.html",
+        build_report_composition(request.user, request.GET, timezone.localdate()),
     )
 
 

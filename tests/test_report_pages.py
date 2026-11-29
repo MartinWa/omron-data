@@ -21,6 +21,7 @@ from records.reports import (
     CARD_ROW_LIMIT,
     MAX_HEATMAP_COLUMNS,
     METRIC_DOMAINS,
+    METRIC_LABELS,
     RANGE_KEYS,
     TALL_CHART_HEIGHT,
     WEEKDAYS,
@@ -32,6 +33,7 @@ from records.reports import (
     _rolling_average,
     _tick_bucket_label,
     build_metric_report,
+    build_report_composition,
     build_report_consistency,
     build_report_weight,
     build_reports,
@@ -151,6 +153,10 @@ def group(body: str, label: str) -> str:
     return body[start : body.index("</span>", start)]
 
 
+def composition_card(body: str) -> str:
+    return body.split('class="card report-card"', 1)[1].split("</section>", 1)[0]
+
+
 def heatmap_grid(body: str) -> str:
     start = body.index('class="heatmap-grid"')
     end = body.index('class="heat-legend"')
@@ -181,6 +187,7 @@ def bp_url() -> str:
 def chart_pages() -> list[str]:
     return [
         reverse("report_weight"),
+        reverse("report_composition"),
         reverse("report_consistency"),
         bp_url(),
         reverse("report_metric", kwargs={"metric": "body_weight"}),
@@ -214,24 +221,35 @@ def test_the_nav_marks_reports_active_on_every_report_page(signed_in):
     assert drill.count('aria-current="page"') == 1
 
 
-def test_the_sub_nav_lists_the_sections_and_marks_the_active_one(signed_in):
+def test_the_sub_nav_lists_the_five_sections_and_marks_the_active_one(signed_in):
+    sections = ["Overview", "Blood pressure", "Weight", "Body composition", "Consistency"]
     cases = [
         (reverse("reports"), "Overview"),
         (bp_url(), "Blood pressure"),
-        (reverse("report_weight"), "Weight &amp; composition"),
+        (reverse("report_weight"), "Weight"),
+        (reverse("report_composition"), "Body composition"),
         (reverse("report_consistency"), "Consistency"),
-        (reverse("report_metric", kwargs={"metric": "body_weight"}), "Weight &amp; composition"),
+        (reverse("report_metric", kwargs={"metric": "body_weight"}), "Weight"),
         (
             reverse("report_metric", kwargs={"metric": "body_fat_pct"}),
-            "Weight &amp; composition",
+            "Body composition",
+        ),
+        (
+            reverse("report_metric", kwargs={"metric": "visceral_fat"}),
+            "Body composition",
         ),
         (reverse("report_metric", kwargs={"metric": "pulse"}), None),
     ]
     for page, active in cases:
         body = content_of(signed_in.get(page, {"range": "90d", "metric": "impedance"}))
         nav = body.split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
-        for label in ("Overview", "Blood pressure", "Weight &amp; composition", "Consistency"):
-            assert f">{label}</a>" in nav
+        labels = [
+            match[1]
+            for match in re.findall(
+                r'<a class="segmented-item[^"]*" href="([^"]+)"[^>]*>([^<]+)</a>', nav
+            )
+        ]
+        assert labels == sections
         marked = re.findall(
             r'<a class="segmented-item is-current" href="([^"]+)" aria-current="page">([^<]+)</a>',
             nav,
@@ -246,8 +264,26 @@ def test_the_sub_nav_lists_the_sections_and_marks_the_active_one(signed_in):
             assert "metric=impedance" in href
 
 
+def test_the_section_nav_switches_between_the_weight_and_composition_pages(signed_in):
+    body = content_of(
+        signed_in.get(reverse("report_weight"), {"range": "1y", "metric": "visceral_fat"})
+    )
+    nav = body.split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
+
+    assert [urlparse(href).path for href in hrefs(nav)] == [
+        "/reports/",
+        "/reports/blood_pressure/",
+        "/reports/weight/",
+        "/reports/composition/",
+        "/reports/consistency/",
+    ]
+    assert all(
+        query_of(href) == {"range": ["1y"], "metric": ["visceral_fat"]} for href in hrefs(nav)
+    )
+
+
 def test_the_dedicated_paths_beat_the_metric_slug(signed_in):
-    for name in ("report_weight", "report_consistency"):
+    for name in ("report_weight", "report_composition", "report_consistency"):
         response = signed_in.get(reverse(name))
 
         assert response.status_code == 200
@@ -259,11 +295,20 @@ def test_the_new_pages_return_200_with_their_cards(signed_in):
     weight_body = content_of(weight)
     assert weight.status_code == 200
     assert weight.context["weight"]["has_points"] is True
-    assert weight.context["composition"]["has_points"] is True
-    assert weight_body.count('class="chart chart-lines"') == 2
-    assert 'role="group" aria-label="Body composition metric"' in weight_body
+    assert "composition" not in weight.context
+    assert weight_body.count('class="chart chart-lines"') == 1
     assert "Line: 7-day rolling average." in weight_body
+    assert 'role="group" aria-label="Body composition metric"' not in weight_body
     assert 'class="heatmap-grid"' not in weight_body
+
+    composition = signed_in.get(reverse("report_composition"), {"range": "90d"})
+    composition_body = content_of(composition)
+    assert composition.status_code == 200
+    assert composition.context["composition"]["has_points"] is True
+    assert "weight" not in composition.context
+    assert composition_body.count('class="chart chart-lines"') == 1
+    assert 'role="group" aria-label="Body composition metric"' in composition_body
+    assert 'class="heatmap-grid"' not in composition_body
 
     consistency = signed_in.get(reverse("report_consistency"), {"range": "90d"})
     consistency_body = content_of(consistency)
@@ -276,13 +321,23 @@ def test_the_new_pages_return_200_with_their_cards(signed_in):
     assert consistency_body.count('class="chart chart-lines"') == 0
 
 
-def test_the_weight_page_stacks_its_two_cards_full_width_like_the_blood_pressure_page(signed_in):
-    body = content_of(signed_in.get(reverse("report_weight"), {"range": "90d"}))
+def test_each_section_page_stacks_its_one_card_full_width_like_the_blood_pressure_page(signed_in):
+    weight = content_of(signed_in.get(reverse("report_weight"), {"range": "90d"}))
+    composition = content_of(signed_in.get(reverse("report_composition"), {"range": "90d"}))
 
-    assert 'class="report-grid"' not in body
-    assert body.count('class="card report-card"') == 2
-    assert body.index("<h2>Weight</h2>") < body.index("<h2>Body composition</h2>")
-    assert body.count('viewBox="0 0 720 380"') == 2
+    for body, heading in (
+        (weight, "<h1>Weight</h1>"),
+        (composition, "<h1>Body composition</h1>"),
+    ):
+        assert 'class="report-grid"' not in body
+        assert body.count('class="card report-card"') == 1
+        assert heading in body
+        assert body.count('viewBox="0 0 720 380"') == 1
+
+    assert "<h2>Weight</h2>" in weight
+    assert "<h2>Body fat &amp; skeletal muscle</h2>" in composition
+    assert "<h2>Body fat &amp; skeletal muscle</h2>" not in weight
+    assert "<h2>Weight</h2>" not in composition
 
 
 def test_the_blood_pressure_metric_page_renders_the_real_panel(signed_in):
@@ -341,7 +396,7 @@ def test_the_blood_pressure_page_shows_the_notice_when_the_range_has_none(client
     assert "Show all time" in body
 
 
-def test_the_overview_keeps_the_kpis_and_links_the_three_section_pages(signed_in):
+def test_the_overview_keeps_the_kpis_and_links_the_four_section_pages(signed_in):
     response = signed_in.get(reverse("reports"))
     body = content_of(response)
 
@@ -350,19 +405,65 @@ def test_the_overview_keeps_the_kpis_and_links_the_three_section_pages(signed_in
     assert 'class="stat-grid report-kpis"' in body
     assert "Extremes" in body
     assert 'class="report-nav"' in body
-    for label in ("Blood pressure", "Weight &amp; composition", "Consistency"):
+    for label in ("Blood pressure", "Weight", "Body composition", "Consistency"):
         assert label in body
     assert 'href="/reports/blood_pressure/?range=30d&amp;metric=body_fat_pct"' in body
     assert 'href="/reports/weight/?range=30d&amp;metric=body_fat_pct"' in body
+    assert 'href="/reports/composition/?range=30d&amp;metric=body_fat_pct"' in body
     assert 'href="/reports/consistency/?range=30d&amp;metric=body_fat_pct"' in body
     assert body.count('class="chart chart-') == 0
     assert 'class="heatmap-grid"' not in body
     sections = response.context["sections"]
-    assert [section["key"] for section in sections] == ["blood_pressure", "weight", "consistency"]
+    assert [section["key"] for section in sections] == [
+        "blood_pressure",
+        "weight",
+        "composition",
+        "consistency",
+    ]
+    assert [section["label"] for section in sections] == [
+        "Blood pressure",
+        "Weight",
+        "Body composition",
+        "Consistency",
+    ]
+    assert [section["cta"] for section in sections] == [
+        "Open the blood-pressure page",
+        "Open weight",
+        "Open body composition",
+        "Open consistency",
+    ]
     assert sections[0]["summary"] == "Latest 126/78 mmHg"
     assert sections[0]["extra"] == "AHA category: Elevated"
     assert sections[1]["summary"] == "Latest 72.5 kg"
-    assert sections[2]["summary"].startswith("90 readings in")
+    assert sections[1]["delta"] is not None
+    assert sections[2]["summary"] == "Latest 22.0%"
+    assert "delta" not in sections[2]
+    assert sections[3]["summary"].startswith("90 readings in")
+
+
+@pytest.mark.django_db
+def test_the_overview_says_when_a_window_holds_no_composition_readings(client, db):
+    user = get_user_model().objects.create_user(username="weight-only")
+    today = timezone.localdate()
+    weigh_ins(user, today, [0])
+    Measurement.objects.create(
+        owner=user,
+        metric="body_fat_pct",
+        at=moment(today - timedelta(days=400)),
+        value=Decimal("22.0"),
+        unit="%",
+        note="",
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("reports"), {"range": "30d"})
+    sections = {section["key"]: section for section in response.context["sections"]}
+
+    assert sections["weight"]["summary"] == "Latest 72.0 kg"
+    assert sections["composition"]["summary"] == (
+        f"No body composition readings in {response.context['period_label']}"
+    )
+    assert "No body composition readings in" in content_of(response)
 
 
 def test_the_default_range_is_thirty_days(signed_in):
@@ -662,7 +763,7 @@ def test_the_dedicated_pages_render_the_taller_chart_frame(signed_in):
 
 def test_range_and_metric_links_preserve_each_other(signed_in):
     body = content_of(
-        signed_in.get(reverse("report_weight"), {"range": "1y", "metric": "impedance"})
+        signed_in.get(reverse("report_composition"), {"range": "1y", "metric": "impedance"})
     )
 
     range_links = links_with(group(body, "Date range"), "range")
@@ -729,6 +830,75 @@ def test_an_empty_database_shows_the_import_call_to_action(client, db):
     assert 'href="/imports/"' in body
     assert "Import a CSV export" in body
     assert "report-kpis" not in body
+
+
+@pytest.mark.django_db
+def test_the_composition_page_offers_the_import_when_there_are_no_readings_yet(client, db):
+    user = get_user_model().objects.create_user(username="nothing-to-compose")
+    client.force_login(user)
+
+    response = client.get(reverse("report_composition"))
+    body = content_of(response)
+
+    assert response.status_code == 200
+    assert response.context["has_data"] is False
+    assert "<h1>Body composition</h1>" in body
+    assert "No readings yet." in body
+    assert "Import an OMRON connect CSV export to see body composition here." in body
+    assert 'class="card report-card"' not in body
+
+
+@pytest.mark.django_db
+def test_the_composition_page_shows_the_notice_when_the_range_holds_no_readings(client, db):
+    user = get_user_model().objects.create_user(username="fat-stale")
+    old = moment(timezone.localdate() - timedelta(days=400))
+    Measurement.objects.create(
+        owner=user,
+        metric="body_fat_pct",
+        at=old,
+        value=Decimal("22.0"),
+        unit="%",
+        note="",
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("report_composition"), {"range": "30d"})
+    body = content_of(response)
+
+    assert response.status_code == 200
+    assert response.context["range_empty"] is True
+    assert "No readings in" in body
+    assert "Show all time" in body
+    assert 'class="card report-card"' not in body
+    assert "<h1>Body composition</h1>" in body
+
+
+@pytest.mark.django_db
+def test_the_composition_card_names_the_metric_with_nothing_in_the_window(client, db):
+    user = get_user_model().objects.create_user(username="weight-without-fat")
+    today = timezone.localdate()
+    weigh_ins(user, today, [0])
+    Measurement.objects.create(
+        owner=user,
+        metric="body_fat_pct",
+        at=moment(today - timedelta(days=400)),
+        value=Decimal("22.0"),
+        unit="%",
+        note="",
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("report_composition"), {"range": "30d"})
+    body = content_of(response)
+    visceral = content_of(
+        client.get(reverse("report_composition"), {"range": "30d", "metric": "visceral_fat"})
+    )
+
+    assert response.context["range_empty"] is False
+    assert response.context["composition"]["has_points"] is False
+    assert "No body fat &amp; skeletal muscle readings in" in body
+    assert 'class="card report-card"' in body
+    assert "No visceral fat readings in" in visceral
 
 
 def test_every_svg_carries_a_role_and_a_label(signed_in):
@@ -1523,7 +1693,7 @@ def test_the_weight_table_caps_at_two_hundred_rows_with_a_note_and_a_link(client
 
 def test_the_metric_switch_draws_the_combined_chart_for_the_two_percentages(signed_in):
     for metric in ("body_fat_pct", "skeletal_muscle_pct"):
-        response = signed_in.get(reverse("report_weight"), {"metric": metric})
+        response = signed_in.get(reverse("report_composition"), {"metric": metric})
         composition = response.context["composition"]
 
         assert composition["metric"] == metric
@@ -1555,8 +1725,8 @@ def test_the_metric_switch_draws_the_combined_chart_for_the_two_percentages(sign
         ]
         assert [link["url"] for link in composition["links"]] == expected
 
-    body = content_of(signed_in.get(reverse("report_weight")))
-    section = body.split("Body composition", 1)[1].split("</section>", 1)[0]
+    body = content_of(signed_in.get(reverse("report_composition")))
+    section = composition_card(body)
     assert section.count("<polyline") == 4
     assert 'class="chart-line series-1"' in section
     assert 'class="chart-line series-4"' in section
@@ -1574,7 +1744,7 @@ def test_the_metric_switch_draws_the_combined_chart_for_the_two_percentages(sign
 
 
 def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_in):
-    body = content_of(signed_in.get(reverse("report_weight")))
+    body = content_of(signed_in.get(reverse("report_composition")))
     switcher = group(body, "Body composition metric")
     pills = re.findall(r'<a class="segmented-item[^"]*" href="([^"]+)"[^>]*>([^<]+)</a>', switcher)
 
@@ -1585,9 +1755,13 @@ def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_
         ("impedance", "Impedance"),
     ]
     assert "skeletal_muscle_pct" not in switcher
+    card = composition_card(body)
+    assert card.index('role="group" aria-label="Body composition metric"') > card.index(
+        "<h2>Body fat &amp; skeletal muscle</h2>"
+    )
 
     for metric in ("body_fat_pct", "skeletal_muscle_pct"):
-        response = signed_in.get(reverse("report_weight"), {"metric": metric})
+        response = signed_in.get(reverse("report_composition"), {"metric": metric})
         current = re.findall(
             r'class="segmented-item is-current" href="([^"]+)" aria-current="true">([^<]+)</a>',
             group(content_of(response), "Body composition metric"),
@@ -1595,6 +1769,8 @@ def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_
         assert [(query_of(href)["metric"][0], label) for href, label in current] == [
             ("body_fat_pct", "Body fat &amp; muscle")
         ], metric
+        assert response.context["composition"]["label"] == "Body fat & skeletal muscle"
+        assert "<h2>Body fat &amp; skeletal muscle</h2>" in content_of(response)
         assert [(o["key"], o["current"]) for o in response.context["metric_options"]] == [
             ("body_fat_pct", True),
             ("visceral_fat", False),
@@ -1603,16 +1779,19 @@ def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_
         ], metric
 
     for metric in ("visceral_fat", "resting_metabolism", "impedance"):
-        response = signed_in.get(reverse("report_weight"), {"metric": metric})
+        response = signed_in.get(reverse("report_composition"), {"metric": metric})
         current = re.findall(
             r'class="segmented-item is-current" href="\?metric=([^"]+)" aria-current="true">',
             group(content_of(response), "Body composition metric"),
         )
         assert current == [metric], metric
+        label = response.context["composition"]["label"]
+        assert label == str(METRIC_LABELS[metric])
+        assert f"<h2>{label}</h2>" in content_of(response)
 
 
-def test_the_weight_page_defaults_to_the_combined_fat_and_muscle_chart(signed_in):
-    response = signed_in.get(reverse("report_weight"))
+def test_the_composition_page_defaults_to_the_combined_fat_and_muscle_chart(signed_in):
+    response = signed_in.get(reverse("report_composition"))
     composition = response.context["composition"]
 
     assert composition["metric"] == "body_fat_pct"
@@ -1634,7 +1813,7 @@ def test_the_weight_page_defaults_to_the_combined_fat_and_muscle_chart(signed_in
 
 def test_the_metric_switch_draws_one_metric_at_a_time_for_the_other_metrics(signed_in):
     for metric in ("resting_metabolism", "visceral_fat", "impedance"):
-        response = signed_in.get(reverse("report_weight"), {"metric": metric})
+        response = signed_in.get(reverse("report_composition"), {"metric": metric})
         composition = response.context["composition"]
 
         assert composition["metric"] == metric
@@ -1654,8 +1833,10 @@ def test_the_metric_switch_draws_one_metric_at_a_time_for_the_other_metrics(sign
         ]
         assert METRICS[metric].unit == composition["unit"]
 
-    body = content_of(signed_in.get(reverse("report_weight"), {"metric": "resting_metabolism"}))
-    section = body.split("Body composition", 1)[1].split("</section>", 1)[0]
+    body = content_of(
+        signed_in.get(reverse("report_composition"), {"metric": "resting_metabolism"})
+    )
+    section = composition_card(body)
     assert section.count("<polyline") == 2
     assert 'class="chart-line series-2 avg"' in section
     assert "Resting metabolism 7-day average (kcal)" in section
@@ -1663,8 +1844,8 @@ def test_the_metric_switch_draws_one_metric_at_a_time_for_the_other_metrics(sign
 
 
 def test_the_legend_omits_the_parens_when_the_unit_is_empty(signed_in):
-    body = content_of(signed_in.get(reverse("report_weight"), {"metric": "visceral_fat"}))
-    section = body.split("Body composition", 1)[1].split("</section>", 1)[0]
+    body = content_of(signed_in.get(reverse("report_composition"), {"metric": "visceral_fat"}))
+    section = composition_card(body)
 
     assert '<span class="legend-swatch series-1"></span>Visceral fat</li>' in section
     assert (
@@ -1702,7 +1883,7 @@ def _projected_segment(chart, x_max, points):
 
 
 def test_the_combined_composition_chart_draws_a_seven_day_average_per_series(signed_in, owner):
-    response = signed_in.get(reverse("report_weight"), {"range": "30d"})
+    response = signed_in.get(reverse("report_composition"), {"range": "30d"})
     composition = response.context["composition"]
     resolved = response.context["range"]
     start, end = resolved["start"], resolved["end"]
@@ -1720,7 +1901,9 @@ def test_the_combined_composition_chart_draws_a_seven_day_average_per_series(sig
 
 
 def test_the_single_composition_card_draws_one_seven_day_average_line(signed_in, owner):
-    response = signed_in.get(reverse("report_weight"), {"range": "30d", "metric": "visceral_fat"})
+    response = signed_in.get(
+        reverse("report_composition"), {"range": "30d", "metric": "visceral_fat"}
+    )
     composition = response.context["composition"]
     resolved = response.context["range"]
     start, end = resolved["start"], resolved["end"]
@@ -1754,7 +1937,9 @@ def test_the_chart_dots_and_lines_carry_hover_titles_and_are_focusable(signed_in
     assert any(title.endswith("kg") and " — " in title for title in weight_titles)
     assert "Latest " in weight_titles[-1] or any(t.startswith("Latest ") for t in weight_titles)
 
-    composition_section = body.split("Body composition", 1)[1].split("</section>", 1)[0]
+    composition_section = composition_card(
+        content_of(signed_in.get(reverse("report_composition"), {"range": "30d"}))
+    )
     assert re.search(
         r'<polyline class="chart-line series-4 avg"[^>]*fill="none">'
         r"<title>Skeletal muscle 7-day average</title></polyline>",
@@ -1887,12 +2072,16 @@ def test_another_owners_data_never_appears(client, owner):
     body_response = client.get(reverse("reports"))
     drill = client.get(reverse("report_metric", kwargs={"metric": "body_weight"}))
     panel = client.get(bp_url())
+    composition = client.get(reverse("report_composition"))
     body = content_of(body_response)
 
     assert "No weight readings in" in body
     assert "No weight readings in" in content_of(drill)
+    assert "No body composition readings in" in body
+    assert "No body fat &amp; skeletal muscle readings in" in content_of(composition)
     assert "72.5" not in body
     assert "72.5" not in content_of(drill)
+    assert "72.5" not in content_of(composition)
     assert "72.5" not in content_of(panel)
     assert "61" in content_of(panel)
     assert body_response.context["readings_total"] == 1
@@ -1981,7 +2170,7 @@ def test_the_print_script_opens_the_data_tables():
 def test_the_scroll_script_is_loaded_on_every_report_page(signed_in):
     bodies = [content_of(signed_in.get(page)) for page in [reverse("reports"), *chart_pages()]]
 
-    assert len(bodies) == 5
+    assert len(bodies) == 6
     assert all("records/scroll.js" in page for page in bodies)
 
 
@@ -2005,12 +2194,14 @@ def test_the_scroll_script_saves_and_restores_the_scroll_position_per_path():
 def test_the_chart_tip_script_is_loaded_on_every_report_page(signed_in):
     bodies = [content_of(signed_in.get(page)) for page in [reverse("reports"), *chart_pages()]]
 
-    assert len(bodies) == 5
+    assert len(bodies) == 6
     assert all("records/chart-tips.js" in page for page in bodies)
     consistency = content_of(signed_in.get(reverse("report_consistency")))
     assert consistency.count('<g class="chart-tip"') == 2
     weight = content_of(signed_in.get(reverse("report_weight")))
-    assert weight.count('<g class="chart-tip"') == 2
+    assert weight.count('<g class="chart-tip"') == 1
+    composition = content_of(signed_in.get(reverse("report_composition")))
+    assert composition.count('<g class="chart-tip"') == 1
 
 
 def test_the_chart_tip_script_shows_and_hides_the_tip_from_the_shape_title():
@@ -2059,20 +2250,40 @@ def test_the_builders_return_the_whole_page_without_a_request(owner):
         "overview",
         "blood_pressure",
         "weight",
+        "composition",
         "consistency",
+    ]
+    assert [str(item["label"]) for item in context["report_nav"]] == [
+        "Overview",
+        "Blood pressure",
+        "Weight",
+        "Body composition",
+        "Consistency",
     ]
     assert context["report_nav"][0]["current"] is True
     assert context["report_nav"][0]["url"] == "/reports/?range=30d&metric=body_fat_pct"
 
     weight_page = build_report_weight(owner, {"range": "90d", "metric": "impedance"}, today)
-    assert set(weight_page) >= {"weight", "composition", "report_nav", "reports_url"}
+    assert set(weight_page) >= {"weight", "report_nav", "reports_url"}
+    assert "composition" not in weight_page
     assert weight_page["report_nav"][2]["current"] is True
     assert weight_page["report_nav"][2]["url"] == ("/reports/weight/?range=90d&metric=impedance")
     assert weight_page["weight"]["has_points"] is True
 
+    composition_page = build_report_composition(
+        owner, {"range": "90d", "metric": "impedance"}, today
+    )
+    assert set(composition_page) >= {"composition", "metric_options", "report_nav", "reports_url"}
+    assert "weight" not in composition_page
+    assert composition_page["composition"]["combined"] is False
+    assert composition_page["report_nav"][3]["current"] is True
+    assert composition_page["report_nav"][3]["url"] == (
+        "/reports/composition/?range=90d&metric=impedance"
+    )
+
     consistency_page = build_report_consistency(owner, {}, today)
     assert set(consistency_page) >= {"consistency", "weekly", "report_nav"}
-    assert consistency_page["report_nav"][3]["current"] is True
+    assert consistency_page["report_nav"][4]["current"] is True
     assert consistency_page["consistency"]["has_heatmap"] is True
 
     panel_page = build_metric_report(owner, PANEL, {"range": "90d"}, today)
@@ -2091,6 +2302,10 @@ def test_the_builders_return_the_whole_page_without_a_request(owner):
         "7-day average",
     ]
     assert any(row["average"] != "—" for row in drill["rows"])
+
+    fat = build_metric_report(owner, "body_fat_pct", {"range": "all"}, today)
+    assert fat["report_nav"][3]["current"] is True
+    assert fat["metric_label"] == "Body fat"
 
 
 def test_the_builders_return_none_for_an_unknown_metric(owner):
@@ -2150,9 +2365,9 @@ def test_the_seven_day_average_delta_is_absolute_mmhg_and_worse_when_it_rises(cl
 @pytest.mark.django_db
 def test_the_composition_card_honours_each_metric_domain(signed_in):
     for metric, (low, high) in METRIC_DOMAINS.items():
-        chart = signed_in.get(reverse("report_weight"), {"metric": metric}).context["composition"][
-            "chart"
-        ]
+        chart = signed_in.get(reverse("report_composition"), {"metric": metric}).context[
+            "composition"
+        ]["chart"]
 
         assert chart["y_min"] <= low, metric
         assert chart["y_max"] >= high, metric
@@ -2171,7 +2386,7 @@ def test_the_composition_domain_widens_instead_of_clipping_data_outside_it(clien
     client.force_login(user)
 
     chart = client.get(
-        reverse("report_weight"), {"metric": "body_fat_pct", "range": "all"}
+        reverse("report_composition"), {"metric": "body_fat_pct", "range": "all"}
     ).context["composition"]["chart"]
 
     assert chart["y_min"] <= 10
@@ -2190,7 +2405,7 @@ def test_the_composition_table_caps_at_two_hundred_rows_with_a_note_and_a_link(c
     )
     client.force_login(user)
 
-    response = client.get(reverse("report_weight"), {"metric": "body_fat_pct", "range": "all"})
+    response = client.get(reverse("report_composition"), {"metric": "body_fat_pct", "range": "all"})
     composition = response.context["composition"]
     body = content_of(response)
 
@@ -2208,10 +2423,8 @@ def test_the_composition_table_caps_at_two_hundred_rows_with_a_note_and_a_link(c
     assert "All body fat readings" in body
     assert "All skeletal muscle readings" in body
 
-    uncapped = (
-        content_of(client.get(reverse("report_weight"), {"metric": "body_fat_pct"}))
-        .split("Body composition", 1)[1]
-        .split("</section>", 1)[0]
+    uncapped = composition_card(
+        content_of(client.get(reverse("report_composition"), {"metric": "body_fat_pct"}))
     )
     assert "Showing the" not in uncapped
 

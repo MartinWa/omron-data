@@ -323,7 +323,13 @@ def test_the_site_nav_covers_every_reports_route_in_the_base_template():
     )
 
     assert anchor
-    for name in ("reports", "report_metric", "report_weight", "report_consistency"):
+    for name in (
+        "reports",
+        "report_metric",
+        "report_weight",
+        "report_composition",
+        "report_consistency",
+    ):
         assert f"url_name == '{name}'" in anchor.group(1)
 
 
@@ -332,7 +338,7 @@ def test_the_site_nav_marks_reports_active_on_the_dedicated_pages(client):
     visitor = get_user_model().objects.create_user(username="navdash")
     client.force_login(visitor)
 
-    for name in ("reports", "report_weight", "report_consistency"):
+    for name in ("reports", "report_weight", "report_composition", "report_consistency"):
         body = client.get(reverse(name)).content.decode()
         marked = re.findall(
             r'<a href="([^"]+)" class="active" aria-current="page">([^<]+)</a>', body
@@ -437,6 +443,19 @@ def test_the_toolbar_stays_on_one_scrollable_pills_row_on_narrow_screens():
     actions = css_block(mobile, ".report-toolbar .filters-actions {")
     assert "flex-shrink: 0;" in actions
     assert "margin-left: auto;" in actions
+
+
+def test_the_card_head_pills_keep_one_scrollable_row_on_narrow_screens():
+    css = APP_CSS.read_text(encoding="utf-8")
+    mobile = css_block(css, "@media (max-width: 640px) {")
+
+    pills = css_block(mobile, ".card-head .segmented {")
+    assert "min-width: 0;" in pills
+    assert "max-width: 100%;" in pills
+    assert "flex-wrap: nowrap;" in pills
+    assert "overflow-x: auto;" in pills
+    assert "scrollbar-width: none;" in pills
+    assert "display: none;" in css_block(mobile, ".card-head .segmented::-webkit-scrollbar {")
 
 
 def test_the_heatmap_cells_grow_to_a_cap_and_center_but_never_shrink_below_the_minimum():

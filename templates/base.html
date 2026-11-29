@@ -35,7 +35,7 @@
       {% if user.is_authenticated %}
       <nav class="site-nav" aria-label="{% translate 'Main' %}">
         <a href="{% url 'readings' %}"{% if request.resolver_match.url_name == 'readings' %} class="active" aria-current="page"{% endif %}>{% translate "Readings" %}</a>
-        <a href="{% url 'reports' %}"{% if request.resolver_match.url_name == 'reports' or request.resolver_match.url_name == 'report_metric' or request.resolver_match.url_name == 'report_weight' or request.resolver_match.url_name == 'report_consistency' %} class="active" aria-current="page"{% endif %}>{% translate "Reports" %}</a>
+        <a href="{% url 'reports' %}"{% if request.resolver_match.url_name == 'reports' or request.resolver_match.url_name == 'report_metric' or request.resolver_match.url_name == 'report_weight' or request.resolver_match.url_name == 'report_composition' or request.resolver_match.url_name == 'report_consistency' %} class="active" aria-current="page"{% endif %}>{% translate "Reports" %}</a>
         <a href="{% url 'imports' %}"{% if request.resolver_match.url_name == 'imports' or request.resolver_match.url_name == 'import_preview' %} class="active" aria-current="page"{% endif %}>{% translate "Imports" %}</a>
       </nav>
       {% endif %}

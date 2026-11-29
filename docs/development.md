@@ -285,7 +285,7 @@ page computes a coordinate, and no template does arithmetic.
 - The SVG carries `role="img"`, a non-empty `aria-label` and a `<title>` per bar, line, dot
   and mark, so a screen reader and a printed page get the numbers even without hover. Each
   SVG also ends with a hidden `.chart-tip` group (a rect and a text); `records/chart-tips.js`,
-  loaded via `{% block scripts %}` on all five report templates, listens for
+  loaded via `{% block scripts %}` on all six report templates, listens for
   `mouseover`/`focusin` on `.chart-dot`, `.chart-bar` and `.chart-line`, shows the tip above the
   shape with its child `<title>` text clamped inside the viewBox (flipping below near the top),
   and hides it again on `mouseout`/`focusout` — the native `<title>` stays as the fallback. The
@@ -349,7 +349,7 @@ page computes a coordinate, and no template does arithmetic.
   1-day custom range compares disjoint days; `RANGE_DAYS` drives the day-based keys and
   `RANGE_VERSUS` words the KPI "previous …" comparisons; the range options (`RANGE_KEYS`, `7d` first, `custom` last) come
   with `custom_from`/`custom_to`/`query_metric` for the shared toolbar partial
-  (`templates/partials/report_toolbar.html`, included by all five report templates:
+  (`templates/partials/report_toolbar.html`, included by all six report templates:
   the range pills, where Custom is a `popovertarget` button that opens the
   `custom-range-popover` popover — a GET form with the hidden `range=custom` (plus `metric`
   when the query carries one), the two date inputs and the Apply button laid out in one row —
@@ -373,13 +373,14 @@ page computes a coordinate, and no template does arithmetic.
   the three single-metric pills), the
   `report_nav` sub-navigation (whose links keep `range` and
   `metric` — and, for a custom range, `from`/`to` — via `filtered_url` and `_range_query`),
-  the back link and the window bookkeeping. Each of the five report templates loads
+  the back link and the window bookkeeping. Each of the six report templates loads
   `records/print.js` and `records/scroll.js` in its `{% block scripts %}`; `scroll.js` stores
   `window.scrollY` under `omron-scroll:<pathname>` in `sessionStorage` when a link to the same
   path is clicked and restores it on `DOMContentLoaded`/`pageshow`, so switching range pills
   or composition pills does not jump back to the top — and
   `build_reports(owner, params, today)` (overview: KPIs, section summary cards,
-  extremes), `build_report_weight(...)` (weight + composition cards),
+  extremes), `build_report_weight(...)` (the weight card),
+  `build_report_composition(...)` (the composition card and its metric pills),
   `build_report_consistency(...)` (heatmap + weekly + weekday cards) and
   `build_metric_report(owner, metric, params, today)` (drill-down; `metric == PANEL` is
   special-cased to the blood-pressure panel page, and `body_weight` gets a second,
@@ -402,14 +403,14 @@ axis, gap splitting, per-point dot tones), the custom-range parsing and resoluti
 clamped, reversed and invalid `from`/`to`), and that no `nan`, `inf` or
 `None` reaches the markup. `tests/test_report_pages.py` covers the pages: the sub-navigation
 and its active item on every page, the range chips, their default and the Custom button with
-its popover date form on all five pages, the six KPI numbers
+its popover date form on all six pages, the six KPI numbers
 and their units, the blood-pressure page with its two panels, category-coloured dots, the
 category legend and the latest category, the weight page and the weight drill-down with the
 7-day average
-line and column, the composition card with its combined body-fat and skeletal-muscle chart
+line and column, the composition page with its combined body-fat and skeletal-muscle chart
 and its per-series 7-day average lines (or one other metric at a time, with its own average
 line) and its domain, the hover `<title>`s on every dot, line and bar plus one tab stop per
-chart with arrow-key point navigation, the scroll and chart-tip scripts loaded on all five
+chart with arrow-key point navigation, the scroll and chart-tip scripts loaded on all six
 report pages, the table
 caps, the full-width heatmap card with its thinned week headings and the side-by-side
 weekly and weekday bar cards on the consistency page (also for a custom
