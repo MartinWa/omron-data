@@ -252,7 +252,7 @@ def test_the_sqlite_connection_waits_for_a_lock_and_takes_the_write_lock_first()
 
 def test_the_module_promises_the_login_urls_and_timezone_support():
     assert settings_module.LOGIN_URL == "login"
-    assert settings_module.LOGIN_REDIRECT_URL == "readings"
+    assert settings_module.LOGIN_REDIRECT_URL == "dashboards"
     assert settings_module.USE_TZ is True
 
 

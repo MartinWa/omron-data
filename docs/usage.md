@@ -13,9 +13,9 @@ token. Every page and every endpoint shows one account's rows and never another'
 ## Accounts
 
 Every account is created by an administrator; see [accounts](deployment.md#accounts-and-tokens).
-Log in at `/accounts/login/`. *Remember me* is ticked by default; clear it and the
-session ends when the browser closes. There is no self-service registration and no
-password reset by e-mail.
+Log in at `/accounts/login/`; a successful login opens the [dashboards](#the-dashboards-pages).
+*Remember me* is ticked by default; clear it and the session ends when the browser closes.
+There is no self-service registration and no password reset by e-mail.
 
 **One owner per person.** Readings, import runs and API tokens all belong to an
 account, and no page or endpoint ever returns another account's rows. Import for the
@@ -142,7 +142,8 @@ only fill gaps.
 
 ## The readings page
 
-`/readings/` is the home page: one card per event, newest first, 25 events per page. The
+`/readings/` holds the stored history: one card per event, newest first, 25 events per page.
+The site root redirects here, and a login opens the dashboards instead. The
 line above the list states how much is stored, for example *12 readings in 4 events
 stored for your account*, and adds how many events match the filters when any are set.
 

@@ -503,6 +503,7 @@ but the directory does not hold, and a picture that nothing names.
 | `test_api_contract.py` | The envelope, every parameter guardrail, level and include, paging, `Cache-Control` |
 | `test_shell.py` | The base template, the navigation, the theme bootstrap, static assets, formatting filters |
 | `test_error_pages.py` | The 404 and 500 pages |
+| `test_login.py` | That a fresh login lands on the dashboards |
 | `test_settings.py` | Every setting's parsing and its fail-loud default, the host and origin validator, the middleware order |
 | `test_security_headers.py` | One CSP with a per-request nonce on every page including the API reference and the error pages, and `no-store` on answers that carry data |
 | `test_rate_limiting.py` | The lockout after repeated wrong passwords on the login and the admin login route, and the refusal of the right password while it lasts |

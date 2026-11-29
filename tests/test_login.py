@@ -1,0 +1,20 @@
+import pytest
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+
+PASSWORD = "correct-horse-0001"  # noqa: S105
+
+
+@pytest.fixture
+def account(db):
+    return get_user_model().objects.create_user(username="alice", password=PASSWORD)
+
+
+def test_a_fresh_login_lands_on_the_dashboards(client, account):
+    response = client.post(
+        reverse("login"),
+        {"username": account.username, "password": PASSWORD},
+    )
+
+    assert response.status_code == 302
+    assert response.url == reverse("dashboards")
