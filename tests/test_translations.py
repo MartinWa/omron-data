@@ -1,13 +1,20 @@
 """Every marked message must exist in the Swedish catalogue, and compile."""
 
 import ast
+import sys
 from pathlib import Path
 
 import polib
+import pytest
 from django.template import engines
 from django.templatetags.i18n import BlockTranslateNode, TranslateNode
 
-from tools.compile_translations import catalogue_paths, catalogue_problems
+from tools import compile_translations
+from tools.compile_translations import (
+    catalogue_paths,
+    catalogue_problems,
+    entry_problems,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ("omron_data", "records", "parsing")
@@ -97,3 +104,42 @@ def test_the_catalogue_is_complete_and_clean():
     problems = [problem for source in catalogue_paths() for problem in catalogue_problems(source)]
 
     assert problems == []
+
+
+def plural(msgid, msgid_plural, forms):
+    entry = polib.POEntry(msgid=msgid, msgid_plural=msgid_plural)
+    entry.msgstr_plural = forms
+    return entry
+
+
+def test_the_compiler_accepts_plural_forms_whose_placeholders_differ_by_number():
+    entry = plural("%(day)s day", "%(days)s days", {0: "%(day)s dag", 1: "%(days)s dagar"})
+
+    assert entry_problems(entry) == []
+
+
+def test_the_compiler_rejects_a_plural_form_that_takes_the_other_forms_placeholders():
+    entry = plural("%(day)s day", "%(days)s days", {0: "%(days)s dag", 1: "%(days)s dagar"})
+
+    assert entry_problems(entry) == ["plural form 0 has different placeholders"]
+
+
+def test_the_compiler_rejects_a_plural_entry_that_skips_the_singular_form():
+    entry = plural("%(days)s days", "%(days)s days", {1: "%(days)s dagar"})
+
+    assert entry_problems(entry) == ["plural form 0 is missing"]
+
+
+def test_the_compiler_rejects_a_mistyped_braced_field():
+    entry = polib.POEntry(msgid="Up to {size} MB.", msgstr="Upp till {storlek} MB.")
+
+    assert entry_problems(entry) == ["different placeholders"]
+
+
+def test_the_compiler_refuses_to_pass_without_a_catalogue(monkeypatch, tmp_path):
+    monkeypatch.setattr(compile_translations, "SOURCE_DIR", tmp_path / "locale")
+    monkeypatch.setattr(sys, "argv", ["compile_translations.py", "--check"])
+
+    assert compile_translations.main() == 1
+    with pytest.raises(ValueError):
+        compile_translations.compile_catalogs(output=tmp_path / "compiled")

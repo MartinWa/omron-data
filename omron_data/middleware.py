@@ -46,7 +46,9 @@ class ContentSecurityPolicyMiddleware:
 
 
 def is_english_only(path: str) -> bool:
-    return path.startswith(ENGLISH_ONLY_PREFIXES)
+    return any(
+        path == prefix.rstrip("/") or path.startswith(prefix) for prefix in ENGLISH_ONLY_PREFIXES
+    )
 
 
 def supported_language(code: str | None) -> str:

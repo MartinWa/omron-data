@@ -45,7 +45,8 @@ def test_an_unsupported_cookie_falls_back_to_english(client):
 
     assert html_language(response) == ENGLISH
     assert response["Content-Language"] == ENGLISH
-    assert "Commons" not in response.content.decode()
+    assert "Remember me" in response.content.decode()
+    assert "Kom ihåg mig" not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -80,6 +81,7 @@ def test_posting_a_language_sets_a_private_cookie_and_keeps_the_whole_return_url
         assert cookie["httponly"] is True
         assert cookie["samesite"] == "Lax"
         assert cookie["secure"] is True
+        assert cookie["max-age"] == ""
 
 
 @pytest.mark.django_db
@@ -136,6 +138,12 @@ def test_the_generated_reference_stays_english_and_does_not_vary_by_cookie(clien
     assert response.status_code == 200
     assert response["Content-Language"] == ENGLISH
     assert "Cookie" not in response.headers.get("Vary", "")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/api/v1", "/admin"])
+def test_the_prefixes_without_their_trailing_slash_are_english_only_too(client, path):
+    assert with_language(client, SWEDISH).get(path)["Content-Language"] == ENGLISH
 
 
 @pytest.mark.django_db

@@ -6,7 +6,6 @@ compiled here with polib. Only the ``.po`` file is committed.
 """
 
 import argparse
-import os
 import re
 import sys
 from pathlib import Path
@@ -15,11 +14,7 @@ import polib
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIR = ROOT / "locale"
-PLACEHOLDER = re.compile(r"%\((\w+)\)[sd]|%[sd]")
-
-
-def output_dir() -> Path:
-    return Path(os.environ.get("OMRON_LOCALE_DIR") or SOURCE_DIR)
+PLACEHOLDER = re.compile(r"%\((\w+)\)[sd]|%[sd]|\{(\w+)\}")
 
 
 def catalogue_paths() -> list[Path]:
@@ -30,8 +25,8 @@ def _placeholders(text: str) -> tuple[frozenset[str], int]:
     named = set()
     positional = 0
     for match in PLACEHOLDER.finditer(text):
-        if match.group(1):
-            named.add(match.group(1))
+        if match.group(1) or match.group(2):
+            named.add(match.group(1) or match.group(2))
         else:
             positional += 1
     return frozenset(named), positional
@@ -53,12 +48,15 @@ def entry_problems(entry: polib.POEntry) -> list[str]:
     forms = sorted(entry.msgstr_plural.items(), key=lambda item: int(item[0]))
     if not forms:
         reasons.append("no plural forms")
+    elif 0 not in {int(index) for index, _ in forms}:
+        reasons.append("plural form 0 is missing")
     for index, text in forms:
-        source = entry.msgid if index == "0" else entry.msgid_plural
+        number = int(index)
+        source = entry.msgid if number == 0 else entry.msgid_plural
         if not text.strip():
-            reasons.append(f"plural form {index} is empty")
+            reasons.append(f"plural form {number} is empty")
         elif _placeholders(text) != _placeholders(source):
-            reasons.append(f"plural form {index} has different placeholders")
+            reasons.append(f"plural form {number} has different placeholders")
     return reasons
 
 
@@ -73,9 +71,12 @@ def catalogue_problems(source: Path) -> list[str]:
 
 
 def compile_catalogs(output: Path | None = None) -> list[Path]:
-    destination_root = output_dir() if output is None else output
+    destination_root = SOURCE_DIR if output is None else output
+    sources = catalogue_paths()
+    if not sources:
+        raise ValueError("No translation catalogue found under locale/.")
     written = []
-    for source in catalogue_paths():
+    for source in sources:
         problems = catalogue_problems(source)
         if problems:
             raise ValueError("The translation catalogue is incomplete:\n" + "\n".join(problems))
@@ -96,9 +97,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     arguments = parser.parse_args(argv)
     if arguments.check:
-        problems = [
-            problem for source in catalogue_paths() for problem in catalogue_problems(source)
-        ]
+        sources = catalogue_paths()
+        if not sources:
+            print("No translation catalogue found under locale/.", file=sys.stderr)
+            return 1
+        problems = [problem for source in sources for problem in catalogue_problems(source)]
         if problems:
             for problem in problems:
                 print(problem, file=sys.stderr)

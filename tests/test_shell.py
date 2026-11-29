@@ -145,7 +145,8 @@ def test_the_account_menu_holds_tokens_the_api_reference_and_a_post_logout():
 
 
 def test_the_footer_keeps_only_the_version_and_the_repository_link():
-    footer = base_source()[base_source().index('<footer class="site-footer">') :]
+    source = base_source()
+    footer = source[source.index('<footer class="site-footer">') : source.index("</footer>")]
 
     assert '<span class="footer-brand">' in footer
     assert "{{ app_version }}" in footer
