@@ -57,7 +57,7 @@
           <td class="tight" data-actions>
             <div class="row-confirm" data-row-confirm>
               {% if token.status != "active" %}
-              <a class="btn btn-sm btn-danger" href="?confirm={{ token.pk }}" data-row-start>{% translate "Delete" %}</a>
+              <a class="btn btn-sm btn-danger" href="{% querystring confirm=token.pk %}" data-row-start>{% translate "Delete" %}</a>
               <form method="post" action="{% url 'delete_token' token.pk %}" data-row-form{% if request.GET.confirm != token.pk|stringformat:"s" %} hidden{% endif %}>
                 {% csrf_token %}
                 <p class="small" id="delete-warning-{{ token.pk }}">{% blocktranslate trimmed with name=token.name %}Removes {{ name }} permanently; the name becomes available again.{% endblocktranslate %}</p>
@@ -65,7 +65,7 @@
                 <a class="btn btn-sm btn-ghost" href="{% url 'tokens' %}" data-row-cancel>{% translate "Cancel" %}</a>
               </form>
               {% else %}
-              <a class="btn btn-sm btn-danger" href="?confirm={{ token.pk }}" data-row-start>{% translate "Revoke" %}</a>
+              <a class="btn btn-sm btn-danger" href="{% querystring confirm=token.pk %}" data-row-start>{% translate "Revoke" %}</a>
               <form method="post" action="{% url 'revoke_token' token.pk %}" data-row-form{% if request.GET.confirm != token.pk|stringformat:"s" %} hidden{% endif %}>
                 {% csrf_token %}
                 <p class="small" id="revoke-warning-{{ token.pk }}">{% blocktranslate trimmed with name=token.name %}Clients using {{ name }} stop working immediately.{% endblocktranslate %}</p>

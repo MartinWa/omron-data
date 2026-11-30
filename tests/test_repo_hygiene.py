@@ -33,6 +33,9 @@ UNUSABLE_SECRET_KEYS = frozenset(
 ENV_LINE = re.compile(r"^(?P<name>[A-Za-z_][A-Za-z0-9_]*)=(?P<value>.*)$")
 COMPOSE_ENTRY = re.compile(r"^\s+-\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*$")
 TOP_LEVEL = re.compile(r"^(?P<key>[A-Za-z_][A-Za-z0-9_-]*):(?:\s|$)")
+PINNED_ACTION = re.compile(
+    r"^\s+uses: (?P<action>\S+)@(?P<sha>[0-9a-f]{40}) # v(?P<version>\S+)$", re.MULTILINE
+)
 YAML_FILES = (
     "compose.yaml",
     "compose.host-port.yaml",
@@ -393,10 +396,13 @@ def test_operational_tools_use_the_standard_library_only():
     assert 'positive_int("OMRON_THREADS"' in serve
     assert "threads=" in serve
     assert "verify_proxy_configuration()" in serve
+    assert 'verify_database_is_not_newer()\n    call_command("migrate"' in serve, (
+        "the downgrade guard runs before migrate"
+    )
     for gate in (
         "settings.DEBUG",
         "check_trusted_proxy",
-        "PLACEHOLDER_SECRET_KEYS",
+        "check_allowed_hosts",
         'probe_database(connections["default"])',
     ):
         assert gate in production
@@ -879,3 +885,15 @@ def test_documentation_images_are_small_and_every_named_one_exists():
     assert named, "no documentation page shows a picture"
     assert named - set(images) == set(), f"named but missing: {sorted(named - set(images))}"
     assert set(images) - named == set(), f"present but unused: {sorted(set(images) - named)}"
+
+
+def test_the_latest_reconciliation_pins_its_actions_and_cannot_race_a_release():
+    text = read(".github/workflows/promote-latest.yml")
+
+    assert len(PINNED_ACTION.findall(text)) == text.count("uses:"), "pin every action to a SHA"
+    assert "persist-credentials: false" in text
+    assert "group: release-image" in text
+    assert "cancel-in-progress: false" in text
+    assert "queue: max" in text, "one pending slot would let a reconcile cancel a release"
+    assert "workflow_dispatch:" in text
+    assert "schedule:" not in text, "a timer in the shared group could cancel a release run"

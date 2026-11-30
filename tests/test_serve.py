@@ -1,13 +1,28 @@
 import http.client
 import importlib
+import sqlite3
 import threading
+from contextlib import closing
 
 import pytest
+from django.db import connection
 from django.test import RequestFactory, override_settings
 from waitress.server import create_server
 
 import omron_data.settings as settings_module
-from tools.serve import listen_address, proxy_options, verify_proxy_configuration
+from tools import healthcheck
+from tools.check_production import (
+    check_allowed_hosts,
+    check_trusted_proxy,
+    trusted_proxy_missing,
+)
+from tools.serve import (
+    listen_address,
+    proxy_options,
+    verify_data_directory,
+    verify_database_is_not_newer,
+    verify_proxy_configuration,
+)
 
 
 def echo_app(environ, start_response):
@@ -126,3 +141,145 @@ def test_production_binds_all_interfaces(settings):
     settings.DEBUG = False
 
     assert listen_address(8000) == "*:8000"
+
+
+def test_the_health_check_asks_for_the_first_declared_hostname(monkeypatch):
+    monkeypatch.setenv("OMRON_ALLOWED_HOSTS", "omron.example.com, 192.0.2.10")
+
+    assert healthcheck.probe_host() == "omron.example.com"
+
+
+def test_the_health_check_asks_for_localhost_when_no_hostname_is_declared(monkeypatch):
+    monkeypatch.delenv("OMRON_ALLOWED_HOSTS", raising=False)
+
+    assert healthcheck.probe_host() == "localhost"
+
+
+def test_the_health_check_asks_for_the_domain_behind_a_wildcard_entry(monkeypatch):
+    monkeypatch.setenv("OMRON_ALLOWED_HOSTS", ".example.com")
+
+    assert healthcheck.probe_host() == "example.com"
+
+
+def test_the_health_check_passes_only_on_a_200(monkeypatch):
+    monkeypatch.setattr(healthcheck, "probe", lambda: 200)
+
+    assert healthcheck.main() == 0
+
+
+def test_the_health_check_fails_when_the_readiness_probe_answers_with_an_error(monkeypatch, capsys):
+    monkeypatch.setattr(healthcheck, "probe", lambda: 503)
+
+    assert healthcheck.main() == 1
+    assert "answered 503" in capsys.readouterr().err
+
+
+def test_the_health_check_fails_when_the_port_refuses_the_connection(monkeypatch, capsys):
+    def refuse():
+        raise ConnectionRefusedError("no listener")
+
+    monkeypatch.setattr(healthcheck, "probe", refuse)
+
+    assert healthcheck.main() == 1
+    assert "failed" in capsys.readouterr().err
+
+
+def test_the_server_refuses_to_start_when_the_database_directory_is_unusable(
+    settings, monkeypatch, tmp_path
+):
+    blocker = tmp_path / "data"
+    blocker.write_text("", encoding="utf-8")
+    monkeypatch.setitem(settings.DATABASES["default"], "NAME", str(blocker / "omron.sqlite3"))
+
+    with pytest.raises(SystemExit, match="Cannot write to"):
+        verify_data_directory()
+
+
+@pytest.mark.parametrize("hosts", (["127.0.0.1", "localhost"], ["localhost", "127.0.0.1"]))
+def test_the_production_gate_reports_the_default_hostnames_in_either_order(settings, hosts):
+    settings.DEBUG = False
+    settings.ALLOWED_HOSTS = hosts
+
+    assert check_allowed_hosts(settings)
+
+
+def test_the_production_gate_accepts_a_named_hostname(settings):
+    settings.DEBUG = False
+    settings.ALLOWED_HOSTS = ["omron.example.com"]
+
+    assert check_allowed_hosts(settings) == []
+
+
+def test_debug_mode_is_never_a_hostname_problem(settings):
+    settings.DEBUG = True
+    settings.ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+
+    assert check_allowed_hosts(settings) == []
+
+
+def test_the_production_gate_reports_a_missing_trusted_proxy(settings):
+    settings.DEBUG = False
+    settings.OMRON_TRUSTED_PROXY = ""
+
+    assert check_trusted_proxy(settings)
+    assert trusted_proxy_missing(settings) is True
+
+
+def test_the_production_gate_accepts_a_declared_trusted_proxy(settings):
+    settings.DEBUG = False
+    settings.OMRON_TRUSTED_PROXY = "*"
+
+    assert check_trusted_proxy(settings) == []
+    assert trusted_proxy_missing(settings) is False
+
+
+def test_debug_mode_is_never_a_trusted_proxy_problem(settings):
+    settings.DEBUG = True
+    settings.OMRON_TRUSTED_PROXY = ""
+
+    assert check_trusted_proxy(settings) == []
+    assert trusted_proxy_missing(settings) is False
+
+
+@pytest.fixture
+def database_file(transactional_db, tmp_path):
+    path = tmp_path / "current.sqlite3"
+    connection.ensure_connection()
+    with closing(sqlite3.connect(path)) as destination:
+        connection.connection.backup(destination)
+    return path
+
+
+@pytest.fixture
+def newer_database_file(database_file):
+    with sqlite3.connect(database_file) as raw:
+        raw.execute(
+            "INSERT INTO django_migrations (app, name, applied) "
+            "VALUES ('records', '9999_later', '2026-01-01 00:00:00')"
+        )
+    return database_file
+
+
+def point_the_server_at(settings, monkeypatch, path):
+    database = connection.copy()
+    database.settings_dict["NAME"] = str(path)
+    monkeypatch.setattr("tools.serve.connection", database)
+    monkeypatch.setitem(settings.DATABASES["default"], "NAME", str(path))
+
+
+def test_the_server_refuses_to_start_from_a_database_a_newer_release_migrated(
+    settings, monkeypatch, newer_database_file
+):
+    point_the_server_at(settings, monkeypatch, newer_database_file)
+
+    with pytest.raises(SystemExit) as exit_info:
+        verify_database_is_not_newer()
+
+    assert "records.9999_later" in str(exit_info.value)
+    assert "run a newer image" in str(exit_info.value)
+
+
+def test_the_server_starts_from_a_database_of_its_own_version(settings, monkeypatch, database_file):
+    point_the_server_at(settings, monkeypatch, database_file)
+
+    verify_database_is_not_newer()

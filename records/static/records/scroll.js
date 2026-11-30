@@ -1,6 +1,25 @@
 (function () {
   const KEY = "omron-scroll:" + window.location.pathname;
 
+  function remember(value) {
+    try {
+      window.sessionStorage.setItem(KEY, value);
+    } catch (error) {
+      return;
+    }
+  }
+
+  function take() {
+    try {
+      const saved = window.sessionStorage.getItem(KEY);
+      if (saved === null) return null;
+      window.sessionStorage.removeItem(KEY);
+      return saved;
+    } catch (error) {
+      return null;
+    }
+  }
+
   document.addEventListener("click", function (event) {
     const target = event.target;
     if (!target || !target.closest) return;
@@ -8,14 +27,13 @@
     if (!link) return;
     const url = new URL(link.getAttribute("href"), window.location.href);
     if (url.pathname === window.location.pathname) {
-      window.sessionStorage.setItem(KEY, String(window.scrollY));
+      remember(String(window.scrollY));
     }
   });
 
   function restore() {
-    const saved = window.sessionStorage.getItem(KEY);
+    const saved = take();
     if (saved === null) return;
-    window.sessionStorage.removeItem(KEY);
     window.scrollTo(0, Number(saved) || 0);
   }
 

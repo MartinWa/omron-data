@@ -166,12 +166,10 @@ def main():
     tag = os.environ["RELEASE_TAG"]
     repository = os.environ["GITHUB_REPOSITORY"]
     commit = validate_source(tag, tag_created=os.environ.get("TAG_CREATED", ""))
-    latest = publish_release(repository, tag, check_only=arguments.check)
-    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-        if arguments.check:
+    publish_release(repository, tag, check_only=arguments.check)
+    if arguments.check:
+        with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
             output.write(f"version={tag}\ncommit={commit}\n")
-        else:
-            output.write(f"latest={str(latest).lower()}\n")
 
 
 if __name__ == "__main__":

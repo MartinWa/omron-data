@@ -133,9 +133,9 @@ Rapport (20 juni, 2024 – 1 juli, 2024).csv: 9 readings, 9 created, 0 skipped, 
 | `created` | Rows written for the first time |
 | `skipped` | Rows already stored with the same value, and a reading the file itself carried twice; nothing was written |
 | `conflicts` | Rows whose value differs from the stored one; the stored value was kept |
-| `overwritten` | Rows the file replaced, counted only with overwrite enabled |
+| `overwritten` | Rows the file replaced, by value or by note, counted only with overwrite enabled |
 | `panels` | Blood-pressure events created by this import |
-| `invalid` | Timestamps the file names that do not exist in the configured time zone; not imported |
+| `invalid` | Readings that cannot be stored: a timestamp the zone does not have, or a value the column cannot hold; not imported |
 
 **A conflict is reported rather than applied.** Every import is a snapshot of a window
 and windows overlap, so a second look at the same moment can carry a different number:
@@ -150,12 +150,25 @@ where you can see it:
 
 The preview lists the same disagreements with the stored and the incoming value side by
 side. `--overwrite` on the command line applies the file's values instead and counts
-them as `overwritten`; the browser has no overwrite button, by design.
+them as `overwritten`; the browser has no overwrite button, by design. Overwriting takes
+the note from the file as well: a note the file carries replaces the stored one, and a row
+whose only change is the note counts as `overwritten` rather than `skipped`. A file that
+says nothing about a note leaves the stored one alone, so `--overwrite` never clears a note.
 
-**`invalid`** is not a bad reading but an impossible moment: a wall-clock time that the
-configured zone skipped, such as the hour a daylight-saving change removes. Those rows
-are listed with the zone name so you can check that `OMRON_TIME_ZONE` matches the app.
-Each distinct timestamp counts once.
+**`invalid`** counts readings that cannot be stored, for one of two reasons. The first is
+an impossible moment: a wall-clock time that the configured zone skipped, such as the hour
+a daylight-saving change removes. Those rows are listed with the zone name so you can check
+that `OMRON_TIME_ZONE` matches the app. The second is an impossible value: a number the
+column cannot hold — a million or more, say `12345678.9`, `999999.9996`, which would round
+up to a million, or a `NaN` from a damaged export. That row is reported with its metric and
+the value is left out, while the rest of the row still imports; a stored value is never
+replaced by one. Each metric at each moment counts once, however many sections carry it:
+two different impossible values for the same metric and moment are one rejected row,
+reported with the first of them.
+
+Notes are only ever filled in by a plain import: a moment with no note takes the one the
+file carries, on the event and on its systolic row alike, and a moment that already has a
+note keeps it even when the file disagrees. `--overwrite` is the way to replace a note.
 
 ### Overlapping windows and the ledger
 
@@ -168,6 +181,27 @@ Every import is recorded in a ledger: the file name, its SHA-256 checksum, how m
 readings it carried, the four counts and the span it covered. A file whose checksum is
 already in the ledger is not parsed again, which makes a repeated import free and
 answers "have I imported September yet?".
+
+A file is retried automatically only when everything recorded for it was rejected in full. A run
+qualifies when it stored nothing — no created rows and no panels — and touched nothing else
+either: no skipped, conflicted or overwritten rows, and at least one reading, all of them thrown
+away. Only then does the next attempt parse the file again and record a fresh run, which is what
+makes the zone remedy work for an export whose rows all fell in a daylight-saving gap. Every run
+recorded for the file counts, so a `--replay` of it in the same wrong zone closes the door too.
+Anything else answers "already imported": a run that stored or touched even one row means those
+rows now sit at the instants the old zone gave them, and parsing the file again would store the
+rest a second time. A file that holds one permanently bad row is therefore imported once, bad
+row and all, and answers "already imported" from then on.
+
+Recovering a file that was half imported after a zone correction takes two steps. Purge the run
+that created the rows — `purge_import`, or the **Purge** button on the imports page — and then
+import the file again with replay: `--replay` on the command line, or the **Replay** checkbox on
+the preview. The plain import after the purge still answers "already imported", because the
+ledger remembers every attempt at that file, including a replay that skipped its rows and stored
+nothing, and a single entry that did more than reject is enough to keep the file closed. Replay
+is what steps around the ledger and stores the readings at the corrected instants. A zone that
+was wrong without rejecting anything needs the same two steps: those readings are stored at the
+wrong instant, and the file answers "already imported" like any other.
 
 Two situations want a known file anyway: a purge may have removed readings that a later
 window also contains, and a newer version of this tool may understand columns that older
@@ -204,6 +238,11 @@ temperature are plain readings, one row per metric.
 | *Metric* | One metric from the registry, or *All metrics*. Choosing a component (`Systolic`, `Pulse`) keeps the whole panel that contains it, so the event is never shown as a bare number |
 | *From* / *To* | Inclusive local dates. *From* starts at midnight, *To* runs to the end of that day |
 | *Search* | Case-insensitive substring of the note; it does not search numbers or file names |
+
+A date that is not a date (`2024-02-31`) is ignored, and the page names it above the
+filter bar instead of pretending the filter applied. A date the parser accepts in its
+basic form (`20240610`) is applied, and the box shows it as `2024-06-10`, the form the
+input needs.
 
 The filters combine, survive paging, and are repeated in the URL, so a view can be
 bookmarked. *Clear* removes them. The form submits itself when a field changes and keeps
@@ -437,7 +476,7 @@ whatever the UI language is.
 | `uv run python manage.py import_omron PATH --owner alice` | Import every `*.csv` in a directory (or one file) for one owner. `--create-user` creates the account if it does not exist |
 | `import_omron PATH --owner alice --dry-run` | Report the counts and write nothing |
 | `import_omron PATH --owner alice --replay` | Import a file whose checksum is known, without overwriting stored values |
-| `import_omron PATH --owner alice --overwrite` | Apply the file's values where they differ from what is stored |
+| `import_omron PATH --owner alice --overwrite` | Apply the file's values and notes where they differ from what is stored |
 | `uv run python manage.py coverage --owner alice` | Per metric: count, first, last, and every gap longer than seven days |
 | `uv run python manage.py purge_import --id 4 --owner alice` | Delete the rows one import run created, then the run. `--dry-run` reports the row count first |
 | `uv run python manage.py make_token --owner alice --name laptop` | Issue an API token and print the secret once. `--expires-days 90` sets an expiry |

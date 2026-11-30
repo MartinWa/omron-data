@@ -48,11 +48,11 @@
 </div>
 {% endif %}
 
-{% if summary.conflict_total or summary.invalid_total %}
+{% if summary.conflict_total or summary.invalid_total or summary.unstorable_total %}
 <div class="card">
   <div class="card-head">
     <h2>{% translate "Warnings" %}</h2>
-    <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.conflict_total|add:summary.invalid_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
+    <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.conflict_total|add:summary.invalid_total|add:summary.unstorable_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
   </div>
   <ul class="warning-groups">
     {% if summary.conflict_total %}
@@ -100,6 +100,40 @@
         </summary>
         <p class="warning-lines">
           {{ summary.invalid_sentence }}
+        </p>
+      </details>
+    </li>
+    {% endif %}
+    {% if summary.unstorable_total %}
+    <li class="warning-group">
+      <details>
+        <summary>
+          <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.unstorable_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
+          <span>{% translate "The file holds a value that cannot be stored" %}</span>
+        </summary>
+        <div class="table-wrap">
+          <table class="table">
+            <caption class="visually-hidden">{% translate "Readings whose value the column cannot hold" %}</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="nowrap">{% translate "Measured" %}</th>
+                <th scope="col">{% translate "Reading" %}</th>
+                <th scope="col" class="num">{% translate "In file" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in summary.unstorable %}
+              <tr>
+                <td class="muted nowrap">{{ row.at }}</td>
+                <td>{{ row.metric }}</td>
+                <td class="num">{{ row.value }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="warning-lines">
+          {{ summary.unstorable_sentence }}{% if summary.unstorable_hidden %} {% blocktranslate trimmed with shown=summary.unstorable|length total=summary.unstorable_total %}Showing the first {{ shown }} of {{ total }}.{% endblocktranslate %}{% endif %}
         </p>
       </details>
     </li>
@@ -164,7 +198,7 @@
       {% translate "Replay: fill gaps without replacing stored readings" %}
     </label>
     {% endif %}
-    <button class="btn btn-primary" type="submit" name="action" value="confirm" data-submit-once>{% translate "Confirm import" %}</button>
+    <button class="btn btn-primary" type="submit" name="action" value="confirm" data-submit-once data-done-label="{% translate 'Importing…' %}">{% translate "Confirm import" %}</button>
     <button class="btn btn-ghost" type="submit" name="action" value="cancel">{% translate "Cancel" %}</button>
   </form>
 </div>

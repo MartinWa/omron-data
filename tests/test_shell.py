@@ -15,7 +15,7 @@ from django.urls import reverse
 
 from omron_data.context_processors import REPOSITORY_URL
 from records.templatetags.assets import asset
-from records.templatetags.formatting import axis_unit, elided_pages, isodate, isominute, num
+from records.templatetags.formatting import axis_unit, elided_pages, isodate, num
 
 TEMPLATES = Path(settings.BASE_DIR) / "templates"
 APP_CSS = Path(finders.find("records/app.css"))
@@ -627,6 +627,37 @@ def test_the_theme_and_filter_storage_keys_keep_the_omron_data_namespace():
     assert re.findall(r"sessionStorage\.(?:getItem|setItem|removeItem)\(storageKey\)", filters)
 
 
+def test_every_storage_call_in_the_filter_and_scroll_scripts_is_guarded():
+    for name in ("filters.js", "scroll.js"):
+        lines = static_source(name).splitlines()
+        unguarded = [
+            line
+            for index, line in enumerate(lines)
+            if "sessionStorage." in line
+            and not any("try {" in earlier for earlier in lines[max(0, index - 4) : index])
+        ]
+
+        assert unguarded == [], f"{name} reaches storage outside a try block"
+
+
+def test_the_confirm_button_takes_its_busy_label_from_the_template():
+    script = static_source("submit-once.js")
+    preview = (TEMPLATES / "records" / "import_preview.html").read_text(encoding="utf-8")
+
+    assert "button.dataset.doneLabel" in script
+    assert "Importing" not in script
+    assert "pageshow" in script
+    assert "data-done-label=\"{% translate 'Importing…' %}\"" in preview
+
+
+def test_the_print_block_never_pushes_a_report_card_onto_a_page_of_its_own():
+    css = APP_CSS.read_text(encoding="utf-8")
+    print_block = css[css.index("@media print {") :]
+
+    assert ".report-card" not in print_block
+    assert "break-inside: avoid" in print_block
+
+
 def test_every_loaded_template_library_exists_in_an_installed_app():
     available = set(get_installed_libraries())
     loaded = set()
@@ -719,6 +750,22 @@ def test_num_groups_thousands_and_honours_the_asked_for_decimals():
     assert num(Decimal("100")) == "100"
 
 
+def test_num_keeps_an_unrepresentable_magnitude_brief():
+    for value in ("1E+999999", "-1E+999999", "1E-999999"):
+        text = num(value)
+
+        assert num(Decimal(value)) == text
+        assert len(text) < 20
+        assert re.search(r"\d{20}", text) is None
+
+
+def test_num_still_renders_an_ordinary_value_and_a_grouped_one():
+    assert num(Decimal("3365")) == "3,365"
+    assert num(Decimal("3365"), 1) == "3,365.0"
+    assert num(Decimal("0.0004")) == "0.0004"
+    assert num(Decimal("72.4")) == "72.4"
+
+
 def test_axis_unit_keeps_the_percent_tight_and_spaces_every_other_unit():
     assert axis_unit("") == ""
     assert axis_unit(None) == ""
@@ -736,15 +783,6 @@ def test_isodate_renders_the_day_or_the_minute_and_passes_other_values_through()
     assert isodate(date(2024, 6, 10)) == "2024-06-10"
     assert isodate("10 June 2024") == "10 June 2024"
     assert isodate(None) == "—"
-
-
-def test_isominute_renders_the_minute_and_falls_back_to_the_raw_text():
-    moment = datetime(2024, 6, 10, 8, 30, 15, tzinfo=UTC)
-
-    assert isominute(moment) == "2024-06-10 08:30"
-    assert isominute("2024-06-10T08:30:15") == "2024-06-10 08:30"
-    assert isominute("whenever") == "whenever"
-    assert isominute(None) == "—"
 
 
 def test_elided_pages_keeps_the_ends_and_elides_the_middle():

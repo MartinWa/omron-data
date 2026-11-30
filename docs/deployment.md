@@ -36,6 +36,25 @@ It cannot quietly deploy a published image or overwrite a release tag with local
 `tools/audit_image.sh IMAGE` audits an image by digest for HIGH and CRITICAL
 vulnerabilities and optionally writes its SPDX SBOM.
 
+`latest` is written by one workflow only: `promote-latest.yml`, which runs from the default
+branch after every release run, shares the release workflow's concurrency group so the two
+cannot interleave, and re-points `latest` at the highest version in the registry; it can also
+be run by hand, from the default branch, when a release run has been missed.
+It only exists once that file is on `main`.
+`.github/workflows/release.yml` publishes the version tag and never touches `latest`, so there
+is no promotion step for a tag to run from an older commit. The one way left to move `latest`
+is a tag pushed by hand from a commit that predates this arrangement: that commit's own copy
+of the release workflow writes `latest` inside its run, and the reconciliation repairs it once
+that run has finished, which leaves the window of that one run. That window costs no data: an
+image refuses to start against a database that records migrations it does not carry, and says
+to run a newer image, so an older image never serves old code over a newer schema.
+`latest` on the image follows the highest version in the registry, while the *Latest* badge
+on the Releases page follows the highest published release, so a run that promoted an image
+and died before writing its Release leaves the tag one version ahead of the badge; the tag is
+what a deployment reads. A deployment that must not move at all pins what it runs instead of
+following `latest`: `OMRON_IMAGE=ghcr.io/martinwa/omron-data:1.0.0`, or the digest
+`ghcr.io/martinwa/omron-data@sha256:...`, which an upgrade then changes deliberately.
+
 A release is built from scratch rather than from the CI build cache, so a published image
 always carries the Debian security updates that the base image's `apt-get upgrade` layer
 picks up at build time. The CI checks job keeps reusing the cache to stay fast, which is why
@@ -466,9 +485,12 @@ docker compose exec -T omron-data python tools/check_production.py
 docker compose exec -T omron-data python tools/healthcheck.py
 ```
 
-`check_production.py` requires `OMRON_DEBUG` off, a declared trusted proxy, a private
-secret, a writable database and directory, and a complete, consistent migration history.
-It prints one line per problem. The container runs `healthcheck.py`, which probes
-`127.0.0.1` on `OMRON_PORT` with the first hostname from
-`OMRON_ALLOWED_HOSTS` as the `Host` header, so a wrong `OMRON_ALLOWED_HOSTS` shows up here
-as an unhealthy container rather than as a silent 400 on every page.
+`check_production.py` requires `OMRON_DEBUG` off, a declared trusted proxy, hostnames named
+for the proxy, a writable database and directory, and a complete, consistent migration
+history. It prints one line per problem. It is also the only check that catches
+`OMRON_ALLOWED_HOSTS` left at its default `127.0.0.1,localhost` with `OMRON_DEBUG` off,
+which is the mistake that answers `400` on every page. The container runs `healthcheck.py`,
+which probes `127.0.0.1` on `OMRON_PORT` with the first hostname from
+`OMRON_ALLOWED_HOSTS` as the `Host` header, so it reports whether the app serves and whether
+its database is ready; a value in that variable is always accepted by Django, so the probe
+cannot tell you the hostname is the wrong one.

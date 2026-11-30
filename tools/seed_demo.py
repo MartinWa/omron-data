@@ -192,8 +192,8 @@ def main() -> int:
         name = f"Rapport ({label(start)} – {label(end)}).csv"
         path = options.out / name
         path.write_text(text, encoding="utf-8", newline="")
-        print(f"{name}: {len([line for line in text.splitlines()[1:] if line.strip()])} readings")
-    print(f"{len(days())} days of synthetic history, {len(pressure)} blood-pressure readings")
+        print(f"{name}: {len([line for line in text.splitlines()[1:] if line.strip()])} data rows")
+    print(f"{len(days())} days of synthetic history, {len(pressure)} blood-pressure rows")
     return 0
 
 

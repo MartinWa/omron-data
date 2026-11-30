@@ -83,6 +83,9 @@ msgstr "%(total)s på %(buckets)s"
 msgid "%(total)s in %(period)s"
 msgstr "%(total)s i %(period)s"
 
+msgid "%(value)s is not a date, so the filter was ignored."
+msgstr "%(value)s är inte ett datum, så filtret ignorerades."
+
 msgid "%(window)s · %(days)s with readings · %(readings)s"
 msgstr "%(window)s · %(days)s med mätningar · %(readings)s"
 
@@ -476,6 +479,9 @@ msgstr "Importerade %(file)s: %(counts)s."
 msgid "Imported CSV exports, newest first"
 msgstr "Importerade CSV-exporter, nyast först"
 
+msgid "Importing…"
+msgstr "Importerar…"
+
 msgid "Imports"
 msgstr "Importer"
 
@@ -758,6 +764,9 @@ msgstr "Mätningar per veckodag från %(period)s"
 msgid "Readings that differ from the stored value"
 msgstr "Mätningar som skiljer sig från det sparade värdet"
 
+msgid "Readings whose value the column cannot hold"
+msgstr "Mätningar vars värde kolumnen inte kan lagra"
+
 msgid "Remaining readings in this export, newest first"
 msgstr "Återstående mätningar i den här exporten, nyast först"
 
@@ -952,6 +961,9 @@ msgstr "Filen skiljer sig från en mätning du redan har"
 msgid "The file is not UTF-8 text."
 msgstr "Filen är inte UTF-8-text."
 
+msgid "The file holds a value that cannot be stored"
+msgstr "Filen innehåller ett värde som inte kan lagras"
+
 msgid "The file names a moment that does not exist"
 msgstr "Filen anger en tidpunkt som inte finns"
 
@@ -1051,9 +1063,6 @@ msgstr "dag"
 msgid "days"
 msgstr "dagar"
 
-msgid "down %(percent)s percent"
-msgstr "ned %(percent)s procent"
-
 msgid "down %(value)s"
 msgstr "ned %(value)s"
 
@@ -1071,9 +1080,6 @@ msgstr "månader"
 
 msgid "new panels"
 msgstr "nya paneler"
-
-msgid "no reading in %(comparison)s to compare"
-msgstr "ingen mätning i %(comparison)s att jämföra med"
 
 msgid "no unit"
 msgstr "ingen enhet"
@@ -1107,9 +1113,6 @@ msgstr "idag"
 
 msgid "unchanged"
 msgstr "oförändrat"
-
-msgid "up %(percent)s percent"
-msgstr "upp %(percent)s procent"
 
 msgid "up %(value)s"
 msgstr "upp %(value)s"
@@ -1189,6 +1192,14 @@ msgid "%(title)s on %(date)s: %(n)s reading"
 msgid_plural "%(title)s on %(date)s: %(n)s readings"
 msgstr[0] "%(title)s den %(date)s: %(n)s mätning"
 msgstr[1] "%(title)s den %(date)s: %(n)s mätningar"
+
+msgid "%(values)s and %(count)s more"
+msgstr "%(values)s och %(count)s till"
+
+msgid "%(values)s cannot be stored, so it is not imported."
+msgid_plural "%(values)s cannot be stored, so they are not imported."
+msgstr[0] "%(values)s kan inte lagras, så den importeras inte."
+msgstr[1] "%(values)s kan inte lagras, så de importeras inte."
 
 msgid ""
 "Deletes the %(n)s measurement this run created from %(file)s, then the run itself. Other runs "

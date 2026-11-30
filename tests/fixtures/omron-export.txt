@@ -1,0 +1,15 @@
+﻿Datum,Tid,Systoliskt tryck (mmHg),Diastoliskt tryck (mmHg),Puls (slag/min),Anmärkningar,Mätläge
+04 juli 2024,10:31,145,81,68,,AFib
+13 dec. 2024,07:05,132,84,70,,
+01 mars 2025,19:42,128,79,64,,
+
+Mätdatum,Tid,Lokalt mätdatum,Viktenhet,Manuell inmatning,Vikt (kg),Vikt (lbs),Genomsnittlig vikt (kg),BMI,Kroppsfett (%),Skelettmuskulatur %,Visceral fettnivå,Ämnesomsättning vid vila,Kroppsvatten (%),Fettfri massa (kg),Fettfri massa (lbs),Fettfri massa (kg),Genomsnittlig fettfri massa (kg),Impedans
+25 nov. 2026,07:43,24 nov. 2026,kg,0,"82,4","181,0","82,3",27.1,"21,3","31,2",9,1720,-,-,-,"64,85","64,9","402,5"
+26 nov. 2026,07:41,25 nov. 2026,kg,0,"82,1","181,0","82,2",27.0,"21,2","31,3",9,1718,-,-,-,"64,8","64,8","401,0"
+
+Datum,Tid,Temperatur (°C),Anmärkningar,Mätläge
+25 nov. 2026,07:43,"36,5",,
+
+Datum,Tid,Vikt (kg),BMI,Kategori,Ämnesomsättning vid vila,Skelettmuskulaturprocent,Kroppsfett–procent,Visceral fettnivå,Källa
+25 nov. 2026,07:43,"82,4",27.1,12,1720,"31,2%","21,3%",9,0
+26 nov. 2026,07:41,"82,1",27.0,12,1718,"31,3%","21,2%",9,0

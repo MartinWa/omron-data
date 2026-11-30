@@ -4,9 +4,12 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django import template
 from django.utils.formats import number_format
 
+from records.importer import value_text
+
 register = template.Library()
 
 DASH = "—"
+FIXED_EXPONENT_LIMIT = 15
 
 
 def _decimal(value):
@@ -24,6 +27,8 @@ def num(value, decimals=None):
     number = _decimal(value)
     if number is None:
         return DASH
+    if abs(number.adjusted()) > FIXED_EXPONENT_LIMIT:
+        return value_text(number)
     if decimals is None:
         text = f"{number.normalize():f}"
         if "." in text:
@@ -52,18 +57,6 @@ def axis_unit(unit):
 @register.filter
 def elided_pages(page):
     return page.paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1)
-
-
-@register.filter(expects_localtime=True)
-def isominute(value):
-    if not value:
-        return DASH
-    if isinstance(value, datetime):
-        return value.strftime("%Y-%m-%d %H:%M")
-    try:
-        return datetime.fromisoformat(str(value)).strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        return str(value)
 
 
 @register.filter(expects_localtime=True)

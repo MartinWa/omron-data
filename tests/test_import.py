@@ -13,10 +13,12 @@ from django.test.utils import CaptureQueriesContext
 from parsing.report import Reading, parse_text
 from records.importer import (
     CONFLICT,
+    UNSTORABLE,
     Rejected,
     import_readings,
     import_report,
     local_zone,
+    value_text,
 )
 from records.management.commands.import_omron import stamp
 from records.models import ImportRun, Measurement
@@ -32,6 +34,13 @@ def report(*rows: str) -> str:
 
 def window(*rows: str) -> list[Reading]:
     return parse_text(report(*rows))
+
+
+WEIGHT_HEADER = "Datum,Tid,Vikt (kg)"
+
+
+def weights(*rows: str) -> str:
+    return "\n".join([WEIGHT_HEADER, *rows, ""])
 
 
 def counts(**overrides: int) -> dict[str, int]:
@@ -204,6 +213,68 @@ def test_panel_note_is_refreshed_when_a_component_carries_it(owner):
     assert panel.note == "AFib"
 
 
+def test_overwrite_leaves_a_stored_note_alone_when_the_file_carries_none(owner):
+    import_readings(owner, window("10 juni 2024,08:00,130,85,70,,AFib"))
+
+    result = import_readings(owner, window("10 juni 2024,08:00,130,85,70,,"), overwrite=True)
+
+    assert result == counts(skipped=3)
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").note == "AFib"
+    assert Measurement.objects.get(owner=owner, metric="blood_pressure").note == "AFib"
+
+
+def test_overwrite_replaces_a_stored_note_the_file_disagrees_with(owner):
+    import_readings(owner, window("10 juni 2024,08:00,130,85,70,,AFib"))
+
+    result = import_readings(
+        owner, window("10 juni 2024,08:00,130,85,70,,Measure now"), overwrite=True
+    )
+
+    assert result == counts(skipped=2, overwritten=1)
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").note == "Measure now"
+    assert Measurement.objects.get(owner=owner, metric="blood_pressure").note == "Measure now"
+
+
+def test_overwrite_applies_a_note_the_stored_row_does_not_carry(owner):
+    import_readings(owner, window("10 juni 2024,08:00,130,85,70,,"))
+
+    result = import_readings(owner, window("10 juni 2024,08:00,130,85,70,,AFib"), overwrite=True)
+
+    assert result == counts(skipped=2, overwritten=1)
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").note == "AFib"
+    assert Measurement.objects.get(owner=owner, metric="blood_pressure").note == "AFib"
+
+
+def test_a_plain_import_fills_an_empty_component_note_and_still_counts_it_skipped(owner):
+    import_readings(owner, window("10 juni 2024,08:00,130,85,70,,"))
+
+    result = import_readings(owner, window("10 juni 2024,08:00,130,85,70,,AFib"))
+
+    assert result == counts(skipped=3)
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").note == "AFib"
+    assert Measurement.objects.get(owner=owner, metric="blood_pressure").note == "AFib"
+
+
+def test_a_plain_import_never_replaces_a_stored_note(owner):
+    import_readings(owner, window("10 juni 2024,08:00,130,85,70,,AFib"))
+
+    result = import_readings(owner, window("10 juni 2024,08:00,130,85,70,,Measure now"))
+
+    assert result == counts(skipped=3)
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").note == "AFib"
+    assert Measurement.objects.get(owner=owner, metric="blood_pressure").note == "AFib"
+
+
+def test_a_plain_import_never_clears_a_stored_note(owner):
+    import_readings(owner, window("10 juni 2024,08:00,130,85,70,,AFib"))
+
+    result = import_readings(owner, window("10 juni 2024,08:00,130,85,70,,"))
+
+    assert result == counts(skipped=3)
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").note == "AFib"
+    assert Measurement.objects.get(owner=owner, metric="blood_pressure").note == "AFib"
+
+
 def test_ambiguous_autumn_hour_still_deduplicates(owner):
     autumn = window("26 oktober 2025,02:30,130,85,70,,")
 
@@ -262,7 +333,281 @@ def test_command_reports_a_wall_clock_that_never_existed(owner, tmp_path):
     )
     assert "total: 1 files, 3 readings, 0 created, 0 skipped, 0 conflicts, 0 overwritten" in text
     assert "1 invalid" in text
+    assert "cannot hold" not in text
     assert not Measurement.objects.filter(owner=owner).exists()
+
+
+def test_a_value_the_column_cannot_hold_is_rejected_and_nothing_is_written(owner, tmp_path):
+    (tmp_path / "export.csv").write_text(weights("10 juni 2024,08:00,12345678.9"), encoding="utf-8")
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    text = out.getvalue()
+    assert "export.csv: 1 readings, 0 created" in text
+    assert "1 invalid" in text
+    assert (
+        "  2024-06-10 08:00 body_weight: 12345678.9 is not a number the column can hold, "
+        "so it was not imported\n" in text
+    )
+    assert "OMRON_TIME_ZONE" not in text
+    assert "does not exist in" not in text
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+
+@pytest.mark.parametrize("cell", ["NaN", "Infinity"])
+def test_the_command_names_the_value_it_could_not_store(owner, tmp_path, cell):
+    (tmp_path / "export.csv").write_text(weights(f"10 juni 2024,08:00,{cell}"), encoding="utf-8")
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    assert f"body_weight: {cell} is not a number the column can hold" in out.getvalue()
+    assert "OMRON_TIME_ZONE" not in out.getvalue()
+
+
+@pytest.mark.parametrize("cell", ["12345678,9", "1e9", "NaN", "Infinity", "999999,9996", "1000000"])
+def test_a_cell_the_column_cannot_hold_is_counted_invalid(owner, cell):
+    rejected: list[Rejected] = []
+
+    result = import_readings(
+        owner,
+        [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal(cell.replace(",", ".")))],
+        rejected=rejected,
+    )
+
+    assert result == counts(invalid=1)
+    assert not Measurement.objects.filter(owner=owner).exists()
+    assert [item.kind for item in rejected] == [UNSTORABLE]
+    assert rejected[0].metric == "body_weight"
+
+
+def test_one_bad_cell_counts_once_however_many_rows_carry_it(owner):
+    at = datetime(2024, 6, 10, 8, 0)
+    rejected: list[Rejected] = []
+
+    result = import_readings(
+        owner,
+        [
+            Reading(at, "body_weight", Decimal("12345678.9")),
+            Reading(at, "body_weight", Decimal("12345678.9")),
+        ],
+        rejected=rejected,
+    )
+
+    assert result == counts(invalid=1)
+    assert len(rejected) == 1
+
+
+def test_the_largest_value_the_column_holds_still_imports(owner):
+    result = import_readings(
+        owner, [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal("999999.999"))]
+    )
+
+    assert result == counts(created=1)
+    stored = Measurement.objects.get(owner=owner, metric="body_weight")
+    assert stored.value == Decimal("999999.999")
+
+
+def test_a_value_that_rounds_inside_the_limit_is_stored_as_the_rounded_value(owner):
+    result = import_readings(
+        owner, [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal("999999.9994"))]
+    )
+
+    assert result == counts(created=1)
+    stored = Measurement.objects.get(owner=owner, metric="body_weight")
+    assert stored.value == Decimal("999999.999")
+
+
+@pytest.mark.parametrize("cell", ["999999.9996", "999999.9995", "1000000"])
+def test_a_value_that_rounds_to_ten_digits_never_reaches_the_column(owner, cell):
+    rejected: list[Rejected] = []
+
+    result = import_readings(
+        owner,
+        [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal(cell))],
+        rejected=rejected,
+    )
+
+    assert result == counts(invalid=1)
+    assert not Measurement.objects.filter(owner=owner).exists()
+    assert [item.kind for item in rejected] == [UNSTORABLE]
+
+
+def test_a_row_holding_a_rejected_value_still_imports_its_other_metrics(owner, tmp_path):
+    (tmp_path / "export.csv").write_text(
+        report("10 juni 2024,08:00,12345678.9,85,70,,"), encoding="utf-8"
+    )
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    text = out.getvalue()
+    assert "3 readings, 2 created, 0 skipped, 0 conflicts, 0 overwritten, 1 new panels" in text
+    assert "1 invalid" in text
+    assert "stopped at" not in text
+    kept = {row.metric: row.value for row in Measurement.objects.filter(owner=owner)}
+    assert kept == {"diastolic_bp": Decimal("85"), "pulse": Decimal("70"), "blood_pressure": None}
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, ""),
+        (Decimal("NaN"), "NaN"),
+        (Decimal("sNaN"), "sNaN"),
+        (Decimal("Infinity"), "Infinity"),
+        (Decimal("-Infinity"), "-Infinity"),
+        (Decimal("1E+999999"), "1.000000E+999999"),
+        (Decimal("999999.999"), "999999.999"),
+        (Decimal("72.4"), "72.4"),
+        (Decimal("0"), "0"),
+    ],
+)
+def test_value_text_is_bounded_and_never_raises(value, expected):
+    assert value_text(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        Decimal("1E+999999"),
+        Decimal("-1E+999999"),
+        Decimal("4.5359237E+999998"),
+        Decimal("999999999.999999"),
+        Decimal("1E-500"),
+        Decimal("0.0004"),
+        Decimal("12345678.9"),
+        Decimal("NaN"),
+        Decimal("sNaN"),
+        Decimal("Infinity"),
+    ],
+)
+def test_value_text_never_expands_a_value(value):
+    assert len(value_text(value)) <= 17
+
+
+@pytest.mark.parametrize("cell", ["Infinity", "NaN", "sNaN", "1E+999999"])
+def test_a_pounds_export_that_cannot_convert_reports_the_row_and_keeps_the_rest(
+    owner, tmp_path, cell
+):
+    (tmp_path / "export.csv").write_text(
+        f"Datum,Tid,Vikt (lbs)\r\n04 juli 2024,10:31,{cell}\r\n"
+        'Datum,Tid,Vikt (kg)\r\n05 juli 2024,10:31,"82,4"\r\n',
+        encoding="utf-8",
+    )
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    text = out.getvalue()
+    assert "stopped at" not in text
+    assert "2 readings, 1 created" in text
+    assert "1 invalid" in text
+    rejected = [line for line in text.splitlines() if "column can hold" in line]
+    assert len(rejected) == 1
+    assert "body_weight" in rejected[0]
+    assert len(rejected[0]) < 120
+    assert Measurement.objects.get(owner=owner, metric="body_weight").value == Decimal("82.4")
+
+
+def test_the_command_prints_an_impossible_value_without_expanding_it(owner, tmp_path):
+    (tmp_path / "export.csv").write_text(weights("10 juni 2024,08:00,1E+999999"), encoding="utf-8")
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    rejected = [line for line in out.getvalue().splitlines() if "column can hold" in line]
+    assert len(rejected) == 1
+    assert "1.000000E+999999" in rejected[0]
+    assert len(rejected[0]) < 120
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [("1E+1000000", "1.000000E+1000000"), ("-1E+1000000", "-1.000000E+1000000")],
+)
+def test_value_text_needs_no_arithmetic_context_for_an_extreme_value(cell, expected):
+    assert value_text(Decimal(cell)) == expected
+
+
+@pytest.mark.parametrize("cell", ["1E+1000000", "-1E+1000000"])
+def test_a_finite_value_beyond_the_context_exponent_range_is_rejected(owner, cell):
+    rejected: list[Rejected] = []
+
+    result = import_readings(
+        owner,
+        [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal(cell))],
+        rejected=rejected,
+    )
+
+    assert result == counts(invalid=1)
+    assert not Measurement.objects.filter(owner=owner).exists()
+    assert [item.kind for item in rejected] == [UNSTORABLE]
+
+
+def test_a_nan_payload_is_replaced_by_the_canonical_text():
+    payload = "NaN" + "1" * 40
+
+    assert value_text(Decimal(payload)) == "NaN"
+    assert value_text(Decimal("-NaN7")) == "NaN"
+    assert value_text(Decimal("sNaN42")) == "sNaN"
+    assert value_text(Decimal("-Infinity")) == "-Infinity"
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("1E+1000000", "1.000000E+1000000"),
+        ("-1E+1000000", "-1.000000E+1000000"),
+        ("NaN" + "7" * 40, "NaN"),
+        ("-NaN7", "NaN"),
+        ("sNaN" + "7" * 40, "sNaN"),
+    ],
+)
+def test_the_command_prints_an_extreme_cell_without_raising(owner, tmp_path, cell, expected):
+    (tmp_path / "export.csv").write_text(weights(f"10 juni 2024,08:00,{cell}"), encoding="utf-8")
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    rejected = [line for line in out.getvalue().splitlines() if "column can hold" in line]
+    assert len(rejected) == 1
+    assert f"body_weight: {expected} is not a number the column can hold" in rejected[0]
+    assert len(rejected[0]) < 120
+    assert "777777" not in rejected[0]
+
+
+def test_overwrite_with_a_value_the_column_cannot_hold_keeps_the_stored_one(owner, tmp_path):
+    path = tmp_path / "export.csv"
+    path.write_text(weights("10 juni 2024,08:00,82.4"), encoding="utf-8")
+    call_command("import_omron", str(path), "--owner", "alice", stdout=StringIO())
+
+    path.write_text(weights("10 juni 2024,08:00,12345678.9"), encoding="utf-8")
+    out = StringIO()
+    call_command("import_omron", str(path), "--owner", "alice", "--overwrite", stdout=out)
+
+    assert Measurement.objects.get(owner=owner, metric="body_weight").value == Decimal("82.4")
+    assert "0 overwritten" in out.getvalue()
+    assert "1 invalid" in out.getvalue()
+
+
+def test_a_report_with_a_space_after_every_comma_still_parses(owner):
+    text = "\n".join(
+        [
+            "Datum, Tid, Systoliskt tryck (mmHg), Diastoliskt tryck (mmHg), Puls (slag/min),"
+            " Anmärkningar, Mätläge",
+            "04 juli 2024, 10:31, 145, 81, 68, , AFib",
+            "",
+        ]
+    )
+
+    result = import_readings(owner, parse_text(text))
+
+    assert result == counts(created=3, panels=1)
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").value == Decimal("145")
+    assert Measurement.objects.get(owner=owner, metric="blood_pressure").note == "AFib"
 
 
 def test_command_imports_every_csv_in_a_directory(owner, tmp_path):
@@ -516,6 +861,21 @@ def test_command_overwrite_reimports_a_checksum_duplicate(owner, tmp_path):
     assert "export.csv: 3 readings, 0 created, 3 skipped" in text
     assert ImportRun.objects.filter(owner=owner).count() == 2
     assert Measurement.objects.filter(owner=owner).count() == 4
+
+
+def test_command_overwrite_keeps_a_panel_note_the_file_does_not_mention(owner, tmp_path):
+    (tmp_path / "export.csv").write_text(
+        report("04 juli 2024,10:31,145,81,68,,AFib"), encoding="utf-8"
+    )
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=StringIO())
+
+    (tmp_path / "export.csv").write_text(report("04 juli 2024,10:31,145,81,68,,"), encoding="utf-8")
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", "--overwrite", stdout=out)
+
+    assert "0 overwritten" in out.getvalue()
+    assert Measurement.objects.get(owner=owner, metric="blood_pressure").note == "AFib"
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").note == "AFib"
 
 
 def test_command_parse_failure_leaves_no_run_and_no_readings(owner, tmp_path):

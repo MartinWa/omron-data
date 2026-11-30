@@ -187,6 +187,38 @@ def test_kg_column_wins_when_both_present():
     assert values(text) == {"body_weight": Decimal("82.4")}
 
 
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("Infinity", "Infinity"),
+        ("NaN", "NaN"),
+        ("sNaN", "NaN"),
+        ("1E+999999", None),
+    ],
+)
+def test_a_pounds_cell_that_cannot_convert_never_loses_the_file(cell, expected):
+    text = (
+        f"Datum,Tid,Vikt (lbs)\r\n25 nov. 2026,07:43,{cell}\r\n"
+        "Datum,Tid,Systoliskt tryck (mmHg),Diastoliskt tryck (mmHg),Puls (slag/min)\r\n"
+        "26 nov. 2026,07:43,120,80,60\r\n"
+    )
+
+    readings = parse_text(text)
+    weight = next(reading for reading in readings if reading.metric == "body_weight")
+
+    assert {reading.metric for reading in readings} == {
+        "body_weight",
+        "systolic_bp",
+        "diastolic_bp",
+        "pulse",
+    }
+    if expected is None:
+        assert weight.value.is_finite()
+        assert weight.value > 1_000_000
+    else:
+        assert str(weight.value) == expected
+
+
 def test_note_comes_from_anmarkningar():
     text = (
         "Datum,Tid,Systoliskt tryck (mmHg),Anmärkningar,Mätläge\r\n"

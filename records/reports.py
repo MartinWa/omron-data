@@ -107,6 +107,10 @@ def axis_ticks(maximum, unit=""):
     ]
 
 
+def _even_top(maximum):
+    return max(2.0, 2 * math.ceil(maximum / 2))
+
+
 def _short_date(value):
     return f"{value.day} {MONTH_ABBR[value.month - 1]} {value.year}"
 
@@ -127,23 +131,15 @@ def _days_before(value, days):
 
 
 def _bucket_start(value, bucket):
-    if bucket == "day":
-        return value
     if bucket == "week":
         return _days_before(value, value.weekday())
-    if bucket == "month":
-        return value.replace(day=1)
-    return value.replace(month=1, day=1)
+    return value.replace(day=1)
 
 
 def _bucket_end(current, bucket):
-    if bucket == "day":
-        return current
     if bucket == "week":
         return current + timedelta(days=6)
-    if bucket == "month":
-        return _shift_months(current, 1) - timedelta(days=1)
-    return date(current.year, 12, 31)
+    return _shift_months(current, 1) - timedelta(days=1)
 
 
 def _iter_buckets(start, end, bucket):
@@ -153,30 +149,22 @@ def _iter_buckets(start, end, bucket):
         yield current
         if current == final:
             return
-        if bucket == "day":
-            current += timedelta(days=1)
-        elif bucket == "week":
+        if bucket == "week":
             current += timedelta(days=7)
-        elif bucket == "month":
-            current = (current.replace(day=28) + timedelta(days=4)).replace(day=1)
         else:
-            current = current.replace(year=current.year + 1)
+            current = (current.replace(day=28) + timedelta(days=4)).replace(day=1)
 
 
 def _bucket_count(start, end, bucket):
     first = _bucket_start(start, bucket)
     last = _bucket_start(end, bucket)
-    if bucket == "day":
-        return (last - first).days + 1
     if bucket == "week":
         return (last - first).days // 7 + 1
-    if bucket == "month":
-        return (last.year * 12 + last.month) - (first.year * 12 + first.month) + 1
-    return last.year - first.year + 1
+    return (last.year * 12 + last.month) - (first.year * 12 + first.month) + 1
 
 
-def partial_buckets(start, end, bucket, noun="", today=None):
-    label = noun or bucket
+def partial_buckets(start, end, bucket, today=None):
+    label = bucket
     reference = end if today is None else today
     info = {}
     for current in _iter_buckets(start, end, bucket):
@@ -265,7 +253,10 @@ def bar_chart(
 ):
     frame_height = CHART_HEIGHT if height is None else height
     plot_width, plot_height = _plot_frame(frame_height)
-    maximum = nice_max(max((point["value"] for point in points), default=0))
+    values = [point["value"] for point in points]
+    maximum = nice_max(max(values, default=0))
+    empty = maximum <= 1.0 and all(value == 0 for value in values)
+    maximum = _even_top(maximum)
     ticks = axis_ticks(maximum, unit)
     count = len(points)
     slot = plot_width / count if count else plot_width
@@ -325,7 +316,7 @@ def bar_chart(
         "xlabels": xlabels,
         "ticks": tick_positions,
         "aria_label": aria_label,
-        "empty": maximum <= 1.0 and all(point["value"] == 0 for point in points),
+        "empty": empty,
     }
 
 
@@ -531,7 +522,6 @@ WEEKDAYS = (
 SEVEN_DAYS = 7
 METRIC_ROW_LIMIT = 500
 CARD_ROW_LIMIT = 200
-PRESSURE_METRICS = ("systolic_bp", "diastolic_bp")
 
 METRIC_DOMAINS = {
     "body_fat_pct": (20, 45),
@@ -740,7 +730,6 @@ def delta(
     current,
     previous,
     *,
-    absolute=False,
     suffix="",
     spoken_suffix=None,
     precision=1,
@@ -759,50 +748,19 @@ def delta(
         worse = "up" if harm == "up" else "down"
         return "worse" if direction == worse else "better"
 
-    if absolute:
-        change = current - previous
-        if abs(change) < 0.5 * 10 ** (-precision):
-            change = 0.0
-        if change > 0:
-            text = f"+{num(change, precision)}{suffix}"
-            direction = "up"
-            spoken = gettext("up %(value)s") % {
-                "value": f"{num(abs(change), precision)}{spoken_unit}"
-            }
-        elif change < 0:
-            text = f"−{num(abs(change), precision)}{suffix}"
-            direction = "down"
-            spoken = gettext("down %(value)s") % {
-                "value": f"{num(abs(change), precision)}{spoken_unit}"
-            }
-        else:
-            text = "—"
-            direction = "flat"
-            spoken = gettext("unchanged")
-        return {
-            "text": text,
-            "direction": direction,
-            "tone": tone_of(direction),
-            "aria": gettext("%(change)s versus %(comparison)s")
-            % {"change": spoken, "comparison": comparison},
-        }
-    if previous == 0:
-        return {
-            "text": "—",
-            "direction": "flat",
-            "tone": "neutral",
-            "aria": gettext("no reading in %(comparison)s to compare") % {"comparison": comparison},
-        }
-    change = (current - previous) / previous * 100
-    percent = round(abs(change))
+    change = current - previous
+    if abs(change) < 0.5 * 10 ** (-precision):
+        change = 0.0
     if change > 0:
-        text = f"↑ {num(percent)}%"
+        text = f"+{num(change, precision)}{suffix}"
         direction = "up"
-        spoken = gettext("up %(percent)s percent") % {"percent": num(percent)}
+        spoken = gettext("up %(value)s") % {"value": f"{num(abs(change), precision)}{spoken_unit}"}
     elif change < 0:
-        text = f"↓ {num(percent)}%"
+        text = f"−{num(abs(change), precision)}{suffix}"
         direction = "down"
-        spoken = gettext("down %(percent)s percent") % {"percent": num(percent)}
+        spoken = gettext("down %(value)s") % {
+            "value": f"{num(abs(change), precision)}{spoken_unit}"
+        }
     else:
         text = "—"
         direction = "flat"
@@ -814,13 +772,6 @@ def delta(
         "aria": gettext("%(change)s versus %(comparison)s")
         % {"change": spoken, "comparison": comparison},
     }
-
-
-def _mean(values):
-    collected = list(values)
-    if not collected:
-        return None
-    return sum(collected) / len(collected)
 
 
 def _week_start(day):
@@ -885,12 +836,13 @@ def _in_window(points, start, end):
 
 
 def _range_readings(series, start, end):
-    return [
-        point
-        for metric, points in series.items()
-        if metric != PANEL
-        for point in _in_window(points, start, end)
-    ]
+    moments = {}
+    for metric, points in series.items():
+        if metric == PANEL:
+            continue
+        for point in _in_window(points, start, end):
+            moments.setdefault(point["at"], point)
+    return list(moments.values())
 
 
 def _last_import(owner):
@@ -1718,7 +1670,7 @@ def _toolbar_dates(resolved, today):
     return start.isoformat(), end.isoformat()
 
 
-def _report_scaffold(owner, params, today, active):
+def _report_scaffold(owner, params, today, active, nav_metric=""):
     parsed = parse_report_params(params)
     earliest = _first_date(owner)
     resolved = (
@@ -1728,7 +1680,8 @@ def _report_scaffold(owner, params, today, active):
     )
     custom_from, custom_to = _toolbar_dates(resolved, today)
     query_metric = "" if params is None else str(params.get("metric") or "").strip()
-    nav_metric = query_metric if query_metric in COMPOSITION_METRICS else ""
+    if not nav_metric and query_metric in COMPOSITION_METRICS:
+        nav_metric = query_metric
     context = {
         "has_data": earliest is not None,
         "today": today,
@@ -1800,7 +1753,6 @@ def _bp_summary(series, resolved):
         change = delta(
             pairs[-1][0],
             pairs[0][0],
-            absolute=True,
             suffix=" mmHg",
             precision=0,
             harm="up",
@@ -1832,7 +1784,6 @@ def _weight_summary(series, resolved):
         change = delta(
             points[-1]["value"],
             points[0]["value"],
-            absolute=True,
             suffix=" kg",
             precision=1,
             harm="none",
@@ -1870,7 +1821,6 @@ def _composition_summary(series, resolved):
                 row["change"] = delta(
                     points[-1]["value"],
                     points[0]["value"],
-                    absolute=True,
                     suffix="",
                     spoken_suffix=" " + gettext("percentage points"),
                     precision=1,
@@ -1980,14 +1930,18 @@ def build_metric_report(owner, metric, params, today):
         return None
     if metric == PANEL:
         return _build_panel_report(owner, params, today)
-    parsed = parse_report_params(params)
-    earliest = _first_date(owner)
-    resolved = resolve_range(parsed["range"], today, earliest, parsed["from"], parsed["to"])
-    start = resolved["start"]
-    end = resolved["end"]
-    points = _in_window(_history(owner, (start, end)).get(metric, []), start, end)
     label = str(METRIC_LABELS.get(metric, metric))
     unit = METRICS[metric].unit
+    composition_metric = metric if metric in COMPOSITION_METRICS else ""
+    context, _, resolved, series = _report_scaffold(
+        owner, params, today, _nav_active_for_metric(metric), composition_metric
+    )
+    context.update({"metric": metric, "metric_label": label, "unit": unit})
+    if resolved is None:
+        return context
+    start = resolved["start"]
+    end = resolved["end"]
+    points = _in_window(series.get(metric, []), start, end)
     domain = METRIC_DOMAINS.get(metric)
     averages = _rolling_average(points) if metric == "body_weight" else {}
     lines = []
@@ -2018,7 +1972,7 @@ def build_metric_report(owner, metric, params, today):
         if averages:
             lines.append(
                 {
-                    "label": "7-day average",
+                    "label": gettext("7-day average"),
                     "points": [
                         ((day - start).days, value) for day, value in sorted(averages.items())
                     ],
@@ -2065,44 +2019,29 @@ def build_metric_report(owner, metric, params, today):
                 "—" if point["date"] not in averages else _kg_text(averages[point["date"]])
             )
         rows.append(row)
-    custom_from, custom_to = _toolbar_dates(resolved, today)
-    query_metric = "" if params is None else str(params.get("metric") or "").strip()
-    return {
-        "has_data": earliest is not None,
-        "metric": metric,
-        "metric_label": label,
-        "unit": unit,
-        "range_key": parsed["range"],
-        "query_metric": query_metric,
-        "custom_from": custom_from,
-        "custom_to": custom_to,
-        "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
-        "metric_options": _composition_options(parsed["metric"]),
-        "report_nav": _report_nav(
-            parsed,
-            _nav_active_for_metric(metric),
-            metric if metric in COMPOSITION_METRICS else "",
-        ),
-        "range": resolved,
-        "period_label": resolved["label"],
-        "lede": metric_lede(resolved["label"], len(points), unit),
-        "today": today,
-        "chart": chart,
-        "legend": (
-            [{"label": line["label"], "class": line["class"]} for line in chart["lines"]]
-            if metric == "body_weight"
-            else None
-        ),
-        "has_points": bool(points),
-        "range_empty": not points,
-        "readings_total": len(points),
-        "rows": rows[:METRIC_ROW_LIMIT],
-        "hidden_rows": max(0, len(rows) - METRIC_ROW_LIMIT),
-        "extremes": None
-        if not points
-        else {
-            "high": _extreme(max(points, key=lambda point: (point["value"], point["at"])), unit),
-            "low": _extreme(min(points, key=lambda point: (point["value"], point["at"])), unit),
-            "latest": _extreme(points[-1], unit),
-        },
-    }
+    context.update(
+        {
+            "chart": chart,
+            "legend": (
+                [{"label": line["label"], "class": line["class"]} for line in chart["lines"]]
+                if metric == "body_weight"
+                else None
+            ),
+            "has_points": bool(points),
+            "range_empty": not points,
+            "readings_total": len(points),
+            "rows": rows[:METRIC_ROW_LIMIT],
+            "hidden_rows": max(0, len(rows) - METRIC_ROW_LIMIT),
+            "extremes": None
+            if not points
+            else {
+                "high": _extreme(
+                    max(points, key=lambda point: (point["value"], point["at"])), unit
+                ),
+                "low": _extreme(min(points, key=lambda point: (point["value"], point["at"])), unit),
+                "latest": _extreme(points[-1], unit),
+            },
+            "lede": metric_lede(resolved["label"], len(points), unit),
+        }
+    )
+    return context

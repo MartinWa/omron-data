@@ -24,7 +24,15 @@ from django.views.decorators.http import require_POST
 from parsing.report import UnknownReportError, parse_text
 
 from . import pending
-from .importer import CONFLICT, COUNTS, INVALID, REPORTED, import_report
+from .importer import (
+    CONFLICT,
+    COUNTS,
+    INVALID,
+    REPORTED,
+    UNSTORABLE,
+    import_report,
+    value_text,
+)
 from .limits import MAX_REQUEST_BODY_BYTES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MEGABYTES
 from .management.commands.coverage import GAP
 from .models import COMPONENTS, METRICS, PANEL, Measurement
@@ -94,13 +102,15 @@ GAP_DAYS = GAP.total_seconds() / 86400
 GAP_SLACK = 0.000001
 
 
-def _optional_date(value):
+def _date_filter(value):
     if not value:
-        return None
+        return None, "", None
     try:
-        return date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
     except ValueError:
-        return None
+        ignored = gettext("%(value)s is not a date, so the filter was ignored.") % {"value": value}
+        return None, "", ignored
+    return parsed, parsed.isoformat(), None
 
 
 def _label(metric: str) -> str:
@@ -226,8 +236,9 @@ def readings(request):
     metric = request.GET.get("metric", "").strip()
     selected_metric = metric if metric in METRICS else ""
     query = request.GET.get("q", "").strip()
-    date_from = _optional_date(request.GET.get("from", ""))
-    date_to = _optional_date(request.GET.get("to", ""))
+    date_from, date_from_value, from_notice = _date_filter(request.GET.get("from", ""))
+    date_to, date_to_value, to_notice = _date_filter(request.GET.get("to", ""))
+    date_notices = [notice for notice in (from_notice, to_notice) if notice]
     filtered = bool(selected_metric or query or date_from or date_to)
 
     stored = owner_measurements(request.user)
@@ -235,11 +246,13 @@ def readings(request):
     total_readings = stored.exclude(metric=PANEL).count()
     total_events = event_count(request.user)
 
+    since = _day_start(date_from) if date_from else None
+    until = _day_start(date_to + timedelta(days=1)) if date_to and date_to < date.max else None
     rows = panel_rows(
         request.user,
         metric=selected_metric,
-        since=_day_start(date_from) if date_from else None,
-        until=_day_start(date_to + timedelta(days=1)) if date_to else None,
+        since=since,
+        until=until,
         note=query,
     )
     times = event_times(rows)
@@ -256,17 +269,15 @@ def readings(request):
             "page": page,
             "events": events,
             "has_data": has_data,
-            "filtered": filtered,
-            "total_readings": total_readings,
-            "total_events": total_events,
             "summary": _readings_summary(
                 total_readings, total_events, page.paginator.count if filtered else None
             ),
             "metrics": _metric_options(),
             "selected_metric": selected_metric,
             "query": query,
-            "date_from": date_from.isoformat() if date_from else "",
-            "date_to": date_to.isoformat() if date_to else "",
+            "date_from_value": date_from_value,
+            "date_to_value": date_to_value,
+            "date_notices": date_notices,
         },
     )
 
@@ -341,7 +352,7 @@ def _stamp(at: datetime) -> str:
 
 
 def _decimal_text(value) -> str:
-    return "" if value is None else format(value.normalize(), "f")
+    return value_text(value)
 
 
 def _counts_line(report: dict) -> str:
@@ -366,6 +377,20 @@ def _invalid_sentence(stamps: list[str], hidden: int, zone: str) -> str:
     ) % {"moments": moments, "zone": zone}
 
 
+def _unstorable_sentence(values: list[str], hidden: int, count: int) -> str:
+    listed = ", ".join(values)
+    if hidden:
+        listed = gettext("%(values)s and %(count)s more") % {
+            "values": listed,
+            "count": num(hidden),
+        }
+    return ngettext(
+        "%(values)s cannot be stored, so it is not imported.",
+        "%(values)s cannot be stored, so they are not imported.",
+        count,
+    ) % {"values": listed}
+
+
 def _confirm_summary(created: int, panels: int) -> str:
     readings = _count_phrase(
         ngettext("%(count)s new reading", "%(count)s new readings", created), created
@@ -387,6 +412,7 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
     rejected = report["rejected"]
     conflicts = [item for item in rejected if item.kind == CONFLICT]
     invalid = [item for item in rejected if item.kind == INVALID]
+    unstorable = [item for item in rejected if item.kind == UNSTORABLE]
     ordered = sorted(readings, key=lambda reading: reading.at, reverse=True)
     shown = ordered[:PREVIEW_READING_LIMIT]
     invalid_stamps = [_stamp(item.at) for item in invalid[:WARNING_ROW_LIMIT]]
@@ -421,6 +447,16 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
         "invalid": invalid_stamps,
         "invalid_total": len(invalid),
         "invalid_hidden": len(invalid) - len(invalid[:WARNING_ROW_LIMIT]),
+        "unstorable": [
+            {
+                "at": _stamp(item.at),
+                "code": item.metric,
+                "value": _decimal_text(item.incoming),
+            }
+            for item in unstorable[:WARNING_ROW_LIMIT]
+        ],
+        "unstorable_total": len(unstorable),
+        "unstorable_hidden": len(unstorable) - len(unstorable[:WARNING_ROW_LIMIT]),
         "replay": _replay_offered(report),
         "time_zone": settings.OMRON_TIME_ZONE,
     }
@@ -445,12 +481,22 @@ def _with_display_counts(summary: dict, content: bytes) -> dict | None:
 
 def _display_summary(summary: dict) -> dict:
     counts = summary["counts"]
+    unstorable = [
+        item if "code" not in item else item | {"metric": _label(item["code"])}
+        for item in summary.get("unstorable", [])
+    ]
     return summary | {
         "confirm_summary": _confirm_summary(counts["created"], counts["panels"]),
         "invalid_sentence": _invalid_sentence(
             summary["invalid"],
             summary["invalid_hidden"],
             summary.get("time_zone") or settings.OMRON_TIME_ZONE,
+        ),
+        "unstorable": unstorable,
+        "unstorable_sentence": _unstorable_sentence(
+            [f"{item['metric']} {item['value']}" for item in unstorable],
+            summary.get("unstorable_hidden", 0),
+            summary.get("unstorable_total", 0),
         ),
         "readings": [
             reading
