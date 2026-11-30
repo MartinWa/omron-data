@@ -14,7 +14,7 @@ from django.contrib.staticfiles import finders
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import gettext
 
 from records.models import METRICS, PANEL, ImportRun, Measurement
@@ -384,7 +384,6 @@ def test_the_new_pages_return_200_with_their_cards(signed_in):
     consistency = signed_in.get(reverse("report_consistency"), {"range": "90d"})
     consistency_body = content_of(consistency)
     assert consistency.status_code == 200
-    assert consistency.context["consistency"]["has_heatmap"] is True
     assert consistency.context["weekly"]["has_points"] is True
     assert 'class="heatmap-grid"' in consistency_body
     assert consistency.context["weekday"]["has_points"] is True
@@ -760,6 +759,27 @@ def test_a_flat_composition_change_shows_no_unit(client, db):
     assert '<span aria-hidden="true">—</span>' in body
     assert "<abbr" not in body
     assert " pp" not in body
+
+
+def test_the_spoken_composition_unit_comes_from_the_catalogue(signed_in):
+    english = content_of(signed_in.get(reverse("reports")))
+    change = signed_in.get(reverse("reports")).context["composition"]["rows"][1]["change"]
+
+    assert gettext("percentage points") == "percentage points"
+    assert change["aria"] == "up 0.1 percentage points versus the first reading in the range"
+    assert '<abbr title="percentage points">pp</abbr>' in english
+
+    signed_in.cookies[settings.LANGUAGE_COOKIE_NAME] = "sv"
+    response = signed_in.get(reverse("reports"))
+    swedish_body = content_of(response)
+    swedish = response.context["composition"]["rows"][1]["change"]
+
+    with translation.override("sv"):
+        unit = gettext("percentage points")
+    assert unit == "procentenheter"
+    assert f'<abbr title="{unit}">pp</abbr>' in swedish_body
+    assert f" {unit}" in swedish["aria"]
+    assert "percentage points" not in swedish["aria"]
 
 
 @pytest.mark.django_db
@@ -1158,7 +1178,6 @@ def test_the_consistency_cards_work_for_a_custom_window(signed_in):
     assert response.status_code == 200
     assert response.context["range"]["key"] == "custom"
     assert response.context["weekly"]["has_points"] is True
-    assert response.context["consistency"]["has_heatmap"] is True
     assert 'class="heatmap-grid"' in body
     assert 'class="chart chart-bars"' in body
     bars = response.context["weekly"]["chart"]["bars"]
@@ -1563,7 +1582,6 @@ def test_the_heatmap_still_renders_when_the_selected_range_holds_nothing(client,
 
     assert response.context["range_empty"] is True
     assert "No readings in" in body
-    assert consistency["has_heatmap"] is True
     assert 'class="card report-card"' in body
     assert grid.count('<div class="heatmap-col">') == HEATMAP_WEEKS
     assert len(reading_day) == 1
@@ -1574,6 +1592,33 @@ def test_the_heatmap_still_renders_when_the_selected_range_holds_nothing(client,
     ]
     assert "Readings per weekday" not in body
     assert "Readings per week" not in body
+
+
+@pytest.mark.django_db
+def test_the_empty_strip_still_draws_its_columns(client, db):
+    user = get_user_model().objects.create_user(username="before-the-strip")
+    today = timezone.localdate()
+    Measurement.objects.create(
+        owner=user,
+        metric="body_weight",
+        at=moment(today - timedelta(days=400)),
+        value=Decimal("72.0"),
+        unit="kg",
+        note="",
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("report_consistency"), {"range": "all"})
+    body = content_of(response)
+    grid = heatmap_grid(body)
+    consistency = response.context["consistency"]
+
+    assert response.status_code == 200
+    assert consistency["heat_rows"] == []
+    assert consistency["readings"] == 0
+    assert grid.count('<div class="heatmap-col">') == HEATMAP_WEEKS
+    assert grid.count("heat-cell") == 7 * HEATMAP_WEEKS
+    assert f"No readings in {consistency['window_label']}." in body
 
 
 def test_a_range_ending_mid_week_in_the_past_dims_the_trailing_days(client, db):
@@ -2997,7 +3042,8 @@ def test_the_builders_return_the_whole_page_without_a_request(owner):
     consistency_page = build_report_consistency(owner, {}, today)
     assert set(consistency_page) >= {"consistency", "weekly", "report_nav"}
     assert consistency_page["report_nav"][4]["current"] is True
-    assert consistency_page["consistency"]["has_heatmap"] is True
+    assert "has_heatmap" not in consistency_page["consistency"]
+    assert len(consistency_page["consistency"]["weeks"]) == HEATMAP_WEEKS
 
     panel_page = build_metric_report(owner, PANEL, {"range": "90d"}, today)
     assert panel_page["blood_pressure"]["has_points"] is True

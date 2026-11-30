@@ -321,11 +321,12 @@ page computes a coordinate, and no template does arithmetic.
   Date arithmetic that can approach `date.min` (`resolve_range`'s previous-window subtraction,
   `_bucket_start`, `_fetch_window`, the strip's start) goes through `_days_before`, which
   clamps to `date.min` instead of raising `OverflowError`. The consistency page stacks the heatmap card
-  (`_consistency_card`, full width like the blood-pressure and weight pages, rendered whenever
-  `consistency.has_heatmap` even on an empty selection — the notice then sits above the strip,
-  while the weekly and weekday cards stay inside the non-empty branch because they follow the
-  selection — with a heading row above the grid labeling week columns by their week-start date,
-  thinned to every `step`-th column (`step = max(1, ceil(columns / 8))`, eight headings at most on
+  (`_consistency_card`, full width like the blood-pressure and weight pages, rendered
+  unconditionally once the owner has any reading at all — not on a flag such as the removed
+  `has_heatmap`, because an empty strip is exactly the evidence of the gap — with the notice for
+  an empty selection above the strip, while the weekly and weekday cards stay inside the
+  non-empty branch because they follow the selection. The card has a heading row above the grid
+  labeling week columns by their week-start date, thinned to every `step`-th column (`step = max(1, ceil(columns / 8))`, eight headings at most on
   the 53-column strip, so labels never sit on adjacent columns), and the grid stretches to the
   card width — each week is a `.heatmap-col` flex column (`flex: 1 1 14px; min-width: 14px`)
   of square `.heatmap-grid .heat-cell`s (`aspect-ratio: 1`), so cells grow with the card up to a
@@ -430,7 +431,8 @@ page computes a coordinate, and no template does arithmetic.
   delta at all — the composition rows pass `suffix=""` and append
   `<abbr title="percentage points">pp</abbr>` in the template only when the change is not flat,
   so a flat change stays a bare `—`. The `pp` itself is an untranslated literal; the abbreviation's
-  `title` is the translatable message. The card's foot line is one
+  `title` is the translatable message, and the spoken unit is
+  `" " + gettext("percentage points")`, so the tooltip and the aria sentence cannot drift apart. The card's foot line is one
   `_window_note(start, end, count)` over the distinct moments the two series share — the helper
   that words the
   quiet line under each card as the window and the count, through
