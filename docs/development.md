@@ -608,14 +608,17 @@ twice that for the pixels, then scale back down:
 | File | Page |
 | --- | --- |
 | `readings.png` | `/readings/`, the first screen |
-| `reports.png` | `/reports/?range=custom&from=2025-11-25&to=2026-11-25`, the whole page |
-| `blood-pressure.png` | `/reports/blood_pressure/?range=custom&from=2025-11-25&to=2026-11-25`, the chart card |
+| `reports.png` | `/reports/?range=custom&from=2026-10-27&to=2026-11-25`, the whole page |
+| `blood-pressure.png` | `/reports/blood_pressure/?range=custom&from=2026-10-27&to=2026-11-25`, the chart card |
 | `import-preview.png` | `/imports/` with the held-back report chosen, then the preview |
 | `tokens.png` | `/tokens/` |
 | `api-docs.png` | `/api/v1/docs` |
 
-Name both window ends rather than asking for *1 year*: the imported windows end on 25 November 2026, so a
-relative range would show less data every month and nothing at all a year after capture.
+Name both window ends rather than asking for *30 days*: the imported windows end on 25 November 2026,
+so a relative range would show less data every month and nothing at all a month after capture. The
+report captures use the thirty days ending on that last seeded reading — enough points to read a
+trend, where a year of a daily history draws a bead texture instead of a line. The seed writes one
+reading per metric per day for the same reason.
 
 The two wordmarks are the header brand on the login page, rendered at a font size of 48 pixels
 against a transparent background and cropped to the glyphs, one per theme, so the README's
