@@ -396,7 +396,7 @@ def test_operational_tools_use_the_standard_library_only():
     for gate in (
         "settings.DEBUG",
         "check_trusted_proxy",
-        "PLACEHOLDER_SECRET_KEYS",
+        "check_allowed_hosts",
         'probe_database(connections["default"])',
     ):
         assert gate in production

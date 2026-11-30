@@ -382,6 +382,16 @@ def test_purge_stale_keeps_a_pattern_shaped_directory_the_application_did_not_cr
     assert (impostor / "export.csv").is_file()
 
 
+@pytest.mark.parametrize("stem", [96, 97, 130])
+def test_a_long_file_name_is_cut_to_one_the_staging_area_accepts(stem):
+    given = f"{'a' * stem}.csv"
+
+    name = pending.safe_name(given)
+
+    assert name == f"{'a' * min(stem, 96)}.csv"
+    assert pending.save(pending.new_import_id(), given, b"Datum\n").name == name
+
+
 def test_cancel_removes_a_staged_import():
     import_id = pending.new_import_id()
     pending.save(import_id, "export.csv", b"Datum\n")
@@ -425,6 +435,58 @@ def test_the_preview_shows_the_counts_the_import_would_write(client, alice):
     content = response.content.decode()
     assert 'name="replay"' not in content
     assert "<strong>Confirming stores 6 new readings and 2 new panels.</strong>" in content
+
+
+@pytest.mark.django_db
+def test_the_preview_of_a_file_holding_an_impossible_value_reports_it_invalid(client, alice):
+    client.force_login(alice)
+    upload(client, "Datum,Tid,Vikt (kg)\n02 september 2024,08:00,12345678.9\n")
+
+    response = client.get(reverse("import_preview"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["summary"]["counts"]["invalid"] == 1
+    assert response.context["summary"]["counts"]["created"] == 0
+    assert response.context["summary"]["unstorable_total"] == 1
+    assert response.context["summary"]["invalid_total"] == 0
+    assert "Weight 12345678.9 cannot be stored, so it is not imported." in content
+    assert "The file holds a value that cannot be stored" in content
+    assert "OMRON_TIME_ZONE" not in content
+    assert "do not exist in" not in content
+
+
+@pytest.mark.django_db
+def test_the_preview_of_a_file_holding_an_impossible_moment_still_blames_the_zone(client, alice):
+    client.force_login(alice)
+    upload(client, "Datum,Tid,Vikt (kg)\n29 mars 2026,02:30,82.4\n")
+
+    response = client.get(reverse("import_preview"))
+    content = response.content.decode()
+
+    assert response.context["summary"]["counts"]["invalid"] == 1
+    assert response.context["summary"]["invalid_total"] == 1
+    assert response.context["summary"]["unstorable_total"] == 0
+    assert f"do not exist in {settings.OMRON_TIME_ZONE}" in content
+    assert "OMRON_TIME_ZONE" in content
+    assert "cannot be stored" not in content
+
+
+@pytest.mark.django_db
+def test_the_value_sentence_follows_the_readers_language_and_its_plural_form(client, alice):
+    client.force_login(alice)
+    upload(
+        client,
+        "Datum,Tid,Vikt (kg)\n"
+        "02 september 2024,08:00,12345678.9\n"
+        "03 september 2024,08:00,9999999999\n",
+    )
+
+    client.cookies[settings.LANGUAGE_COOKIE_NAME] = "sv"
+    content = client.get(reverse("import_preview")).content.decode()
+
+    assert "kan inte lagras, så de importeras inte." in content
+    assert "cannot be stored" not in content
 
 
 @pytest.mark.django_db
@@ -811,6 +873,42 @@ def test_twenty_five_runs_fill_the_first_page_and_the_pager_finds_the_rest(clien
     assert first.count('data-label="File"') == 25
     assert 'rel="next"' in first
     assert second.count('data-label="File"') == 2
+
+
+def two_pages_of_runs(alice) -> ImportRun:
+    base = datetime(2024, 6, 1, 8, 0, tzinfo=ZoneInfo("UTC"))
+    for day in range(26):
+        run = ImportRun.objects.create(
+            owner=alice, file_name=f"run-{day:02d}.csv", content_sha256=f"{day:0<64}"
+        )
+        ImportRun.objects.filter(pk=run.pk).update(imported_at=base + timedelta(minutes=day))
+    return ImportRun.objects.get(owner=alice, file_name="run-00.csv")
+
+
+@pytest.mark.django_db
+def test_the_purge_link_keeps_the_page_it_was_asked_for(client, alice):
+    oldest = two_pages_of_runs(alice)
+    client.force_login(alice)
+
+    second = client.get(reverse("imports"), {"page": 2}).content.decode()
+
+    assert f'href="?page=2&amp;confirm={oldest.pk}"' in second
+    assert f'href="?confirm={oldest.pk}"' not in second
+
+
+@pytest.mark.django_db
+def test_a_run_on_a_later_page_opens_its_confirmation_form(client, alice):
+    oldest = two_pages_of_runs(alice)
+    client.force_login(alice)
+
+    closed = client.get(reverse("imports"), {"page": 2}).content.decode()
+    opened = client.get(reverse("imports"), {"page": 2, "confirm": oldest.pk}).content.decode()
+
+    form = f'action="{reverse("purge_import_run", args=[oldest.pk])}" data-delete-form'
+    assert f"{form} hidden>" in closed
+    assert f"{form}>" in opened
+    assert f"{form} hidden>" not in opened
+    assert "run-00.csv" in opened
 
 
 @pytest.mark.django_db

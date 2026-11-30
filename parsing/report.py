@@ -166,7 +166,8 @@ def _moment(date_text: str, time_text: str) -> datetime | None:
 
 
 def _is_header(row: list[str]) -> bool:
-    return bool(row) and row[0].strip().startswith(DATE_HEADS) and "Tid" in row
+    cells = [cell.strip() for cell in row]
+    return bool(cells) and cells[0].startswith(DATE_HEADS) and "Tid" in cells
 
 
 def _is_data(row: list[str]) -> bool:

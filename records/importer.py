@@ -14,11 +14,14 @@ from parsing.report import Reading, parse_text
 
 from .models import COMPONENTS, METRICS, PANEL, ImportRun, Measurement
 
-VALUE_STEP = Decimal(1).scaleb(-Measurement._meta.get_field("value").decimal_places)
+_VALUE = Measurement._meta.get_field("value")
+VALUE_STEP = Decimal(1).scaleb(-_VALUE.decimal_places)
+VALUE_LIMIT = Decimal(1).scaleb(_VALUE.max_digits - _VALUE.decimal_places)
 COUNTS = ("created", "skipped", "conflicts", "overwritten", "panels")
 REPORTED = (*COUNTS, "invalid")
 CONFLICT = "conflict"
 INVALID = "invalid"
+UNSTORABLE = "unstorable"
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,13 @@ def _exists(at: datetime, tz: ZoneInfo) -> bool:
     return at.replace(tzinfo=tz).astimezone(UTC).astimezone(tz).replace(tzinfo=None) == at
 
 
+def _stored_value(value: Decimal) -> Decimal | None:
+    if not value.is_finite() or abs(value) >= VALUE_LIMIT:
+        return None
+    quantized = value.quantize(VALUE_STEP)
+    return quantized if abs(quantized) < VALUE_LIMIT else None
+
+
 def _stored(owner, first: datetime, last: datetime) -> dict[tuple[str, datetime], Measurement]:
     rows = Measurement.objects.filter(owner=owner, at__gte=first, at__lte=last)
     return {(row.metric, _instant(row.at)): row for row in rows}
@@ -64,7 +74,8 @@ def import_readings(
     counts: dict[str, int] = dict.fromkeys(REPORTED, 0)
     missing: set[datetime] = set()
 
-    unique: dict[tuple[str, datetime], Reading] = {}
+    unique: dict[tuple[str, datetime], tuple[Reading, Decimal]] = {}
+    unstorable_keys: set[tuple[str, datetime]] = set()
     for reading in readings:
         if not _exists(reading.at, tz):
             if reading.at not in missing:
@@ -74,10 +85,25 @@ def import_readings(
                     rejected.append(Rejected(INVALID, reading.at))
             continue
         key = (reading.metric, _instant(_local(reading.at, tz)))
+        value = _stored_value(reading.value)
+        if value is None:
+            if key not in unstorable_keys:
+                unstorable_keys.add(key)
+                counts[INVALID] += 1
+                if rejected is not None:
+                    rejected.append(
+                        Rejected(
+                            UNSTORABLE,
+                            _local(reading.at, tz),
+                            reading.metric,
+                            incoming=reading.value,
+                        )
+                    )
+            continue
         if key in unique:
             counts["skipped"] += 1
             continue
-        unique[key] = reading
+        unique[key] = (reading, value)
     if not unique:
         return counts
 
@@ -89,8 +115,7 @@ def import_readings(
     rows: list[Measurement] = []
     changed: list[Measurement] = []
     conflicted: set[tuple[str, datetime]] = set()
-    for (metric, instant), reading in unique.items():
-        value = reading.value.quantize(VALUE_STEP)
+    for (metric, instant), (reading, value) in unique.items():
         row = existing.get((metric, instant))
         if row is None:
             rows.append(
@@ -105,24 +130,29 @@ def import_readings(
                 )
             )
             counts["created"] += 1
-        elif row.value == value:
-            counts["skipped"] += 1
-        elif overwrite:
-            row.value = value
-            row.note = reading.note
-            changed.append(row)
-            counts["overwritten"] += 1
-        else:
+            continue
+        note = reading.note or row.note
+        if row.value != value and not overwrite:
             counts["conflicts"] += 1
             conflicted.add((metric, instant))
             if rejected is not None:
                 rejected.append(
                     Rejected(CONFLICT, _local(reading.at, tz), metric, row.value, value)
                 )
+        elif row.value == value and (note == row.note or not overwrite):
+            counts["skipped"] += 1
+            if not overwrite and not row.note and reading.note:
+                row.note = reading.note
+                changed.append(row)
+        else:
+            row.value = value
+            row.note = note
+            changed.append(row)
+            counts["overwritten"] += 1
 
     notes: dict[datetime, str] = {}
     panel_at: dict[datetime, datetime] = {}
-    for (metric, instant), reading in unique.items():
+    for (metric, instant), (reading, _) in unique.items():
         if metric not in COMPONENTS:
             continue
         panel_at.setdefault(instant, _local(reading.at, tz))
@@ -167,7 +197,8 @@ def import_readings(
             component.parent = panel
             linked.append(component)
         note = notes.get(instant, "")
-        if note and not panel.note:
+        rewrite = bool(note) and (panel.note != note if overwrite else not panel.note)
+        if rewrite:
             panel.note = note
             refreshed.append(panel)
 
@@ -177,6 +208,11 @@ def import_readings(
         Measurement.objects.bulk_update(refreshed, ["note"])
 
     return counts
+
+
+def _accounted(run: ImportRun) -> bool:
+    seen = run.created + run.skipped + run.conflicts + run.overwritten
+    return run.readings <= seen
 
 
 def _span(readings: list[Reading], tz: ZoneInfo) -> tuple[datetime | None, datetime | None]:
@@ -207,7 +243,7 @@ def import_report(
             .order_by("-imported_at")
             .first()
         )
-        if prior is not None:
+        if prior is not None and _accounted(prior):
             result["already_imported"] = prior.imported_at
             return result
 

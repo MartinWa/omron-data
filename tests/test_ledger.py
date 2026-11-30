@@ -6,6 +6,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.test import override_settings
 
 from parsing.report import Reading
 from records.importer import import_readings, import_report, local_zone
@@ -96,6 +97,38 @@ def test_replay_records_a_second_run_without_overwriting(owner, tmp_path):
     assert result["run"] == ImportRun.objects.filter(owner=owner).latest("imported_at")
     assert ImportRun.objects.filter(owner=owner).count() == 2
     assert Measurement.objects.filter(owner=owner).count() == 4
+
+
+@override_settings(OMRON_TIME_ZONE="Europe/Stockholm")
+def test_a_run_that_rejected_every_reading_does_not_hide_the_file_from_the_fixed_zone(
+    owner, tmp_path
+):
+    (tmp_path / "export.csv").write_text(report("29 mars 2026,02:30,130,85,70,,"), encoding="utf-8")
+
+    first = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=first)
+
+    assert "export.csv: 3 readings, 0 created" in first.getvalue()
+    assert "check OMRON_TIME_ZONE if the zone is wrong" in first.getvalue()
+    assert "1 invalid" in first.getvalue()
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+    fixed = StringIO()
+    with override_settings(OMRON_TIME_ZONE="UTC"):
+        call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=fixed)
+
+    assert "already imported" not in fixed.getvalue()
+    assert "export.csv: 3 readings, 3 created, 0 skipped" in fixed.getvalue()
+    assert Measurement.objects.filter(owner=owner, metric="systolic_bp").count() == 1
+    assert Measurement.objects.filter(owner=owner, metric="blood_pressure").count() == 1
+    assert ImportRun.objects.filter(owner=owner).count() == 2
+
+    again = StringIO()
+    with override_settings(OMRON_TIME_ZONE="UTC"):
+        call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=again)
+
+    assert "already imported at" in again.getvalue()
+    assert ImportRun.objects.filter(owner=owner).count() == 2
 
 
 def test_import_readings_stamps_only_the_rows_it_creates(owner):

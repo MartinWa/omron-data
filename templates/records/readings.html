@@ -16,6 +16,9 @@
 </div>
 
 {% if has_data %}
+{% for notice in date_notices %}
+<div class="notice notice-warn filters-notice">{{ notice }}</div>
+{% endfor %}
 <form class="filters" method="get" action="{% url 'readings' %}" role="search" aria-label="{% translate 'Filter readings' %}" data-filter-form>
   <div class="filters-field">
     <label for="filter-metric">{% translate "Metric" %}</label>
@@ -28,11 +31,11 @@
   </div>
   <div class="filters-field">
     <label for="filter-from">{% translate "From" %}</label>
-    <input id="filter-from" type="date" name="from" value="{{ date_from }}">
+    <input id="filter-from" type="date" name="from" value="{{ date_from_value }}">
   </div>
   <div class="filters-field">
     <label for="filter-to">{% translate "To" %}</label>
-    <input id="filter-to" type="date" name="to" value="{{ date_to }}">
+    <input id="filter-to" type="date" name="to" value="{{ date_to_value }}">
   </div>
   <div class="filters-field filters-search">
     <label for="filter-q">{% translate "Search" %}</label>

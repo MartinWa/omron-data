@@ -160,6 +160,19 @@ def test_a_swedish_page_translates_the_shell_and_the_page_copy(client, alice):
 
 
 @pytest.mark.django_db
+def test_a_swedish_page_announces_an_ignored_date_in_swedish(client, alice):
+    client.force_login(alice)
+    body = (
+        with_language(client, SWEDISH)
+        .get(reverse("readings"), {"to": "2024-02-31"})
+        .content.decode()
+    )
+
+    assert "2024-02-31 är inte ett datum, så filtret ignorerades." in body
+    assert "is not a date" not in body
+
+
+@pytest.mark.django_db
 def test_the_account_menu_offers_each_language_in_its_own_name(client, alice):
     client.force_login(alice)
     body = with_language(client, SWEDISH).get(reverse("readings")).content.decode()

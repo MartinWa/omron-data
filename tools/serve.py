@@ -13,7 +13,9 @@ from django.core.management import call_command
 from waitress import serve
 
 from omron_data.wsgi import application
+from records.db import probe_writable
 from records.limits import MAX_REQUEST_BODY_BYTES
+from tools.check_production import trusted_proxy_missing
 
 DEFAULT_PORT = 8000
 DEFAULT_THREADS = 8
@@ -46,7 +48,7 @@ def proxy_options() -> dict:
 
 
 def verify_proxy_configuration() -> None:
-    if settings.DEBUG or settings.OMRON_TRUSTED_PROXY:
+    if not trusted_proxy_missing(settings):
         return
     raise SystemExit(
         "OMRON_TRUSTED_PROXY is empty while OMRON_DEBUG is false. The session and CSRF "
@@ -69,10 +71,7 @@ def database_path() -> Path:
 def verify_data_directory() -> None:
     directory = database_path().parent
     try:
-        directory.mkdir(parents=True, exist_ok=True)
-        probe = directory / ".write-probe"
-        probe.touch()
-        probe.unlink()
+        probe_writable(directory)
     except OSError as error:
         raise SystemExit(
             f"Cannot write to {directory}: {error}. The host directory behind the data mount "

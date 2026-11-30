@@ -1116,6 +1116,39 @@ def test_the_popover_dates_default_to_the_current_window_when_switching_from_ano
     assert f'<input id="range-to" type="date" name="to" value="{today.isoformat()}">' in popover
 
 
+def test_both_weight_pages_carry_the_same_toolbar_dates(client, owner):
+    empty = get_user_model().objects.create_user(username="weight-toolbar-empty")
+    today = timezone.localdate()
+    client.force_login(owner)
+
+    def dates(response) -> tuple:
+        return response.context["custom_from"], response.context["custom_to"]
+
+    def popover(response) -> str:
+        body = content_of(response)
+        return body.split('id="custom-range-popover"', 1)[1].split("</form>", 1)[0]
+
+    for key in RANGE_KEYS:
+        params = {"range": key}
+        card = client.get(reverse("report_weight"), params)
+        drill = client.get(reverse("report_metric", kwargs={"metric": "body_weight"}), params)
+
+        assert dates(card) == dates(drill), key
+        assert popover(card) == popover(drill), key
+
+    client.force_login(empty)
+    for key in RANGE_KEYS:
+        params = {"range": key}
+        card = client.get(reverse("report_weight"), params)
+        drill = client.get(reverse("report_metric", kwargs={"metric": "body_weight"}), params)
+
+        assert dates(card) == dates(drill), key
+
+    assert dates(
+        client.get(reverse("report_metric", kwargs={"metric": "body_weight"}), {"range": "all"})
+    ) == ((today - timedelta(days=29)).isoformat(), today.isoformat())
+
+
 def test_the_other_pills_drop_from_and_to(signed_in):
     today = timezone.localdate()
     body = content_of(signed_in.get(reverse("reports"), custom_params(today)))
@@ -1583,7 +1616,7 @@ def test_the_card_head_names_the_fixed_strip_not_the_toolbar_range(signed_in):
     assert consistency["window_label"] != response.context["range"]["label"]
     assert period_label(grid_start, today) in head
     assert response.context["range"]["label"] not in head
-    assert "20 days with readings · 180 readings" in head
+    assert "20 days with readings · 20 readings" in head
     assert "capped to the most recent" not in head
 
 
@@ -1857,13 +1890,16 @@ def test_the_readings_per_weekday_card_charts_mon_to_sun_counts(signed_in, owner
 
     start, end = resolved["start"], resolved["end"]
     series = _history(owner, _fetch_window(resolved))
+    moments = {
+        point["at"]: point
+        for metric, points in series.items()
+        if metric != PANEL
+        for point in points
+    }
     expected = [0] * len(WEEKDAYS)
-    for metric, points in series.items():
-        if metric == PANEL:
-            continue
-        for point in points:
-            if start <= point["date"] <= end:
-                expected[point["date"].weekday()] += 1
+    for point in moments.values():
+        if start <= point["date"] <= end:
+            expected[point["date"].weekday()] += 1
     assert counts == expected
     assert sum(counts) == response.context["readings_total"] == weekday["total"]
     assert weekday["rows_total"] == 7
@@ -1890,6 +1926,48 @@ def test_the_heatmap_table_fallback_holds_the_same_counts(signed_in):
     assert titles
     assert sum(int(value) for value in titles) == sum(int(value) for value in rows)
     assert len(rows) == cells_with_readings
+
+
+@pytest.mark.django_db
+def test_one_cuff_press_counts_as_one_reading_on_every_report_page(client, db):
+    user = get_user_model().objects.create_user(username="one-press")
+    today = timezone.localdate()
+    at = moment(today)
+    panel = Measurement.objects.create(owner=user, metric=PANEL, at=at, unit="", note="")
+    for metric, value in (("systolic_bp", 128), ("diastolic_bp", 81), ("pulse", 62)):
+        Measurement.objects.create(
+            owner=user,
+            metric=metric,
+            at=at,
+            value=Decimal(str(value)),
+            unit=METRICS[metric].unit,
+            note="",
+            parent=panel,
+        )
+    client.force_login(user)
+
+    overview = client.get(reverse("reports")).context
+    weight = client.get(reverse("report_weight")).context
+    consistency = client.get(reverse("report_consistency")).context
+    panel_page = client.get(bp_url()).context
+
+    assert overview["readings_total"] == 1
+    assert weight["readings_total"] == 1
+    assert consistency["readings_total"] == 1
+    assert panel_page["readings_total"] == 1
+    assert panel_page["blood_pressure"]["rows_total"] == 1
+    assert consistency["consistency"]["readings"] == 1
+    assert consistency["weekly"]["total"] == consistency["weekday"]["total"] == 1
+
+    cell = next(
+        cell
+        for week in consistency["consistency"]["weeks"]
+        for cell in week["cells"]
+        if cell["date"] == today
+    )
+    assert cell["count"] == 1
+    assert cell["level"] == 1
+    assert cell["title"].endswith(": 1 reading")
 
 
 def test_series_colours_come_only_from_css_classes(signed_in):
@@ -2188,6 +2266,26 @@ def test_the_weight_page_shows_the_average_caption_whenever_the_average_line_is_
         "Line: 7-day rolling average. The line breaks across gaps longer than 7 days."
         in content_of(response)
     )
+
+
+def test_the_weight_drill_down_legend_comes_from_the_catalogue(signed_in):
+    signed_in.cookies[settings.LANGUAGE_COOKIE_NAME] = "sv"
+    response = signed_in.get(
+        reverse("report_metric", kwargs={"metric": "body_weight"}), {"range": "7d"}
+    )
+    body = content_of(response)
+
+    with translation.override("sv"):
+        average = gettext("7-day average")
+        daily = gettext("Daily weight")
+
+    assert average == "7-dagarsmedel"
+    assert [(item["label"], item["class"]) for item in response.context["legend"]] == [
+        (daily, "series-1"),
+        (average, "series-2 avg"),
+    ]
+    assert f'<span class="legend-swatch series-2 avg"></span>{average}' in body
+    assert "7-day average" not in body
 
 
 def test_the_rolling_average_covers_every_reading_day_from_the_first_one():

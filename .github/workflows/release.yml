@@ -82,6 +82,11 @@ jobs:
             grep -Fq '(HTTP 404)' "$RUNNER_TEMP/registry-error"
           fi
           printf 'published=%s\n' "$published" >> "$GITHUB_OUTPUT"
+          # The highest version decides which release may carry `latest`, whether this run
+          # builds it or resumes it, so one computation serves both paths.
+          newest=$(printf '%s\n' "$VERSION" | cat - "$RUNNER_TEMP/image-tags" \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          printf 'newest=%s\n' "$newest" >> "$GITHUB_OUTPUT"
           if [ "$published" = true ]; then
             digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest.Digest}}' | tr -d '"')
             [ -n "$digest" ] || { echo "::error::Cannot read the digest of $IMAGE:$VERSION."; exit 1; }
@@ -93,8 +98,6 @@ jobs:
             # version tag already exists. Finish that second write here. Only the highest
             # published version may claim `latest`, so retrying an older run cannot move it
             # backwards.
-            newest=$(grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' "$RUNNER_TEMP/image-tags" | sort -V | tail -n 1)
-            [ -n "$newest" ] || { echo "::error::No released version tag in the package listing."; exit 1; }
             latest=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Manifest.Digest}}' 2>/dev/null | tr -d '"' || true)
             if [ "$latest" != "$digest" ]; then
               if [ "$VERSION" = "$newest" ]; then
@@ -245,30 +248,43 @@ jobs:
       # The candidate tag is not removed afterwards: in GHCR a version owns its
       # tags, so deleting the candidate would delete the release with it. It stays
       # as a second name for the same digest.
-      - name: Promote the verified index to the version and latest
+      # `latest` only moves to the highest published version, so a maintenance
+      # release cut on an older line cannot send every `latest` deployment back.
+      - name: Promote the verified index to the version, and to latest when it is the highest
         id: push
         if: steps.existing.outputs.published != 'true'
         env:
           VERSION: ${{ steps.release.outputs.version }}
+          NEWEST: ${{ steps.existing.outputs.newest }}
           DIGEST: ${{ steps.candidate.outputs.digest }}
         run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+          if [ "$VERSION" = "$NEWEST" ]; then
+            docker buildx imagetools create \
+              --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+          else
+            docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$DIGEST"
+          fi
           promoted=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest.Digest}}' | tr -d '"')
           if [ "$promoted" != "$DIGEST" ]; then
             echo "::error::$IMAGE:$VERSION resolves to $promoted, not to the attested $DIGEST."
             exit 1
           fi
           # The two tags are two registry writes, so verify both rather than assuming the
-          # one command wrote them together.
-          latest=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Manifest.Digest}}' | tr -d '"')
-          if [ "$latest" != "$DIGEST" ]; then
-            echo "::error::$IMAGE:latest resolves to $latest, not to the attested $DIGEST."
-            exit 1
+          # one command wrote them together. `latest` is verified only when this run moved
+          # it: an older maintenance release leaves it on the higher version on purpose.
+          if [ "$VERSION" = "$NEWEST" ]; then
+            latest=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Manifest.Digest}}' | tr -d '"')
+            if [ "$latest" != "$DIGEST" ]; then
+              echo "::error::$IMAGE:latest resolves to $latest, not to the attested $DIGEST."
+              exit 1
+            fi
+            printf 'Published %s:%s and %s:latest as %s\n' "$IMAGE" "$VERSION" "$IMAGE" "$DIGEST" \
+              >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Published %s:%s as %s. Left %s:latest alone: %s is the highest version.\n' \
+              "$IMAGE" "$VERSION" "$DIGEST" "$IMAGE" "$NEWEST" >> "$GITHUB_STEP_SUMMARY"
           fi
           printf 'digest=%s\n' "$DIGEST" >> "$GITHUB_OUTPUT"
-          printf 'Published %s:%s and %s:latest as %s\n' "$IMAGE" "$VERSION" "$IMAGE" "$DIGEST" \
-            >> "$GITHUB_STEP_SUMMARY"
       # GHCR creates a package private even for a public repository, and a
       # published image is worthless to a home lab if nobody can pull it. The
       # anonymous pull below fails the job whenever the two drift apart again.

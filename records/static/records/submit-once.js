@@ -1,6 +1,12 @@
 document.querySelectorAll("[data-submit-once]").forEach(function (button) {
   const form = button.form;
   if (!form) return;
+  const label = button.textContent;
+
+  window.addEventListener("pageshow", function () {
+    button.disabled = false;
+    button.textContent = label;
+  });
 
   form.addEventListener("submit", function (event) {
     form.querySelectorAll("input[data-submit-once-marker]").forEach(function (stale) {
@@ -17,6 +23,6 @@ document.querySelectorAll("[data-submit-once]").forEach(function (button) {
       form.appendChild(marker);
     }
     button.disabled = true;
-    button.textContent = "Importing…";
+    button.textContent = button.dataset.doneLabel || label;
   });
 });

@@ -237,3 +237,15 @@ def test_the_release_script_inherits_the_tag_created_flag_from_the_job():
 
     assert "TAG_CREATED: ${{ github.event.created }}" in job_environment
     assert text.count("python3 tools/publish_release.py") == 2
+
+
+def test_the_promotion_keeps_latest_on_the_highest_version():
+    promote = step(workflow(), "        id: push\n")
+    guard = promote.index('if [ "$VERSION" = "$NEWEST" ]; then')
+
+    assert "NEWEST: ${{ steps.existing.outputs.newest }}" in promote
+    assert 'docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$DIGEST"' in promote
+    assert guard < promote.index('--tag "$IMAGE:latest"'), (
+        "a version below the highest must be published without re-pointing latest"
+    )
+    assert 'if [ "$promoted" != "$DIGEST" ]; then' in promote

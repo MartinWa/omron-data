@@ -227,8 +227,9 @@ def test_the_date_filters_include_the_whole_boundary_day(client):
 
 
 @pytest.mark.django_db
-def test_the_date_filter_bounds_never_raise_for_date_min(client):
+def test_the_date_filter_bounds_never_raise_for_extreme_dates(client):
     owner = get_user_model().objects.create_user(username="alice")
+    stored(owner, "body_weight", datetime(2024, 6, 10, 8, 0, tzinfo=zone()), "72.4")
     client.force_login(owner)
 
     today = timezone.localdate().isoformat()
@@ -236,6 +237,58 @@ def test_the_date_filter_bounds_never_raise_for_date_min(client):
     assert response.status_code == 200
     response = client.get(reverse("readings"), {"from": "0001-01-01"})
     assert response.status_code == 200
+    latest = client.get(reverse("readings"), {"to": "9999-12-31"})
+    latest_body = latest.content.decode()
+    assert latest.status_code == 200
+    assert "72.4" in latest_body
+    assert '<input id="filter-to" type="date" name="to" value="9999-12-31">' in latest_body
+    assert "is not a date" not in latest_body
+    assert (
+        client.get(reverse("readings"), {"from": "0001-01-01", "to": "9999-12-31"}).status_code
+        == 200
+    )
+
+
+@pytest.mark.django_db
+def test_an_impossible_date_filter_is_announced_instead_of_applied(client):
+    owner = owner_with("alice", *panels(9, 10))
+    client.force_login(owner)
+
+    content = client.get(reverse("readings"), {"to": "2024-02-31"}).content.decode()
+
+    assert content.count(DETAILS) == 2
+    assert "2024-02-31 is not a date, so the filter was ignored." in content
+    assert '<input id="filter-to" type="date" name="to" value="">' in content
+    hostile = client.get(
+        reverse("readings"), {"to": '"><script>alert(1)</script>'}
+    ).content.decode()
+    assert "<script>alert(1)</script>" not in hostile
+
+
+@pytest.mark.django_db
+def test_a_basic_format_date_is_echoed_in_the_form_the_input_needs(client):
+    owner = owner_with("alice", *panels(9, 10))
+    client.force_login(owner)
+
+    content = client.get(reverse("readings"), {"from": "20240610"}).content.decode()
+
+    assert content.count(DETAILS) == 1
+    assert '<input id="filter-from" type="date" name="from" value="2024-06-10">' in content
+    assert 'value="20240610"' not in content
+    assert "is not a date" not in content
+
+
+@pytest.mark.django_db
+def test_a_note_from_the_csv_reaches_the_page_as_text_not_markup(client):
+    owner = get_user_model().objects.create_user(username="alice")
+    note = "<img src=x onerror=alert(1)>"
+    stored(owner, "body_weight", datetime(2024, 6, 10, 8, 0, tzinfo=zone()), "72.4", note=note)
+    client.force_login(owner)
+
+    content = client.get(reverse("readings")).content.decode()
+
+    assert "&lt;img src=x onerror=alert(1)&gt;" in content
+    assert note not in content
 
 
 @pytest.mark.django_db

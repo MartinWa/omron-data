@@ -1,7 +1,10 @@
-"""Opt-in parity check against real OMRON connect exports.
+"""Parity check over the sections of an OMRON connect export.
 
-Skipped unless ``OMRON_LOCAL_CSV`` names a directory of real exports, so the committed suite
-stays wholly synthetic. Nothing here reads a fixed path.
+The committed run reads ``tests/fixtures/omron-export.txt``, a wholly synthetic export that
+carries all four sections, a byte-order mark, Swedish month names, quoted decimal commas and
+two overlapping windows. Setting ``OMRON_LOCAL_CSV`` to a directory of real exports runs the
+same checks against those instead; nothing here ever reads a fixed real path, and no real
+row is committed.
 """
 
 from __future__ import annotations
@@ -12,18 +15,17 @@ import os
 from collections import Counter
 from pathlib import Path
 
-import pytest
-
 from parsing.report import parse_file
 from records.models import METRICS
 
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "omron-export.txt"
 DIRECTORY = os.environ.get("OMRON_LOCAL_CSV", "")
 MARKERS = ("Systoliskt tryck (mmHg)", "Temperatur", "Mätdatum", "Vikt (kg)", "Vikt (lbs)")
 
-pytestmark = pytest.mark.skipif(not DIRECTORY, reason="OMRON_LOCAL_CSV is not set")
-
 
 def exports() -> list[Path]:
+    if not DIRECTORY:
+        return [FIXTURE]
     return sorted(Path(DIRECTORY).glob("*.csv"))
 
 
@@ -44,6 +46,23 @@ def sections(path: Path):
 
 def test_exports_are_present():
     assert exports()
+
+
+def test_the_committed_export_carries_every_section_behind_a_bom():
+    raw = FIXTURE.read_bytes()
+
+    assert raw.startswith(b"\xef\xbb\xbf")
+    text = raw.decode("utf-8-sig")
+    for header in (
+        "Systoliskt tryck (mmHg)",
+        "Mätdatum,Tid",
+        "Datum,Tid,Temperatur (°C)",
+        "Datum,Tid,Vikt (kg)",
+    ):
+        assert header in text
+    assert "juli" in text
+    assert "nov." in text
+    assert '"82,4"' in text
 
 
 def test_every_section_is_recognised():

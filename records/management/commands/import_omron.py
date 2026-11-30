@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from parsing.report import UnknownReportError
-from records.importer import COUNTS, INVALID, REPORTED, Rejected, import_report
+from records.importer import COUNTS, INVALID, REPORTED, UNSTORABLE, Rejected, import_report
 
 REPLAY_OVERWRITE = (
     "--replay and --overwrite cannot be combined: replay only fills gaps, "
@@ -52,6 +52,11 @@ def _rejected_line(item: Rejected) -> str:
         return (
             f"  {item.at:%Y-%m-%d %H:%M} does not exist in {settings.OMRON_TIME_ZONE}, "
             "so it was not imported; check OMRON_TIME_ZONE if the zone is wrong"
+        )
+    if item.kind == UNSTORABLE:
+        return (
+            f"  {stamp(item.at)} {item.metric}: {_value(item.incoming)} is not a number the "
+            "column can hold, so it was not imported"
         )
     return (
         f"  {stamp(item.at)} {item.metric}: stored {_value(item.stored)}, "

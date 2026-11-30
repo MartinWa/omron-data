@@ -20,13 +20,31 @@
 
   let last = serialize();
 
+  function rememberFocus() {
+    try {
+      sessionStorage.setItem(storageKey, "q");
+    } catch (error) {
+      return;
+    }
+  }
+
+  function takeFocus() {
+    try {
+      if (sessionStorage.getItem(storageKey) !== "q") return false;
+      sessionStorage.removeItem(storageKey);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
   function apply(origin) {
     if (composing) return;
     const query = serialize();
     if (query === last) return;
     last = query;
     if (origin === "search" && search) {
-      sessionStorage.setItem(storageKey, "q");
+      rememberFocus();
     }
     window.location.assign(query ? form.action + "?" + query : form.action);
   }
@@ -67,8 +85,7 @@
     });
   }
 
-  if (sessionStorage.getItem(storageKey) === "q" && search) {
-    sessionStorage.removeItem(storageKey);
+  if (search && takeFocus()) {
     search.focus();
     const end = search.value.length;
     search.setSelectionRange(end, end);

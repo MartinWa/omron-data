@@ -224,14 +224,11 @@ def test_partial_buckets_shade_only_the_week_that_is_still_in_progress():
     assert last["note"] == "partial week, 2 of 7 days"
 
 
-def test_partial_buckets_mark_month_ends_and_take_their_noun_from_the_caller():
+def test_partial_buckets_mark_month_ends():
     info = partial_buckets(date(2026, 1, 15), date(2026, 3, 10), "month")
     assert info[date(2026, 1, 1)]["note"] == "partial month, 17 of 31 days"
     assert info[date(2026, 2, 1)]["partial"] is False
     assert info[date(2026, 3, 1)]["in_progress"] is True
-
-    named = partial_buckets(date(2026, 1, 15), date(2026, 3, 5), "month", noun="calendar month")
-    assert named[date(2026, 1, 1)]["note"] == "partial calendar month, 17 of 31 days"
 
 
 def test_day_ticks_spread_a_seven_day_window_over_four_ticks():
@@ -399,12 +396,12 @@ def test_bar_chart_takes_the_value_text_from_the_caller():
     assert chart["bars"][0]["title"] == "Jan 2026: 10 ppm"
 
 
-def test_bar_chart_zero_series_collapses_to_a_one_unit_axis():
+def test_bar_chart_zero_series_collapses_to_an_even_axis():
     points = [{"date": date(2026, 1, 5), "value": 0}]
     chart = bar_chart(points, unit="t", bucket="week", aria_label="Volume")
 
     assert chart["empty"] is True
-    assert chart["ticks"][-1]["label"] == "1 t"
+    assert chart["ticks"][-1]["label"] == "2 t"
     assert chart["bars"][0]["height"] == 0
     assert chart["bars"][0]["y"] == float(CHART_TOP + _plot_frame()[1])
 
@@ -415,7 +412,18 @@ def test_bar_chart_without_points_does_not_divide_by_zero():
     assert chart["bars"] == []
     assert chart["xlabels"] == []
     assert chart["empty"] is True
-    assert chart["ticks"][-1]["label"] == "1 t"
+    assert chart["ticks"][-1]["label"] == "2 t"
+
+
+def test_bar_chart_rounds_the_axis_top_up_so_the_middle_tick_is_whole():
+    one = bar_chart([{"date": date(2026, 1, 5), "value": 1}], bucket="week")
+    assert [tick["label"] for tick in one["ticks"]] == ["0", "1", "2"]
+
+    five = bar_chart([{"date": date(2026, 1, 5), "value": 5}], bucket="week")
+    assert [tick["label"] for tick in five["ticks"]] == ["0", "3", "6"]
+
+    even = bar_chart([{"date": date(2026, 1, 5), "value": 4}], bucket="week")
+    assert [tick["label"] for tick in even["ticks"]] == ["0", "2", "4"]
 
 
 def test_bar_chart_thins_xlabels_when_the_buckets_crowd():
@@ -975,11 +983,10 @@ def test_line_chart_without_points_is_empty_and_stays_finite():
     assert chart["ticks"][-1]["label"] == "1"
 
 
-def test_delta_absolute_texts_carry_precision_suffix_and_harm_tone():
+def test_delta_texts_carry_precision_suffix_and_harm_tone():
     up = delta(
         140,
         120,
-        absolute=True,
         suffix=" mmHg",
         precision=0,
         harm="up",
@@ -992,16 +999,16 @@ def test_delta_absolute_texts_carry_precision_suffix_and_harm_tone():
         "aria": "up 20 mmHg versus the previous 30 days",
     }
 
-    down = delta(72.1, 72.5, absolute=True, suffix=" kg", precision=1, harm="none", comparison="x")
+    down = delta(72.1, 72.5, suffix=" kg", precision=1, harm="none", comparison="x")
     assert down["text"] == "−0.4 kg"
     assert down["direction"] == "down"
     assert down["tone"] == "neutral"
     assert down["aria"] == "down 0.4 kg versus x"
 
-    better = delta(120, 140, absolute=True, suffix=" mmHg", precision=0, harm="up", comparison="x")
+    better = delta(120, 140, suffix=" mmHg", precision=0, harm="up", comparison="x")
     assert better["tone"] == "better"
 
-    flat = delta(5, 5, absolute=True, suffix=" kg", precision=1, harm="up", comparison="x")
+    flat = delta(5, 5, suffix=" kg", precision=1, harm="up", comparison="x")
     assert flat["text"] == "—"
     assert flat["tone"] == "neutral"
     assert flat["aria"] == "unchanged versus x"
@@ -1011,29 +1018,10 @@ def test_delta_absolute_texts_carry_precision_suffix_and_harm_tone():
 
 
 def test_delta_treats_sub_half_unit_changes_as_flat():
-    tiny = delta(
-        72.50001, 72.5, absolute=True, suffix=" kg", precision=1, harm="none", comparison="x"
-    )
+    tiny = delta(72.50001, 72.5, suffix=" kg", precision=1, harm="none", comparison="x")
     assert tiny["text"] == "—"
     assert tiny["direction"] == "flat"
     assert tiny["tone"] == "neutral"
-
-
-def test_delta_relative_stays_a_percentage_and_never_carries_harm():
-    up = delta(112, 100, harm="none", comparison="the previous 30 days")
-
-    assert up["text"] == "↑ 12%"
-    assert up["direction"] == "up"
-    assert up["tone"] == "neutral"
-    assert up["aria"] == "up 12 percent versus the previous 30 days"
-
-    warned = delta(112, 100, harm="up", comparison="the previous 30 days")
-    assert warned["tone"] == "worse"
-
-    none = delta(100, 0, comparison="the previous period")
-    assert none["text"] == "—"
-    assert none["tone"] == "neutral"
-    assert none["aria"] == "no reading in the previous period to compare"
 
 
 def test_report_chart_partial_renders_bars_without_a_line():

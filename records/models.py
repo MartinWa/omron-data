@@ -119,7 +119,6 @@ class Measurement(models.Model):
         ]
         indexes = [
             models.Index(fields=["owner", "-at"]),
-            models.Index(fields=["owner", "metric", "-at"]),
         ]
 
     def __str__(self) -> str:

@@ -94,7 +94,7 @@
           </td>
           <td class="tight" data-actions>
             <div class="row-confirm" data-delete-zone>
-              <a class="btn btn-sm btn-danger" href="?confirm={{ run.pk }}" data-delete-start>{% translate "Purge" %}</a>
+              <a class="btn btn-sm btn-danger" href="{% querystring confirm=run.pk %}" data-delete-start>{% translate "Purge" %}</a>
               <form method="post" action="{% url 'purge_import_run' run.pk %}" data-delete-form{% if request.GET.confirm != run.pk|stringformat:"s" %} hidden{% endif %}>
                 {% csrf_token %}
                 <p class="small" id="purge-warning-{{ run.pk }}">{% blocktranslate trimmed with file=run.file_name count n=run.rows %}Deletes the {{ n }} measurement this run created from {{ file }}, then the run itself. Other runs and the readings they share stay untouched.{% plural %}Deletes the {{ n }} measurements this run created from {{ file }}, then the run itself. Other runs and the readings they share stay untouched.{% endblocktranslate %}</p>

@@ -4,6 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, override_settings
 from django.urls import path, reverse
+from django.utils import translation
 
 from omron_data.context_processors import REPOSITORY_URL
 from omron_data.urls import urlpatterns as project_urlpatterns
@@ -26,6 +27,16 @@ handler404 = not_found
 handler500 = server_error
 
 
+def not_found_in_english(request, exception):
+    with translation.override("en"):
+        return not_found(request, exception)
+
+
+def server_error_in_english(request):
+    with translation.override("en"):
+        return server_error(request)
+
+
 def request_for(user=None):
     request = RequestFactory().get("/missing/")
     if user is not None:
@@ -41,7 +52,7 @@ def actions(body: str) -> list[tuple[str, str]]:
 def test_a_logged_in_visitor_sees_the_branded_404_with_a_readings_link():
     visitor = get_user_model().objects.create_user(username="alice")
 
-    response = not_found(request_for(visitor), Exception("missing"))
+    response = not_found_in_english(request_for(visitor), Exception("missing"))
 
     body = response.content.decode()
     assert response.status_code == 404
@@ -52,7 +63,7 @@ def test_a_logged_in_visitor_sees_the_branded_404_with_a_readings_link():
 
 
 def test_an_anonymous_visitor_sees_the_404_with_a_login_link():
-    response = not_found(request_for(), Exception("missing"))
+    response = not_found_in_english(request_for(), Exception("missing"))
 
     body = response.content.decode()
     assert response.status_code == 404
@@ -65,7 +76,7 @@ def test_an_anonymous_visitor_sees_the_404_with_a_login_link():
 def test_the_500_handler_shows_the_readings_call_to_action_for_a_logged_in_visitor():
     visitor = get_user_model().objects.create_user(username="alice")
 
-    response = server_error(request_for(visitor))
+    response = server_error_in_english(request_for(visitor))
 
     body = response.content.decode()
     assert response.status_code == 500
@@ -80,7 +91,7 @@ def test_the_500_handler_works_when_the_request_carries_no_user_attribute():
 
     assert not hasattr(request, "user")
 
-    response = server_error(request)
+    response = server_error_in_english(request)
 
     body = response.content.decode()
     assert response.status_code == 500
@@ -95,7 +106,7 @@ def test_the_500_page_never_shows_traceback_text():
     with pytest.raises(RuntimeError):
         explode(request_for(visitor))
 
-    body = server_error(request_for(visitor)).content.decode()
+    body = server_error_in_english(request_for(visitor)).content.decode()
     assert "Traceback" not in body
     assert "RuntimeError" not in body
     assert "deliberate failure" not in body
@@ -105,8 +116,10 @@ def test_the_500_page_never_shows_traceback_text():
 def test_a_logged_in_404_and_a_logged_in_500_agree_on_their_call_to_action():
     user = get_user_model().objects.create_user(username="alice")
 
-    missing = actions(not_found(request_for(user), Exception("missing")).content.decode())
-    broken = actions(server_error(request_for(user)).content.decode())
+    missing = actions(
+        not_found_in_english(request_for(user), Exception("missing")).content.decode()
+    )
+    broken = actions(server_error_in_english(request_for(user)).content.decode())
 
     assert missing == broken == [(reverse("readings"), "Go to readings")]
 
@@ -116,10 +129,10 @@ def test_neither_error_page_loads_an_external_script_or_stylesheet():
     visitor = get_user_model().objects.create_user(username="alice")
 
     for body in (
-        not_found(request_for(visitor), Exception("missing")).content.decode(),
-        server_error(request_for(visitor)).content.decode(),
-        not_found(request_for(), Exception("missing")).content.decode(),
-        server_error(request_for()).content.decode(),
+        not_found_in_english(request_for(visitor), Exception("missing")).content.decode(),
+        server_error_in_english(request_for(visitor)).content.decode(),
+        not_found_in_english(request_for(), Exception("missing")).content.decode(),
+        server_error_in_english(request_for()).content.decode(),
     ):
         assert re.search(r'<script[^>]*src="https?://', body) is None
         assert re.search(r'<link[^>]*href="https?://', body) is None

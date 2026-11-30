@@ -111,7 +111,7 @@ Three more worth running before a pull request or a release, all runnable the sa
 | Command | What it checks |
 | --- | --- |
 | `uv run python manage.py check` | Django's own system checks |
-| `uv run python tools/check_production.py` | Production configuration, including `OMRON_DEBUG` off, a declared trusted proxy, a private secret, a writable database and complete, consistent migration history |
+| `uv run python tools/check_production.py` | That the installation is ready to serve: `OMRON_DEBUG` off, a declared trusted proxy, `OMRON_ALLOWED_HOSTS` no longer the `127.0.0.1,localhost` default the reverse proxy cannot reach, a writable database directory and no pending migration. A missing or short secret is refused by `omron_data/settings.py` when it is imported, before any command runs |
 | `uv run python tools/check_no_private_data.py` | That the working tree carries no private data |
 
 ## Releasing
@@ -124,8 +124,9 @@ successful CI push run on `main` and a tag that is not new, such as a moved or r
 and it skips a tag deletion, so only a tested commit can carry a release and re-running the
 workflow finishes a release whose image is already published.
 
-`tools/tag_release.ps1` creates the tag on a clean `main`, bumping the patch version of the
-latest stable tag unless `-Version X.Y.Z` is given, and `-Push` pushes it:
+`tools/tag_release.ps1` creates the tag on a clean `main` that is already pushed to `origin`,
+bumping the patch version of the latest stable tag unless `-Version X.Y.Z` is given, and `-Push`
+pushes it:
 
 ```powershell
 pwsh tools/tag_release.ps1 -Push
@@ -215,7 +216,10 @@ page computes a coordinate, and no template does arithmetic.
   is a number. Table cells and API responses keep ISO dates; the short dates in report and
   chart copy take their month and weekday names from the catalogue.
 - **Domains.** A bar chart keeps a zero baseline, because every bar left on the page is a
-  count and a bar is a magnitude from zero. A line chart derives its domain from the data —
+  count and a bar is a magnitude from zero, and `_even_top` rounds the top of that axis up to
+  an even number so the middle gridline of a count axis is a whole count (`1` ticks
+  `0, 1, 2`, `5` ticks `0, 3, 6`) instead of `maximum / 2` in half readings. A line chart
+  derives its domain from the data —
   `lo = min(values + [y_min])`, `hi = max(values + [y_max])` — and `nice_domain` pads it
   outward to a round step (`nice_step` over 1, 2, 2.5, 5, 10 × 10^e) with an even number of
   steps, so the three ticks land at `y_min`, the middle and `y_max`, all multiples of the
@@ -317,7 +321,11 @@ page computes a coordinate, and no template does arithmetic.
   dimming is the whole highlight, there is no separate
   selected marker — and one note under the grid names the highlighted period. `days`, `readings`,
   `window_label`, the summary and the table all describe the painted strip,
-  `period_label(grid_start, min(grid_end, today))`, never the toolbar's range.
+  `period_label(grid_start, min(grid_end, today))`, never the toolbar's range. A reading is one
+  measurement moment, not one row: `_range_readings` keys the points it returns by `at`, so the
+  systolic, diastolic and pulse rows a cuff press writes at one timestamp count once, and the
+  heatmap level, the weekly and weekday bars and the `readings_total` on every page that uses it
+  all mean the same thing.
   Date arithmetic that can approach `date.min` (`resolve_range`'s previous-window subtraction,
   `_bucket_start`, `_fetch_window`, the strip's start) goes through `_days_before`, which
   clamps to `date.min` instead of raising `OverflowError`. The consistency page stacks the heatmap card
@@ -363,7 +371,7 @@ page computes a coordinate, and no template does arithmetic.
   the readings of the selected window. Both branches return the card's `chart` dict plus its
   `rows` for the table behind *Show the numbers*, capped at `CARD_ROW_LIMIT` most recent rows
   with a `rows_total` and a `rows_url` for the full list.
-  `_report_scaffold(owner, params, today, active)` builds the shared page context — `parse_report_params` reads `range`, `metric` and the ISO dates `from`/`to`
+  `_report_scaffold(owner, params, today, active, nav_metric="")` builds the shared page context — `parse_report_params` reads `range`, `metric` and the ISO dates `from`/`to`
   (invalid ones become `None`); `resolve_range` resolves them: `custom` uses `from`/`to` as
   the window, clamps the end to today, falls back to `DEFAULT_RANGE` when they are missing,
   invalid or reversed, and records the equal-length window immediately before `from` as
@@ -400,7 +408,9 @@ page computes a coordinate, and no template does arithmetic.
   `report_nav` sub-navigation (whose links keep `range` — and, for a custom range, `from`/`to` —
   via `filtered_url` and `_range_query`; only the *Body composition* item carries `metric`, because
   a metric on the weight address is what the redirect below answers, and only when the page's own
-  address carried one, so the remembered metric in the cookie is not overridden) and the window
+  address carried one — from the query, or from the `nav_metric` the drill-down passes because its
+  own address carries the metric in the path — so the remembered metric in the cookie is not
+  overridden) and the window
   bookkeeping. No report page carries a back link to the overview any more: every report
   template's page head starts with its `h1`, and the *Overview* item in the sub-navigation above
   it is the way back. Each of the six report templates loads
@@ -420,7 +430,13 @@ page computes a coordinate, and no template does arithmetic.
   special-cased to the blood-pressure panel page, and `body_weight` gets a second,
   `series-2 avg` 7-day-average line with a legend and an `average` column) assemble the whole
   page context without a request object, so a page test and a shell check can call them
-  directly. `report_weight` answers a request whose `metric` is a composition metric with a
+  directly. The drill-down builds on that same scaffold instead of repeating it: it passes its own
+  nav item and composition metric, so it shares the toolbar dates, the range options, the metric
+  pills and the sub-navigation with every other report page — and therefore offers the same
+  custom-range dates, even for an account that holds no readings at all, where both pages fall
+  back to `_toolbar_dates(None, today)` — and overrides only what genuinely differs: the metric,
+  its label and its unit, plus the point-derived `chart`, `legend`, `rows`, `extremes`,
+  `has_points`, `range_empty`, `readings_total` and `lede`. `report_weight` answers a request whose `metric` is a composition metric with a
   redirect to `report_composition`, keeping the window and the metric, so a link written before
   the two pages were split still finds its chart; `report_composition` remembers the chosen
   metric in the `omron_composition_metric` cookie (a year, `httponly`, `Lax`, secure except in
@@ -430,7 +446,7 @@ page computes a coordinate, and no template does arithmetic.
   helpers over the series and the resolved window: `_bp_summary(series, resolved)` pairs each
   systolic reading with the diastolic one stored at the same moment, and returns the latest
   pair with `_pressure_text` and `_bp_category`, the first-to-latest change of the systolic
-  value as `delta(..., absolute=True, suffix=" mmHg", precision=0, harm="up")`, the number of
+  value as `delta(..., suffix=" mmHg", precision=0, harm="up")`, the number of
   pairs and the window; `_weight_summary(series, resolved)` returns the latest weight through
   `_kg_text` with the first-to-last change in kilograms (`harm="none"`) and the same count and
   window; `_composition_summary(series, resolved)` returns one row per metric in
@@ -466,7 +482,7 @@ page computes a coordinate, and no template does arithmetic.
   bookkeeping that only the API and `/readings/` show. The strip's own helpers went with it:
   `_kpi_cards`, `_section_cards`, `_extremes_card`, `_latest_window_pair`,
   `_latest_composition`, `_latest_pair`, `_latest_weight`, `_window` and the `RANGE_VERSUS`
-  wording have no caller left (`_extreme`, `delta`, `_mean` and `_rolling_average` stay for
+  wording have no caller left (`_extreme`, `delta` and `_rolling_average` stay for
   the drill-down and the cards). `last_reading_days` is measured against the real `today`, not the
   range end, so a historical custom range reports the true age. The readings view reuses the
   same guarded `_day_start` for its `from`/`to` query bounds, so `?from=0001-01-01` cannot raise
@@ -513,22 +529,28 @@ page stays under forty queries.
 chart-series contrast (≥ 3:1 on the card surface) in the light, both dark and the print
 palettes, alongside the base template and navigation.
 
-## The opt-in parity check
+## The parity check
 
-`tests/test_parity.py` reads a directory of real OMRON connect exports named by
-`OMRON_LOCAL_CSV` and checks four things a synthetic fixture cannot: that every section of
-every file is recognised, that no `(timestamp, metric)` appears twice after both body
+`tests/test_parity.py` runs against `tests/fixtures/omron-export.txt`, a wholly synthetic
+export that carries all four sections, a byte-order mark, Swedish month names, quoted decimal
+commas and two overlapping windows. It checks the four things a hand-built report cannot: that
+every section is recognised, that no `(timestamp, metric)` appears twice after both body
 sections collapse, that no data row is silently dropped, and that every metric the parser
 produces is registered.
+
+Set `OMRON_LOCAL_CSV` to a directory of real OMRON connect exports to run the same checks over
+those instead:
 
 ```sh
 OMRON_LOCAL_CSV=/path/to/exports uv run pytest tests/test_parity.py -q
 ```
 
-It is skipped when the variable is unset, which is why the committed suite stays wholly
-synthetic and why CI never needs a real file. Never add its output, a fixture copied from it
-or a redacted row to the repository: an export is a person's whole history for the range it
-covers, and its dates identify them.
+The committed fixture is synthetic because an export is a person's whole history for the range
+it covers and its dates identify them; keeping it under `tests/fixtures/` is what lets these
+checks run on every pull request and in CI with no real file anywhere near the repository.
+Never add a real export's output, a fixture copied from it or a redacted row to the tree, and
+never commit a `.csv`: redacting an export is not enough, because the shape and the dates give
+the person away.
 
 ## The private-data scan
 
@@ -657,9 +679,10 @@ but the directory does not hold, and a picture that nothing names.
 | `test_rate_limiting.py` | The lockout after repeated wrong passwords on the login and the admin login route, the refusal of the right password while it lasts, and the lockout page in the shell and in Swedish |
 | `test_compose.py` | What Compose passes to the container and what the overlays add |
 | `test_repo_hygiene.py` | Ignore rules, `.env.example` against the settings module, the Dockerfile, the Compose files, and the private-data scan |
-| `test_parity.py` | The opt-in real-export check above |
+| `test_parity.py` | The export checks above: the committed synthetic fixture by default, a real set of exports when `OMRON_LOCAL_CSV` names one |
 
-Fixtures are synthetic and live in the tests that use them. Never commit an export, a
+Fixtures are synthetic: a text fixture shared by several tests lives under `tests/fixtures/`,
+and the rest live in the tests that use them. Never commit an export, a
 database file or a token.
 
 ## Definition of done

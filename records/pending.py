@@ -43,7 +43,7 @@ def safe_name(name: str) -> str:
     if base.lower().endswith(".csv"):
         base = base[:-4]
     cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip("._-")
-    return f"{cleaned[:100] or FALLBACK_NAME}.csv"
+    return f"{cleaned[: 100 - len('.csv')] or FALLBACK_NAME}.csv"
 
 
 def _owned(folder: Path) -> bool:

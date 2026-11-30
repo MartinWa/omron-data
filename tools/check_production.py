@@ -4,13 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-PLACEHOLDER_SECRET_KEYS = frozenset(
-    {
-        "django-insecure-local-development-only",
-        "replace-with-a-long-random-value",
-        "dev-only-insecure-key-0000000000000000",
-    }
-)
+DEFAULT_ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 DEFAULT_SETTINGS_MODULE = "omron_data.settings"
 
 
@@ -20,6 +14,10 @@ def add_repository_root_to_path() -> None:
         sys.path.insert(0, root)
 
 
+def trusted_proxy_missing(settings) -> bool:
+    return not settings.DEBUG and not settings.OMRON_TRUSTED_PROXY
+
+
 def check_debug(settings) -> list[str]:
     if settings.DEBUG:
         return ["OMRON_DEBUG is on; production must serve with DEBUG off."]
@@ -27,7 +25,7 @@ def check_debug(settings) -> list[str]:
 
 
 def check_trusted_proxy(settings) -> list[str]:
-    if settings.DEBUG or settings.OMRON_TRUSTED_PROXY:
+    if not trusted_proxy_missing(settings):
         return []
     return [
         "OMRON_TRUSTED_PROXY is empty while OMRON_DEBUG is false; the Secure session and "
@@ -36,30 +34,28 @@ def check_trusted_proxy(settings) -> list[str]:
     ]
 
 
-def check_secret(settings) -> list[str]:
-    secret = settings.SECRET_KEY or ""
-    if not secret.strip() or secret in PLACEHOLDER_SECRET_KEYS:
-        return [
-            "OMRON_SECRET_KEY is empty or a published placeholder; set a unique random value "
-            'with python -c "import secrets; print(secrets.token_urlsafe(48))".'
-        ]
-    return []
+def check_allowed_hosts(settings) -> list[str]:
+    if settings.DEBUG or sorted(settings.ALLOWED_HOSTS) != sorted(DEFAULT_ALLOWED_HOSTS):
+        return []
+    return [
+        "OMRON_ALLOWED_HOSTS is still 127.0.0.1,localhost while OMRON_DEBUG is false; the "
+        "reverse proxy forwards another hostname, so every browser request is answered 400 "
+        "and the container health check cannot see it."
+    ]
 
 
 def check_database(settings) -> list[str]:
     from django.db import connections
 
-    from records.db import probe_database
+    from records.db import forget_write_proof, probe_database, probe_writable
 
     path = Path(settings.DATABASES["default"]["NAME"])
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        probe = path.parent / ".write-probe"
-        probe.touch()
-        probe.unlink()
+        probe_writable(path.parent)
     except OSError as error:
         return [f"{path.parent} is not writable: {error}"]
     try:
+        forget_write_proof()
         pending = probe_database(connections["default"])
     except Exception as error:
         return [f"Database check failed for {path}: {error}"]
@@ -75,7 +71,7 @@ def collect() -> list[str]:
     return (
         check_debug(settings)
         + check_trusted_proxy(settings)
-        + check_secret(settings)
+        + check_allowed_hosts(settings)
         + check_database(settings)
     )
 
@@ -98,8 +94,8 @@ def main() -> int:
             print(f"  {problem}", file=sys.stderr)
         return 1
     print(
-        "Production check passed: DEBUG off, a declared trusted proxy, a private secret, a "
-        "writable database and a complete, consistent migration history."
+        "Production check passed: DEBUG off, a declared trusted proxy, hostnames named for "
+        "the proxy, a writable database and a complete, consistent migration history."
     )
     return 0
 

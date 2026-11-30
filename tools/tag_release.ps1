@@ -26,6 +26,10 @@ if ((Invoke-Git branch --show-current) -cne 'main') {
 if (Invoke-Git status --porcelain) {
     throw 'Commit or stash working-tree changes before creating a release tag.'
 }
+Invoke-Git fetch --quiet origin | Out-Null
+if ((Invoke-Git rev-parse origin/main) -cne (Invoke-Git rev-parse HEAD)) {
+    throw 'origin/main is not at HEAD: push main before creating a release tag, or the release workflow refuses a tag on a commit it cannot find on main.'
+}
 
 $stablePattern = '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z'
 $tags = @(Invoke-Git tag --list)

@@ -1,4 +1,5 @@
 import hashlib
+import re
 from datetime import timedelta
 from io import StringIO
 
@@ -167,6 +168,18 @@ def test_the_revoke_confirmation_stays_hidden_until_the_row_asks_for_it(client, 
     assert f'id="revoke-warning-{token.pk}"' in asking
     assert f'aria-describedby="revoke-warning-{token.pk}"' in asking
     assert f'href="?confirm={token.pk}"' in hidden
+
+
+def test_a_row_confirm_link_keeps_the_query_it_was_opened_with(client, alice):
+    client.force_login(alice)
+    token = alice_token(alice)
+
+    content = client.get(reverse("tokens"), {"page": 3}).content.decode()
+    confirm_links = [href for href in re.findall(r'href="([^"]*)"', content) if "confirm=" in href]
+
+    assert len(confirm_links) == 1
+    assert f"confirm={token.pk}" in confirm_links[0]
+    assert "page=3" in confirm_links[0]
 
 
 def test_the_delete_confirmation_carries_its_own_warning(client, alice):

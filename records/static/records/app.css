@@ -2679,6 +2679,7 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
   .site-footer,
   .actions,
   .filters,
+  .filters-notice,
   .segmented,
   .pager,
   .danger-zone,
@@ -2694,10 +2695,6 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
 
   .report-grid {
     display: block;
-  }
-
-  .report-card {
-    break-inside: avoid;
   }
 
   .chart-wrap,

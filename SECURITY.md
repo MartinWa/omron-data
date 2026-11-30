@@ -34,11 +34,11 @@ none of it:
 - no database or backup files
 
 Fixtures, screenshots, examples and documentation are wholly synthetic; redacting
-real data is not sufficient. An optional local parity check reads a directory of
-real exports named by `OMRON_LOCAL_CSV` and is skipped when unset; committed tests
-never touch a real file. `.gitignore` excludes `.csv`, `*.sqlite3`, `.data/`,
-`planning/` and `reference/`, so a commit that carries one of them got there past
-the ignore rules and is worth reporting.
+real data is not sufficient. The parity check runs against a committed synthetic
+export and reads a directory of real exports named by `OMRON_LOCAL_CSV` only when
+that variable is set, so no committed test ever touches a real file. `.gitignore`
+excludes `.csv`, `*.sqlite3`, `.data/`, `planning/` and `reference/`, so a commit
+that carries one of them got there past the ignore rules and is worth reporting.
 
 ## Self-hosting
 
