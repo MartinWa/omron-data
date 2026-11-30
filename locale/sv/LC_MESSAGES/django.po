@@ -43,8 +43,8 @@ msgstr "%(metric)s 7-dagarsmedel"
 msgid "%(metric)s from %(period)s"
 msgstr "%(metric)s från %(period)s"
 
-msgid "%(metric)s is worked out from the weight and height in your import."
-msgstr "%(metric)s räknas ut från vikten och längden i din import."
+msgid "%(metric)s as your export reported it, not a calculated figure."
+msgstr "%(metric)s som din export rapporterade det, inte en uträknad siffra."
 
 msgid "%(metric)s only, so a percentage never shares an axis with a kilogram."
 msgstr "%(metric)s enbart, så en procentandel delar aldrig axel med ett kilogram."

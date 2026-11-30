@@ -1728,6 +1728,7 @@ def _report_scaffold(owner, params, today, active):
     )
     custom_from, custom_to = _toolbar_dates(resolved, today)
     query_metric = "" if params is None else str(params.get("metric") or "").strip()
+    nav_metric = query_metric if query_metric in COMPOSITION_METRICS else ""
     context = {
         "has_data": earliest is not None,
         "today": today,
@@ -1738,7 +1739,7 @@ def _report_scaffold(owner, params, today, active):
         "custom_to": custom_to,
         "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
         "metric_options": _composition_options(parsed["metric"]),
-        "report_nav": _report_nav(parsed, active, parsed["metric"] if query_metric else ""),
+        "report_nav": _report_nav(parsed, active, nav_metric),
     }
     if earliest is None:
         return context, parsed, None, None
@@ -1914,7 +1915,7 @@ def build_report_weight(owner, params, today):
     if metric == "bmi":
         card = _single_metric_card(series, metric, resolved)
         card["note"] = gettext(
-            "%(metric)s is worked out from the weight and height in your import."
+            "%(metric)s as your export reported it, not a calculated figure."
         ) % {"metric": card["label"]}
         context["single"] = card
         return context

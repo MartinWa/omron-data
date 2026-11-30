@@ -460,7 +460,7 @@ def test_the_weight_page_switches_to_bmi_without_leaving_the_page(owner, client)
     assert card["label"] == "BMI"
     assert card["unit"] == ""
     assert card["chart"]["aria_label"].startswith("BMI from ")
-    assert card["note"] == "BMI is worked out from the weight and height in your import."
+    assert card["note"] == "BMI as your export reported it, not a calculated figure."
     assert card["has_points"] is True
     assert [row["value"] for row in card["rows"]] == ["28.5", "26.5", "25.5"]
     assert "<h2>BMI</h2>" in body
@@ -2483,6 +2483,35 @@ def test_the_composition_switcher_offers_one_pill_for_the_combined_chart(signed_
         label = response.context["composition"]["label"]
         assert label == str(METRIC_LABELS[metric])
         assert f"<h2>{label}</h2>" in content_of(response)
+
+
+@pytest.mark.django_db
+def test_the_weight_page_does_not_smuggle_a_metric_into_the_composition_nav(owner, client):
+    today = timezone.localdate()
+    Measurement.objects.bulk_create(
+        [
+            measurement(owner, "bmi", moment(today - timedelta(days=offset)), 24.5)
+            for offset in (1, 2)
+        ]
+    )
+    client.force_login(owner)
+    client.get(reverse("report_composition"), {"range": "30d", "metric": "impedance"})
+
+    weight_body = content_of(
+        client.get(reverse("report_weight"), {"range": "30d", "metric": "bmi"})
+    )
+    nav = weight_body.split('aria-label="Report sections">', 1)[1].split("</nav>", 1)[0]
+    composition_links = [
+        href for href in hrefs(nav) if urlparse(href).path == reverse("report_composition")
+    ]
+
+    assert composition_links == ["/reports/composition/?range=30d"]
+    assert "metric" not in query_of(composition_links[0])
+
+    landed = client.get(composition_links[0])
+    assert landed.status_code == 200
+    assert landed.context["composition"]["metric"] == "impedance"
+    assert "<h2>Impedance</h2>" in content_of(landed)
 
 
 @pytest.mark.django_db

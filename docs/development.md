@@ -351,17 +351,19 @@ page computes a coordinate, and no template does arithmetic.
   combined link.
   `_composition_card` draws the two percentage metrics in `COMBINED_COMPOSITION` (body fat
   and skeletal muscle) together on one shared percent axis when the selected metric is one
-  of them, and otherwise delegates to `_single_metric_card(series, metric, resolved)`, which
-  returns the chart, legend, rows, counts and links without deciding the note — the composition
-  page attaches its own percentage note, the weight page attaches the BMI one — so the same
-  single-metric card serves the weight page's *BMI* pill — a `series-1` and a `series-4` line, so colour, dash pattern and dot shape all
+  of them — a `series-1` and a `series-4` line, so colour, dash pattern and dot shape all
   differ, each followed by its `_rolling_average()` line (`series-1 avg` / `series-4 avg`,
-  dashed thinner, named in the legend) — and a single line for any other metric plus its own
-  `series-2 avg` 7-day-average line
-  and return the card's `chart` dict plus its `rows` for the table behind *Show the numbers*,
-  capped at `CARD_ROW_LIMIT` most recent rows with a `rows_total` and a `rows_url` for the
-  full list. `_report_scaffold(owner, params, today, active)` builds the shared page
-  context — `parse_report_params` reads `range`, `metric` and the ISO dates `from`/`to`
+  dashed thinner, named in the legend) — and otherwise delegates to
+  `_single_metric_card(series, metric, resolved)`, which returns the chart, legend, rows, counts
+  and links for one metric plus its own `series-2 avg` 7-day-average line without deciding the
+  note: the composition page attaches its own percentage note and the weight page attaches the
+  BMI one, so the same card serves the weight page's *BMI* pill — it is body_weight's neighbour,
+  not a composition metric. Only `METRIC_DOMAINS` holds a fixed display domain (visceral fat,
+  resting metabolism, impedance); the metrics added to the switcher later have none and scale to
+  the readings of the selected window. Both branches return the card's `chart` dict plus its
+  `rows` for the table behind *Show the numbers*, capped at `CARD_ROW_LIMIT` most recent rows
+  with a `rows_total` and a `rows_url` for the full list.
+  `_report_scaffold(owner, params, today, active)` builds the shared page context — `parse_report_params` reads `range`, `metric` and the ISO dates `from`/`to`
   (invalid ones become `None`); `resolve_range` resolves them: `custom` uses `from`/`to` as
   the window, clamps the end to today, falls back to `DEFAULT_RANGE` when they are missing,
   invalid or reversed, and records the equal-length window immediately before `from` as
