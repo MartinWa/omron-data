@@ -24,7 +24,15 @@ from django.views.decorators.http import require_POST
 from parsing.report import UnknownReportError, parse_text
 
 from . import pending
-from .importer import CONFLICT, COUNTS, INVALID, REPORTED, UNSTORABLE, import_report
+from .importer import (
+    CONFLICT,
+    COUNTS,
+    INVALID,
+    REPORTED,
+    UNSTORABLE,
+    import_report,
+    value_text,
+)
 from .limits import MAX_REQUEST_BODY_BYTES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MEGABYTES
 from .management.commands.coverage import GAP
 from .models import COMPONENTS, METRICS, PANEL, Measurement
@@ -102,7 +110,7 @@ def _date_filter(value):
     except ValueError:
         ignored = gettext("%(value)s is not a date, so the filter was ignored.") % {"value": value}
         return None, "", ignored
-    return min(parsed, date.max - timedelta(days=1)), parsed.isoformat(), None
+    return parsed, parsed.isoformat(), None
 
 
 def _label(metric: str) -> str:
@@ -238,11 +246,13 @@ def readings(request):
     total_readings = stored.exclude(metric=PANEL).count()
     total_events = event_count(request.user)
 
+    since = _day_start(date_from) if date_from else None
+    until = _day_start(date_to + timedelta(days=1)) if date_to and date_to < date.max else None
     rows = panel_rows(
         request.user,
         metric=selected_metric,
-        since=_day_start(date_from) if date_from else None,
-        until=_day_start(date_to + timedelta(days=1)) if date_to else None,
+        since=since,
+        until=until,
         note=query,
     )
     times = event_times(rows)
@@ -342,7 +352,7 @@ def _stamp(at: datetime) -> str:
 
 
 def _decimal_text(value) -> str:
-    return "" if value is None else format(value.normalize(), "f")
+    return value_text(value)
 
 
 def _counts_line(report: dict) -> str:

@@ -182,15 +182,19 @@ readings it carried, the four counts and the span it covered. A file whose check
 already in the ledger is not parsed again, which makes a repeated import free and
 answers "have I imported September yet?".
 
-Only a run that accounted for every reading it saw is remembered that way. A run that threw
-readings away — an impossible timestamp, a value the column cannot hold — leaves counts that
-add up to less than the readings the file carried, so the next attempt parses the file again
-and records a new run. That is what makes the zone remedy work: an export whose rows all fell
-in a daylight-saving gap imports once `OMRON_TIME_ZONE` is corrected. It also means a file
-that permanently holds one rejected row is parsed and recorded again on every attempt, so
-those extra runs are expected, not a bug. A zone that was wrong without rejecting anything
-gets no such remedy: those readings are stored at the wrong instant, the run is accounted
-for, and the file answers "already imported" like any other.
+Only a run that stored nothing is retried automatically: one with `created` and `panels` at
+zero that also failed to account for every reading it saw, because an impossible timestamp or
+a value the column cannot hold took the rest. Such a run leaves no rows behind, so the next
+attempt parses the file again and records a new run — that is what makes the zone remedy work
+for an export whose rows all fell in a daylight-saving gap, and it is why a file that
+permanently holds one rejected row is parsed again on every attempt. A run that stored even
+one row is not retried: the file answers "already imported", because the rows it did store now
+sit at the instants the wrong zone gave them and importing it again would store the rest a
+second time. To recover a file that was half imported after a zone correction, purge that run
+and import the file again; `purge_import` and the **Purge** button both do it. A zone that was
+wrong without rejecting anything needs the same treatment: those readings are stored at the
+wrong instant, the run is fully accounted for, and the file answers "already imported" like
+any other.
 
 Two situations want a known file anyway: a purge may have removed readings that a later
 window also contains, and a newer version of this tool may understand columns that older

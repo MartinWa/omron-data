@@ -9,7 +9,6 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.urls import reverse
-from django.utils import timezone
 
 from parsing.report import parse_text
 from records.importer import import_readings
@@ -227,26 +226,46 @@ def test_the_date_filters_include_the_whole_boundary_day(client):
 
 
 @pytest.mark.django_db
-def test_the_date_filter_bounds_never_raise_for_extreme_dates(client):
+def test_the_extreme_date_filters_still_list_what_they_bound(client):
     owner = get_user_model().objects.create_user(username="alice")
     stored(owner, "body_weight", datetime(2024, 6, 10, 8, 0, tzinfo=zone()), "72.4")
     client.force_login(owner)
 
-    today = timezone.localdate().isoformat()
-    response = client.get(reverse("readings"), {"from": "0001-01-01", "to": today})
-    assert response.status_code == 200
-    response = client.get(reverse("readings"), {"from": "0001-01-01"})
-    assert response.status_code == 200
-    latest = client.get(reverse("readings"), {"to": "9999-12-31"})
-    latest_body = latest.content.decode()
-    assert latest.status_code == 200
-    assert "72.4" in latest_body
-    assert '<input id="filter-to" type="date" name="to" value="9999-12-31">' in latest_body
-    assert "is not a date" not in latest_body
-    assert (
-        client.get(reverse("readings"), {"from": "0001-01-01", "to": "9999-12-31"}).status_code
-        == 200
-    )
+    earliest = client.get(reverse("readings"), {"from": "0001-01-01"}).content.decode()
+    latest = client.get(reverse("readings"), {"to": "9999-12-31"}).content.decode()
+    both = client.get(
+        reverse("readings"), {"from": "0001-01-01", "to": "9999-12-31"}
+    ).content.decode()
+
+    for body in (earliest, latest, both):
+        assert body.count(DETAILS) == 1
+        assert "72.4" in body
+        assert "is not a date" not in body
+    assert '<input id="filter-from" type="date" name="from" value="0001-01-01">' in earliest
+    assert '<input id="filter-to" type="date" name="to" value="9999-12-31">' in latest
+
+
+@pytest.mark.django_db
+def test_the_maximum_date_filter_keeps_the_day_it_names(client):
+    owner = get_user_model().objects.create_user(username="alice")
+    stored(owner, "body_weight", datetime(2024, 6, 10, 8, 0, tzinfo=zone()), "72.3")
+    stored(owner, "body_weight", datetime(9999, 12, 31, 8, 0, tzinfo=zone()), "72.4")
+    client.force_login(owner)
+
+    from_last = client.get(reverse("readings"), {"from": "9999-12-31"}).content.decode()
+    to_last = client.get(reverse("readings"), {"to": "9999-12-31"}).content.decode()
+    to_previous = client.get(reverse("readings"), {"to": "9999-12-30"}).content.decode()
+
+    assert from_last.count(DETAILS) == 1
+    assert "72.4" in from_last
+    assert "72.3" not in from_last
+    assert '<input id="filter-from" type="date" name="from" value="9999-12-31">' in from_last
+    assert to_last.count(DETAILS) == 2
+    assert "72.4" in to_last
+    assert '<input id="filter-to" type="date" name="to" value="9999-12-31">' in to_last
+    assert to_previous.count(DETAILS) == 1
+    assert "72.4" not in to_previous
+    assert "72.3" in to_previous
 
 
 @pytest.mark.django_db

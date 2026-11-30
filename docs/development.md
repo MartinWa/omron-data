@@ -111,7 +111,7 @@ Three more worth running before a pull request or a release, all runnable the sa
 | Command | What it checks |
 | --- | --- |
 | `uv run python manage.py check` | Django's own system checks |
-| `uv run python tools/check_production.py` | That the installation is ready to serve: `OMRON_DEBUG` off, a declared trusted proxy, `OMRON_ALLOWED_HOSTS` no longer the `127.0.0.1,localhost` default the reverse proxy cannot reach, a writable database directory and no pending migration. A missing or short secret is refused by `omron_data/settings.py` when it is imported, before any command runs |
+| `uv run python tools/check_production.py` | That the installation is ready to serve: `OMRON_DEBUG` off, a declared trusted proxy, `OMRON_ALLOWED_HOSTS` no longer the `127.0.0.1,localhost` default the reverse proxy cannot reach, a writable database directory and no pending migration. A missing or placeholder secret is refused by `omron_data/settings.py` when it is imported, before any command runs |
 | `uv run python tools/check_no_private_data.py` | That the working tree carries no private data |
 
 ## Releasing
@@ -122,7 +122,9 @@ then creates the GitHub Release for that tag with GitHub generated notes, which 
 release badge in `README.md` resolves against. The run refuses a tag whose commit has no
 successful CI push run on `main` and a tag that is not new, such as a moved or reused one,
 and it skips a tag deletion, so only a tested commit can carry a release and re-running the
-workflow finishes a release whose image is already published.
+workflow finishes a release whose image is already published. The workflow that runs is the
+copy on the tagged commit, so `.github/workflows/promote-latest.yml` runs from the default
+branch after every release run and reconciles `latest` to the highest published version.
 
 `tools/tag_release.ps1` creates the tag on a clean `main` that is already pushed to `origin`,
 bumping the patch version of the latest stable tag unless `-Version X.Y.Z` is given, and `-Push`

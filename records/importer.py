@@ -17,6 +17,10 @@ from .models import COMPONENTS, METRICS, PANEL, ImportRun, Measurement
 _VALUE = Measurement._meta.get_field("value")
 VALUE_STEP = Decimal(1).scaleb(-_VALUE.decimal_places)
 VALUE_LIMIT = Decimal(1).scaleb(_VALUE.max_digits - _VALUE.decimal_places)
+VALUE_TEXT_PLACES = _VALUE.decimal_places + 3
+VALUE_TEXT_LENGTH = 13
+VALUE_TEXT_FIXED_LIMIT = Decimal(1).scaleb(9)
+VALUE_TEXT_DIGITS = 6
 COUNTS = ("created", "skipped", "conflicts", "overwritten", "panels")
 REPORTED = (*COUNTS, "invalid")
 CONFLICT = "conflict"
@@ -54,6 +58,21 @@ def _stored_value(value: Decimal) -> Decimal | None:
         return None
     quantized = value.quantize(VALUE_STEP)
     return quantized if abs(quantized) < VALUE_LIMIT else None
+
+
+def value_text(value: Decimal | None) -> str:
+    if value is None:
+        return ""
+    if not value.is_finite():
+        return str(value)
+    if not value:
+        return "0"
+    if VALUE_STEP <= abs(value) < VALUE_TEXT_FIXED_LIMIT:
+        whole, _, fraction = f"{value:.{VALUE_TEXT_PLACES}f}".partition(".")
+        text = f"{whole}.{fraction.rstrip('0')}".rstrip(".")
+        if len(text) <= VALUE_TEXT_LENGTH:
+            return text
+    return f"{value:.{VALUE_TEXT_DIGITS}E}"
 
 
 def _stored(owner, first: datetime, last: datetime) -> dict[tuple[str, datetime], Measurement]:
@@ -215,6 +234,10 @@ def _accounted(run: ImportRun) -> bool:
     return run.readings <= seen
 
 
+def _retryable(run: ImportRun) -> bool:
+    return run.created == 0 and run.panels == 0 and not _accounted(run)
+
+
 def _span(readings: list[Reading], tz: ZoneInfo) -> tuple[datetime | None, datetime | None]:
     moments = [_local(reading.at, tz) for reading in readings if _exists(reading.at, tz)]
     if not moments:
@@ -243,7 +266,7 @@ def import_report(
             .order_by("-imported_at")
             .first()
         )
-        if prior is not None and _accounted(prior):
+        if prior is not None and not _retryable(prior):
             result["already_imported"] = prior.imported_at
             return result
 

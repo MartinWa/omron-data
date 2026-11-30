@@ -43,6 +43,9 @@ follows `latest` never moves backwards onto a database a newer release already m
 on the Releases page follows the highest published release, so a run that promoted an image
 and died before writing its Release leaves the tag one version ahead of the badge; the tag is
 what a deployment reads.
+`promote-latest.yml` reconciles `latest` from the default branch after every release run,
+because a tag runs the copy of the workflow on its own commit and an older tag's copy would
+otherwise leave `latest` behind; that reconciliation only exists once this file is on `main`.
 
 A release is built from scratch rather than from the CI build cache, so a published image
 always carries the Debian security updates that the base image's `apt-get upgrade` layer

@@ -250,6 +250,9 @@ jobs:
       # as a second name for the same digest.
       # `latest` only moves to the highest published version, so a maintenance
       # release cut on an older line cannot send every `latest` deployment back.
+      # A tag runs this copy of the workflow, so promote-latest.yml reconciles
+      # `latest` from the default branch after every run and repairs what the copy
+      # on an older tag leaves behind.
       - name: Promote the verified index to the version, and to latest when it is the highest
         id: push
         if: steps.existing.outputs.published != 'true'

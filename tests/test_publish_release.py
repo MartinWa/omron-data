@@ -16,6 +16,10 @@ def workflow() -> str:
     return (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
 
 
+def promote_workflow() -> str:
+    return (ROOT / ".github/workflows/promote-latest.yml").read_text(encoding="utf-8")
+
+
 def step(text: str, identifier: str) -> str:
     marker = text.index(identifier)
     start = text.rindex("      - name:", 0, marker)
@@ -249,3 +253,32 @@ def test_the_promotion_keeps_latest_on_the_highest_version():
         "a version below the highest must be published without re-pointing latest"
     )
     assert 'if [ "$promoted" != "$DIGEST" ]; then' in promote
+
+
+RECONCILE_STEP = """        id: reconcile
+"""
+
+
+def test_the_reconciliation_runs_from_the_default_branch_after_every_release():
+    text = promote_workflow()
+
+    assert (
+        """  workflow_run:
+    workflows: ["Release image"]
+    types: [completed]
+"""
+        in text
+    )
+    assert "packages: write" in text
+    assert "head_repository.full_name == github.repository" in text
+
+
+def test_the_reconciliation_compares_with_the_highest_version_before_moving_latest():
+    reconcile = step(promote_workflow(), RECONCILE_STEP)
+    highest = reconcile.index("sort -V | tail -n 1")
+    compare = reconcile.index('if [ "$latest" = "$digest" ]')
+    move = reconcile.index('docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$digest"')
+
+    assert highest < compare < move, "latest is re-pointed only at the highest version"
+    assert "already points at" in reconcile, "a second run must leave a settled tag alone"
+    assert reconcile.count("imagetools create") == 1, "one registry write, so a re-run is a no-op"

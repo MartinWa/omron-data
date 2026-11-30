@@ -226,6 +226,17 @@ def _value(row: list[str], positions: list[int]) -> Decimal | None:
     return None
 
 
+def _kilograms(pounds: Decimal) -> Decimal:
+    try:
+        product = pounds * POUNDS
+    except ArithmeticError:
+        return Decimal("NaN")
+    try:
+        return product.quantize(KG_STEP, rounding=ROUND_HALF_UP)
+    except ArithmeticError:
+        return product
+
+
 def _values(row: list[str], index: dict[str, list[int]]) -> tuple[dict[str, Decimal], set[str]]:
     values: dict[str, Decimal] = {}
     for metric, positions in index.items():
@@ -237,7 +248,7 @@ def _values(row: list[str], index: dict[str, list[int]]) -> tuple[dict[str, Deci
     converted: set[str] = set()
     pounds = values.pop("body_weight_lb", None)
     if pounds is not None and "body_weight" not in values:
-        values["body_weight"] = (pounds * POUNDS).quantize(KG_STEP, rounding=ROUND_HALF_UP)
+        values["body_weight"] = _kilograms(pounds)
         converted.add("body_weight")
     return values, converted
 

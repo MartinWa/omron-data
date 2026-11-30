@@ -131,6 +131,50 @@ def test_a_run_that_rejected_every_reading_does_not_hide_the_file_from_the_fixed
     assert ImportRun.objects.filter(owner=owner).count() == 2
 
 
+@override_settings(OMRON_TIME_ZONE="Europe/Stockholm")
+def test_a_partially_imported_file_is_not_imported_again_after_a_zone_correction(owner, tmp_path):
+    path = write(
+        tmp_path / "export.csv",
+        report("10 juni 2024,08:00,130,85,70,,", "29 mars 2026,02:30,131,86,71,,"),
+    )
+
+    first = import_report(owner, path)
+
+    assert (first["created"], first["invalid"], first["panels"]) == (3, 1, 1)
+    assert Measurement.objects.filter(owner=owner, metric="systolic_bp").count() == 1
+
+    with override_settings(OMRON_TIME_ZONE="UTC"):
+        second = import_report(owner, path)
+
+    assert second["already_imported"] == first["run"].imported_at
+    assert second["run"] is None
+    assert Measurement.objects.filter(owner=owner, metric="systolic_bp").count() == 1
+    assert Measurement.objects.filter(owner=owner).count() == 4
+    assert ImportRun.objects.filter(owner=owner).count() == 1
+
+
+@override_settings(OMRON_TIME_ZONE="Europe/Stockholm")
+def test_purging_a_partial_run_and_importing_again_recovers_the_whole_file(owner, tmp_path):
+    path = write(
+        tmp_path / "export.csv",
+        report("10 juni 2024,08:00,130,85,70,,", "29 mars 2026,02:30,131,86,71,,"),
+    )
+    first = import_report(owner, path)
+
+    call_command(
+        "purge_import", "--id", str(first["run"].pk), "--owner", "alice", stdout=StringIO()
+    )
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+    with override_settings(OMRON_TIME_ZONE="UTC"):
+        second = import_report(owner, path)
+
+    assert second["already_imported"] is None
+    assert (second["created"], second["invalid"]) == (6, 0)
+    assert Measurement.objects.filter(owner=owner, metric="systolic_bp").count() == 2
+    assert Measurement.objects.filter(owner=owner, metric="blood_pressure").count() == 2
+
+
 def test_import_readings_stamps_only_the_rows_it_creates(owner):
     import_readings(owner, window("10 juni 2024,08:00,130,85,70,,"))
     run = ImportRun.objects.create(owner=owner, file_name="later.csv", content_sha256="0" * 64)

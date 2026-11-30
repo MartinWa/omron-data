@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import time
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -454,6 +455,33 @@ def test_the_preview_of_a_file_holding_an_impossible_value_reports_it_invalid(cl
     assert "The file holds a value that cannot be stored" in content
     assert "OMRON_TIME_ZONE" not in content
     assert "do not exist in" not in content
+
+
+@pytest.mark.django_db
+def test_the_preview_prints_a_rejected_value_as_bounded_text(client, alice):
+    client.force_login(alice)
+    upload(
+        client,
+        "Datum,Tid,Vikt (kg),BMI\n"
+        "02 september 2024,08:00,1E+999999,27.1\n"
+        "03 september 2024,08:00,sNaN,27.2\n"
+        '04 september 2024,08:00,"82,4",27.3\n',
+    )
+
+    response = client.get(reverse("import_preview"))
+    content = response.content.decode()
+    rejected = content.split("The file holds a value that cannot be stored", 1)[1].split(
+        "</details>"
+    )
+
+    assert response.status_code == 200
+    assert response.context["summary"]["unstorable_total"] == 2
+    assert response.context["summary"]["readings_in_file"] == 6
+    assert "1.000000E+999999" in rejected[0]
+    assert "sNaN" in rejected[0]
+    assert re.search(r"\d{40,}", content) is None
+    assert "82.4" in content
+    assert "27.3" in content
 
 
 @pytest.mark.django_db

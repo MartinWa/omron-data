@@ -4,9 +4,12 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django import template
 from django.utils.formats import number_format
 
+from records.importer import value_text
+
 register = template.Library()
 
 DASH = "—"
+FIXED_EXPONENT_LIMIT = 15
 
 
 def _decimal(value):
@@ -24,6 +27,8 @@ def num(value, decimals=None):
     number = _decimal(value)
     if number is None:
         return DASH
+    if abs(number.adjusted()) > FIXED_EXPONENT_LIMIT:
+        return value_text(number)
     if decimals is None:
         text = f"{number.normalize():f}"
         if "." in text:

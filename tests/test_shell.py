@@ -750,6 +750,22 @@ def test_num_groups_thousands_and_honours_the_asked_for_decimals():
     assert num(Decimal("100")) == "100"
 
 
+def test_num_keeps_an_unrepresentable_magnitude_brief():
+    for value in ("1E+999999", "-1E+999999", "1E-999999"):
+        text = num(value)
+
+        assert num(Decimal(value)) == text
+        assert len(text) < 20
+        assert re.search(r"\d{20}", text) is None
+
+
+def test_num_still_renders_an_ordinary_value_and_a_grouped_one():
+    assert num(Decimal("3365")) == "3,365"
+    assert num(Decimal("3365"), 1) == "3,365.0"
+    assert num(Decimal("0.0004")) == "0.0004"
+    assert num(Decimal("72.4")) == "72.4"
+
+
 def test_axis_unit_keeps_the_percent_tight_and_spaces_every_other_unit():
     assert axis_unit("") == ""
     assert axis_unit(None) == ""

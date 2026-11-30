@@ -9,7 +9,15 @@ from django.db import transaction
 from django.utils import timezone
 
 from parsing.report import UnknownReportError
-from records.importer import COUNTS, INVALID, REPORTED, UNSTORABLE, Rejected, import_report
+from records.importer import (
+    COUNTS,
+    INVALID,
+    REPORTED,
+    UNSTORABLE,
+    Rejected,
+    import_report,
+    value_text,
+)
 
 REPLAY_OVERWRITE = (
     "--replay and --overwrite cannot be combined: replay only fills gaps, "
@@ -40,7 +48,7 @@ def stamp(at: datetime) -> str:
 
 
 def _value(value: Decimal | None) -> str:
-    return "" if value is None else format(value.normalize(), "f")
+    return value_text(value)
 
 
 def _count(count: int, word: str) -> str:

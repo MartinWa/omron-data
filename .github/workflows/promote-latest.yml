@@ -1,0 +1,79 @@
+# A tag push runs the copy of the Release workflow on that tag's own commit, so a tag cut on
+# an older main ancestor runs that ancestor's promotion step, which re-points `latest`
+# unconditionally. GitHub reads this file from the default branch instead, so the
+# reconciliation below runs today's logic whatever the age of the tag.
+name: Promote latest
+
+on:
+  # zizmor: ignore[dangerous-triggers] nothing here is reachable by a pull request, the default
+  # branch is checked out instead of the triggering run's head, nothing is downloaded from that
+  # run, a fork's run is skipped, and the only privileged action is one registry tag write.
+  workflow_run:
+    workflows: ["Release image"]
+    types: [completed]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: promote-latest
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/martinwa/omron-data
+
+jobs:
+  reconcile:
+    name: Reconcile latest with the highest published version
+    # A fork's release run must not drive the package of this repository.
+    if: ${{ github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Re-point latest at the highest published version
+        id: reconcile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          owner=${GITHUB_REPOSITORY%/*}
+          package=${GITHUB_REPOSITORY#*/}
+          if ! gh api --paginate "users/$owner/packages/container/${package,,}/versions" \
+            --jq '.[].metadata.container.tags[]' > "$RUNNER_TEMP/image-tags" 2> "$RUNNER_TEMP/registry-error"; then
+            grep -Fq '(HTTP 404)' "$RUNNER_TEMP/registry-error"
+            printf 'No published package yet; nothing to reconcile.\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          newest=$(grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' "$RUNNER_TEMP/image-tags" | sort -V | tail -n 1 || true)
+          if [ -z "$newest" ]; then
+            printf 'No released version tag yet; nothing to reconcile.\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          digest=$(docker buildx imagetools inspect "$IMAGE:$newest" --format '{{json .Manifest.Digest}}' | tr -d '"')
+          [ -n "$digest" ] || { echo "::error::Cannot read the digest of $IMAGE:$newest."; exit 1; }
+          latest=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Manifest.Digest}}' 2>/dev/null | tr -d '"' || true)
+          if [ "$latest" = "$digest" ]; then
+            printf '%s:latest already points at %s, the highest published version.\n' \
+              "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$digest"
+          moved=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Manifest.Digest}}' | tr -d '"')
+          if [ "$moved" != "$digest" ]; then
+            echo "::error::$IMAGE:latest resolves to $moved, not to $digest, the digest of $newest."
+            exit 1
+          fi
+          printf 'Re-pointed %s:latest at %s, the digest of %s.\n' \
+            "$IMAGE" "$digest" "$newest" >> "$GITHUB_STEP_SUMMARY"

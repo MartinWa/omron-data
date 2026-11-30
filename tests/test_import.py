@@ -18,6 +18,7 @@ from records.importer import (
     import_readings,
     import_report,
     local_zone,
+    value_text,
 )
 from records.management.commands.import_omron import stamp
 from records.models import ImportRun, Measurement
@@ -447,6 +448,80 @@ def test_a_row_holding_a_rejected_value_still_imports_its_other_metrics(owner, t
     assert "stopped at" not in text
     kept = {row.metric: row.value for row in Measurement.objects.filter(owner=owner)}
     assert kept == {"diastolic_bp": Decimal("85"), "pulse": Decimal("70"), "blood_pressure": None}
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, ""),
+        (Decimal("NaN"), "NaN"),
+        (Decimal("sNaN"), "sNaN"),
+        (Decimal("Infinity"), "Infinity"),
+        (Decimal("-Infinity"), "-Infinity"),
+        (Decimal("1E+999999"), "1.000000E+999999"),
+        (Decimal("999999.999"), "999999.999"),
+        (Decimal("72.4"), "72.4"),
+        (Decimal("0"), "0"),
+    ],
+)
+def test_value_text_is_bounded_and_never_raises(value, expected):
+    assert value_text(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        Decimal("1E+999999"),
+        Decimal("-1E+999999"),
+        Decimal("4.5359237E+999998"),
+        Decimal("999999999.999999"),
+        Decimal("1E-500"),
+        Decimal("0.0004"),
+        Decimal("12345678.9"),
+        Decimal("NaN"),
+        Decimal("sNaN"),
+        Decimal("Infinity"),
+    ],
+)
+def test_value_text_never_expands_a_value(value):
+    assert len(value_text(value)) <= 17
+
+
+@pytest.mark.parametrize("cell", ["Infinity", "NaN", "sNaN", "1E+999999"])
+def test_a_pounds_export_that_cannot_convert_reports_the_row_and_keeps_the_rest(
+    owner, tmp_path, cell
+):
+    (tmp_path / "export.csv").write_text(
+        f"Datum,Tid,Vikt (lbs)\r\n04 juli 2024,10:31,{cell}\r\n"
+        'Datum,Tid,Vikt (kg)\r\n05 juli 2024,10:31,"82,4"\r\n',
+        encoding="utf-8",
+    )
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    text = out.getvalue()
+    assert "stopped at" not in text
+    assert "2 readings, 1 created" in text
+    assert "1 invalid" in text
+    rejected = [line for line in text.splitlines() if "column can hold" in line]
+    assert len(rejected) == 1
+    assert "body_weight" in rejected[0]
+    assert len(rejected[0]) < 120
+    assert Measurement.objects.get(owner=owner, metric="body_weight").value == Decimal("82.4")
+
+
+def test_the_command_prints_an_impossible_value_without_expanding_it(owner, tmp_path):
+    (tmp_path / "export.csv").write_text(weights("10 juni 2024,08:00,1E+999999"), encoding="utf-8")
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    rejected = [line for line in out.getvalue().splitlines() if "column can hold" in line]
+    assert len(rejected) == 1
+    assert "1.000000E+999999" in rejected[0]
+    assert len(rejected[0]) < 120
+    assert not Measurement.objects.filter(owner=owner).exists()
 
 
 def test_overwrite_with_a_value_the_column_cannot_hold_keeps_the_stored_one(owner, tmp_path):
