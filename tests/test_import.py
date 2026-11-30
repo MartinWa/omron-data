@@ -524,6 +524,61 @@ def test_the_command_prints_an_impossible_value_without_expanding_it(owner, tmp_
     assert not Measurement.objects.filter(owner=owner).exists()
 
 
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [("1E+1000000", "1.000000E+1000000"), ("-1E+1000000", "-1.000000E+1000000")],
+)
+def test_value_text_needs_no_arithmetic_context_for_an_extreme_value(cell, expected):
+    assert value_text(Decimal(cell)) == expected
+
+
+@pytest.mark.parametrize("cell", ["1E+1000000", "-1E+1000000"])
+def test_a_finite_value_beyond_the_context_exponent_range_is_rejected(owner, cell):
+    rejected: list[Rejected] = []
+
+    result = import_readings(
+        owner,
+        [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal(cell))],
+        rejected=rejected,
+    )
+
+    assert result == counts(invalid=1)
+    assert not Measurement.objects.filter(owner=owner).exists()
+    assert [item.kind for item in rejected] == [UNSTORABLE]
+
+
+def test_a_nan_payload_is_replaced_by_the_canonical_text():
+    payload = "NaN" + "1" * 40
+
+    assert value_text(Decimal(payload)) == "NaN"
+    assert value_text(Decimal("-NaN7")) == "NaN"
+    assert value_text(Decimal("sNaN42")) == "sNaN"
+    assert value_text(Decimal("-Infinity")) == "-Infinity"
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("1E+1000000", "1.000000E+1000000"),
+        ("-1E+1000000", "-1.000000E+1000000"),
+        ("NaN" + "7" * 40, "NaN"),
+        ("-NaN7", "NaN"),
+        ("sNaN" + "7" * 40, "sNaN"),
+    ],
+)
+def test_the_command_prints_an_extreme_cell_without_raising(owner, tmp_path, cell, expected):
+    (tmp_path / "export.csv").write_text(weights(f"10 juni 2024,08:00,{cell}"), encoding="utf-8")
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    rejected = [line for line in out.getvalue().splitlines() if "column can hold" in line]
+    assert len(rejected) == 1
+    assert f"body_weight: {expected} is not a number the column can hold" in rejected[0]
+    assert len(rejected[0]) < 120
+    assert "777777" not in rejected[0]
+
+
 def test_overwrite_with_a_value_the_column_cannot_hold_keeps_the_stored_one(owner, tmp_path):
     path = tmp_path / "export.csv"
     path.write_text(weights("10 juni 2024,08:00,82.4"), encoding="utf-8")

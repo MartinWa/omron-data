@@ -175,6 +175,61 @@ def test_purging_a_partial_run_and_importing_again_recovers_the_whole_file(owner
     assert Measurement.objects.filter(owner=owner, metric="blood_pressure").count() == 2
 
 
+@override_settings(OMRON_TIME_ZONE="Europe/Stockholm")
+def test_a_replay_in_the_wrong_zone_cannot_reopen_a_half_imported_file(owner, tmp_path):
+    path = write(
+        tmp_path / "export.csv",
+        report("10 juni 2024,08:00,130,85,70,,", "29 mars 2026,02:30,131,86,71,,"),
+    )
+    first = import_report(owner, path)
+    assert (first["created"], first["invalid"]) == (3, 1)
+
+    replayed = import_report(owner, path, replay=True)
+    assert (replayed["created"], replayed["panels"], replayed["skipped"]) == (0, 0, 3)
+    assert replayed["invalid"] == 1
+    assert Measurement.objects.filter(owner=owner).count() == 4
+
+    with override_settings(OMRON_TIME_ZONE="UTC"):
+        second = import_report(owner, path)
+
+    assert second["already_imported"] == replayed["run"].imported_at
+    assert second["run"] is None
+    assert Measurement.objects.filter(owner=owner, metric="systolic_bp").count() == 1
+    assert Measurement.objects.filter(owner=owner).count() == 4
+    assert ImportRun.objects.filter(owner=owner).count() == 2
+
+
+@override_settings(OMRON_TIME_ZONE="Europe/Stockholm")
+def test_an_all_rejected_file_is_retried_on_every_attempt(owner, tmp_path):
+    path = write(tmp_path / "export.csv", report("29 mars 2026,02:30,130,85,70,,"))
+
+    for _ in range(2):
+        result = import_report(owner, path)
+
+        assert result["already_imported"] is None
+        assert (result["created"], result["invalid"]) == (0, 1)
+        assert result["run"] is not None
+
+    assert ImportRun.objects.filter(owner=owner).count() == 2
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+
+def test_a_file_with_one_permanently_bad_row_is_not_parsed_again(owner, tmp_path):
+    path = write(
+        tmp_path / "export.csv",
+        report("10 juni 2024,08:00,130,85,70,,", "10 juni 2024,09:00,12345678.9,85,70,,"),
+    )
+    first = import_report(owner, path)
+    assert (first["created"], first["panels"], first["invalid"]) == (5, 2, 1)
+
+    second = import_report(owner, path)
+
+    assert second["already_imported"] == first["run"].imported_at
+    assert second["run"] is None
+    assert ImportRun.objects.filter(owner=owner).count() == 1
+    assert Measurement.objects.filter(owner=owner).count() == 7
+
+
 def test_import_readings_stamps_only_the_rows_it_creates(owner):
     import_readings(owner, window("10 juni 2024,08:00,130,85,70,,"))
     run = ImportRun.objects.create(owner=owner, file_name="later.csv", content_sha256="0" * 64)

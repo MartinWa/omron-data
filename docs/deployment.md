@@ -36,16 +36,22 @@ It cannot quietly deploy a published image or overwrite a release tag with local
 `tools/audit_image.sh IMAGE` audits an image by digest for HIGH and CRITICAL
 vulnerabilities and optionally writes its SPDX SBOM.
 
-`latest` follows the highest published version: a maintenance release cut on an older line
-is published under its own version tag and leaves `latest` where it is, so a deployment that
-follows `latest` never moves backwards onto a database a newer release already migrated.
+`latest` is written by one workflow only: `promote-latest.yml`, which runs from the default
+branch after every release run, shares the release workflow's concurrency group so the two
+cannot interleave, and re-points `latest` at the highest version in the registry; it can also
+be run by hand, from the default branch, when a release run has been missed.
+It only exists once that file is on `main`.
+`.github/workflows/release.yml` publishes the version tag and never touches `latest`, so there
+is no promotion step for a tag to run from an older commit. The one way left to move `latest`
+is a tag pushed by hand from a commit that predates this arrangement: that commit's own copy
+of the release workflow writes `latest` inside its run, and the reconciliation repairs it once
+that run has finished, which leaves the window of that one run.
 `latest` on the image follows the highest version in the registry, while the *Latest* badge
 on the Releases page follows the highest published release, so a run that promoted an image
 and died before writing its Release leaves the tag one version ahead of the badge; the tag is
-what a deployment reads.
-`promote-latest.yml` reconciles `latest` from the default branch after every release run,
-because a tag runs the copy of the workflow on its own commit and an older tag's copy would
-otherwise leave `latest` behind; that reconciliation only exists once this file is on `main`.
+what a deployment reads. A deployment that must not move at all pins what it runs instead of
+following `latest`: `OMRON_IMAGE=ghcr.io/martinwa/omron-data:1.0.0`, or the digest
+`ghcr.io/martinwa/omron-data@sha256:...`, which an upgrade then changes deliberately.
 
 A release is built from scratch rather than from the CI build cache, so a published image
 always carries the Debian security updates that the base image's `apt-get upgrade` layer

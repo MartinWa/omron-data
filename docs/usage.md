@@ -182,19 +182,20 @@ readings it carried, the four counts and the span it covered. A file whose check
 already in the ledger is not parsed again, which makes a repeated import free and
 answers "have I imported September yet?".
 
-Only a run that stored nothing is retried automatically: one with `created` and `panels` at
-zero that also failed to account for every reading it saw, because an impossible timestamp or
-a value the column cannot hold took the rest. Such a run leaves no rows behind, so the next
-attempt parses the file again and records a new run — that is what makes the zone remedy work
-for an export whose rows all fell in a daylight-saving gap, and it is why a file that
-permanently holds one rejected row is parsed again on every attempt. A run that stored even
-one row is not retried: the file answers "already imported", because the rows it did store now
-sit at the instants the wrong zone gave them and importing it again would store the rest a
-second time. To recover a file that was half imported after a zone correction, purge that run
-and import the file again; `purge_import` and the **Purge** button both do it. A zone that was
-wrong without rejecting anything needs the same treatment: those readings are stored at the
-wrong instant, the run is fully accounted for, and the file answers "already imported" like
-any other.
+A file is retried automatically only when everything recorded for it was rejected in full. A run
+qualifies when it stored nothing — no created rows and no panels — and touched nothing else
+either: no skipped, conflicted or overwritten rows, and at least one reading, all of them thrown
+away. Only then does the next attempt parse the file again and record a fresh run, which is what
+makes the zone remedy work for an export whose rows all fell in a daylight-saving gap. Every run
+recorded for the file counts, so a `--replay` of it in the same wrong zone closes the door too.
+Anything else answers "already imported": a run that stored or touched even one row means those
+rows now sit at the instants the old zone gave them, and parsing the file again would store the
+rest a second time. A file that holds one permanently bad row is therefore imported once, bad
+row and all, and answers "already imported" from then on. To recover a file that was half
+imported after a zone correction, purge that run first — `purge_import`, or the **Purge** button
+on the imports page — and import the file again. A zone that was wrong without rejecting anything
+needs the same: those readings are stored at the wrong instant, and the file answers "already
+imported" like any other.
 
 Two situations want a known file anyway: a purge may have removed readings that a later
 window also contains, and a newer version of this tool may understand columns that older

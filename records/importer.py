@@ -54,20 +54,28 @@ def _exists(at: datetime, tz: ZoneInfo) -> bool:
 
 
 def _stored_value(value: Decimal) -> Decimal | None:
-    if not value.is_finite() or abs(value) >= VALUE_LIMIT:
+    if not value.is_finite() or value.copy_abs() >= VALUE_LIMIT:
         return None
     quantized = value.quantize(VALUE_STEP)
-    return quantized if abs(quantized) < VALUE_LIMIT else None
+    return quantized if quantized.copy_abs() < VALUE_LIMIT else None
+
+
+def _non_finite_text(value: Decimal) -> str:
+    if value.is_snan():
+        return "sNaN"
+    if value.is_nan():
+        return "NaN"
+    return "-Infinity" if value.is_signed() else "Infinity"
 
 
 def value_text(value: Decimal | None) -> str:
     if value is None:
         return ""
     if not value.is_finite():
-        return str(value)
+        return _non_finite_text(value)
     if not value:
         return "0"
-    if VALUE_STEP <= abs(value) < VALUE_TEXT_FIXED_LIMIT:
+    if VALUE_STEP <= value.copy_abs() < VALUE_TEXT_FIXED_LIMIT:
         whole, _, fraction = f"{value:.{VALUE_TEXT_PLACES}f}".partition(".")
         text = f"{whole}.{fraction.rstrip('0')}".rstrip(".")
         if len(text) <= VALUE_TEXT_LENGTH:
@@ -229,13 +237,9 @@ def import_readings(
     return counts
 
 
-def _accounted(run: ImportRun) -> bool:
-    seen = run.created + run.skipped + run.conflicts + run.overwritten
-    return run.readings <= seen
-
-
-def _retryable(run: ImportRun) -> bool:
-    return run.created == 0 and run.panels == 0 and not _accounted(run)
+def _rejected_entirely(run: ImportRun) -> bool:
+    touched = run.created + run.panels + run.skipped + run.conflicts + run.overwritten
+    return run.readings > 0 and touched == 0
 
 
 def _span(readings: list[Reading], tz: ZoneInfo) -> tuple[datetime | None, datetime | None]:
@@ -261,13 +265,11 @@ def import_report(
     }
 
     if not (overwrite or replay):
-        prior = (
-            ImportRun.objects.filter(owner=owner, content_sha256=digest)
-            .order_by("-imported_at")
-            .first()
+        recorded = list(
+            ImportRun.objects.filter(owner=owner, content_sha256=digest).order_by("-imported_at")
         )
-        if prior is not None and not _retryable(prior):
-            result["already_imported"] = prior.imported_at
+        if recorded and not all(_rejected_entirely(run) for run in recorded):
+            result["already_imported"] = recorded[0].imported_at
             return result
 
     readings = parse_text(content.decode("utf-8-sig"))

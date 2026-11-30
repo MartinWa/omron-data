@@ -1,7 +1,10 @@
-# A tag push runs the copy of the Release workflow on that tag's own commit, so a tag cut on
-# an older main ancestor runs that ancestor's promotion step, which re-points `latest`
-# unconditionally. GitHub reads this file from the default branch instead, so the
-# reconciliation below runs today's logic whatever the age of the tag.
+# `latest` is written here and nowhere else. A tag push runs the copy of the Release workflow
+# on its own commit, so a tag cut on an older main ancestor would re-point `latest` from that
+# commit's copy; GitHub reads this file from the default branch instead, and this job shares
+# the release workflow's concurrency group, so a reconciliation and a release run can never
+# interleave and a later release cannot be overwritten with an earlier digest. It runs after a
+# release and on a manual dispatch only: a run queued in that shared group cancels the pending
+# one, so a timer here could cancel a release run.
 name: Promote latest
 
 on:
@@ -11,13 +14,14 @@ on:
   workflow_run:
     workflows: ["Release image"]
     types: [completed]
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
 concurrency:
-  group: promote-latest
+  group: release-image
   cancel-in-progress: false
 
 env:
@@ -26,8 +30,9 @@ env:
 jobs:
   reconcile:
     name: Reconcile latest with the highest published version
-    # A fork's release run must not drive the package of this repository.
-    if: ${{ github.event.workflow_run.head_repository.full_name == github.repository }}
+    # A fork's release run must not drive the package of this repository. A manual dispatch
+    # carries no run at all.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -1,5 +1,6 @@
 """Release publishing: the tag must be stable, tested on main, and never promoted downwards."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -243,16 +244,25 @@ def test_the_release_script_inherits_the_tag_created_flag_from_the_job():
     assert text.count("python3 tools/publish_release.py") == 2
 
 
-def test_the_promotion_keeps_latest_on_the_highest_version():
-    promote = step(workflow(), "        id: push\n")
-    guard = promote.index('if [ "$VERSION" = "$NEWEST" ]; then')
+def test_the_release_publishes_the_version_and_leaves_latest_alone():
+    text = workflow()
+    promote = step(text, "        id: push\n")
 
-    assert "NEWEST: ${{ steps.existing.outputs.newest }}" in promote
     assert 'docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$DIGEST"' in promote
-    assert guard < promote.index('--tag "$IMAGE:latest"'), (
-        "a version below the highest must be published without re-pointing latest"
-    )
     assert 'if [ "$promoted" != "$DIGEST" ]; then' in promote
+    assert '--tag "$IMAGE:latest"' not in text, "latest belongs to the default-branch workflow"
+    assert "$NEWEST" not in text, "nothing left to decide which version carries latest"
+
+
+def test_the_reconciliation_and_the_release_share_one_concurrency_group():
+    group = re.compile(r"^\s+group: (\S+)$", re.MULTILINE)
+
+    release = group.search(workflow()).group(1)
+    reconcile = group.search(promote_workflow()).group(1)
+
+    assert release == reconcile, "a reconciliation must not interleave with a release run"
+    assert "cancel-in-progress: false" in workflow()
+    assert "cancel-in-progress: false" in promote_workflow()
 
 
 RECONCILE_STEP = """        id: reconcile
@@ -269,6 +279,14 @@ def test_the_reconciliation_runs_from_the_default_branch_after_every_release():
 """
         in text
     )
+    assert (
+        """  workflow_dispatch:
+"""
+        in text
+    ), "a missed release run is repaired by a deliberate manual run, never by a timer"
+    assert "schedule:" not in text, "a timer in the shared group could cancel a release run"
+    assert "event_name != 'workflow_run'" in text, "a manual run must not be skipped as a fork"
+    assert "group: release-image" in text
     assert "packages: write" in text
     assert "head_repository.full_name == github.repository" in text
 
