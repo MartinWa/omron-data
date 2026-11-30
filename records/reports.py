@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db.models import Count, Min
+from django.db.models import Min
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, ngettext
@@ -495,12 +495,6 @@ RANGE_LABELS = {
     "all": gettext_lazy("All time"),
     "custom": gettext_lazy("Custom"),
 }
-RANGE_VERSUS = {
-    "7d": gettext_lazy("the previous 7 days"),
-    "30d": gettext_lazy("the previous 30 days"),
-    "90d": gettext_lazy("the previous 90 days"),
-    "1y": gettext_lazy("the previous year"),
-}
 COUNT_NOUNS = {
     "day": (gettext_lazy("day"), gettext_lazy("days")),
     "week": (gettext_lazy("week"), gettext_lazy("weeks")),
@@ -514,11 +508,17 @@ COMPOSITION_METRICS = (
     "visceral_fat",
     "resting_metabolism",
     "impedance",
+    "body_water_pct",
+    "fat_mass",
+    "body_temperature",
 )
 COMBINED_COMPOSITION = ("body_fat_pct", "skeletal_muscle_pct")
+WEIGHT_METRICS = ("body_weight", "bmi")
+BOOKKEEPING_METRICS = ("average_weight_reported", "average_fat_mass")
 DEFAULT_COMPOSITION = COMPOSITION_METRICS[0]
-HEATMAP_DAYS = 364
-MAX_HEATMAP_COLUMNS = 54
+HEATMAP_WEEKS = 53
+HEATMAP_DAYS = HEATMAP_WEEKS * 7
+MAX_BAR_BUCKETS = 54
 WEEKDAYS = (
     gettext_lazy("Mon"),
     gettext_lazy("Tue"),
@@ -567,6 +567,9 @@ COMPOSITION_SWITCHER = (
     ("visceral_fat", METRIC_LABELS["visceral_fat"]),
     ("resting_metabolism", METRIC_LABELS["resting_metabolism"]),
     ("impedance", METRIC_LABELS["impedance"]),
+    ("body_water_pct", METRIC_LABELS["body_water_pct"]),
+    ("fat_mass", METRIC_LABELS["fat_mass"]),
+    ("body_temperature", METRIC_LABELS["body_temperature"]),
 )
 
 
@@ -733,11 +736,22 @@ def _readings_url(metric, resolved):
     )
 
 
-def delta(current, previous, *, absolute=False, suffix="", precision=1, harm="none", comparison=""):
+def delta(
+    current,
+    previous,
+    *,
+    absolute=False,
+    suffix="",
+    spoken_suffix=None,
+    precision=1,
+    harm="none",
+    comparison="",
+):
     if current is None or previous is None:
         return None
     if harm not in {"none", "up", "down"}:
         harm = "none"
+    spoken_unit = suffix if spoken_suffix is None else spoken_suffix
 
     def tone_of(direction):
         if direction == "flat" or harm == "none":
@@ -752,11 +766,15 @@ def delta(current, previous, *, absolute=False, suffix="", precision=1, harm="no
         if change > 0:
             text = f"+{num(change, precision)}{suffix}"
             direction = "up"
-            spoken = gettext("up %(value)s") % {"value": f"{num(abs(change), precision)}{suffix}"}
+            spoken = gettext("up %(value)s") % {
+                "value": f"{num(abs(change), precision)}{spoken_unit}"
+            }
         elif change < 0:
             text = f"−{num(abs(change), precision)}{suffix}"
             direction = "down"
-            spoken = gettext("down %(value)s") % {"value": f"{num(abs(change), precision)}{suffix}"}
+            spoken = gettext("down %(value)s") % {
+                "value": f"{num(abs(change), precision)}{spoken_unit}"
+            }
         else:
             text = "—"
             direction = "flat"
@@ -851,21 +869,19 @@ def _first_date(owner):
     return moment.date()
 
 
+def _strip_end(end):
+    return end + timedelta(days=6 - end.weekday())
+
+
 def _fetch_window(resolved):
     starts = [resolved["start"], _days_before(resolved["end"], HEATMAP_DAYS)]
     if resolved["previous"]:
         starts.append(resolved["previous"]["start"])
-    return min(starts), resolved["end"]
+    return min(starts), _strip_end(resolved["end"])
 
 
 def _in_window(points, start, end):
     return [point for point in points if start <= point["date"] <= end]
-
-
-def _window(points, window):
-    if not window:
-        return []
-    return _in_window(points, window["start"], window["end"])
 
 
 def _range_readings(series, start, end):
@@ -887,39 +903,29 @@ def _last_import(owner):
     return None if moment is None else timezone.localtime(moment).date()
 
 
+def _imports_card(owner):
+    run = ImportRun.objects.filter(owner=owner).order_by("-imported_at", "-id").first()
+    if run is None:
+        return None
+
+    def local_date(moment):
+        return None if moment is None else timezone.localtime(moment).date()
+
+    return {
+        "imported": local_date(run.imported_at),
+        "first": local_date(run.first_at),
+        "last": local_date(run.last_at),
+        "created": run.created,
+        "skipped": run.skipped,
+        "conflicts": run.conflicts,
+        "overwritten": run.overwritten,
+    }
+
+
 def _pressure_text(systolic, diastolic):
     if systolic is None or diastolic is None:
         return "—"
     return f"{num(systolic, 0)}/{num(diastolic, 0)} mmHg"
-
-
-def _latest_pair(owner):
-    at = (
-        Measurement.objects.filter(owner=owner, metric__in=PRESSURE_METRICS, value__isnull=False)
-        .values("at")
-        .annotate(count=Count("metric"))
-        .filter(count=len(PRESSURE_METRICS))
-        .order_by("-at")
-        .values_list("at", flat=True)
-        .first()
-    )
-    if at is None:
-        return None
-    values = dict(
-        Measurement.objects.filter(owner=owner, at=at, metric__in=PRESSURE_METRICS).values_list(
-            "metric", "value"
-        )
-    )
-    return values["systolic_bp"], values["diastolic_bp"]
-
-
-def _latest_weight(owner):
-    return (
-        Measurement.objects.filter(owner=owner, metric="body_weight", value__isnull=False)
-        .order_by("-at", "-id")
-        .values_list("value", flat=True)
-        .first()
-    )
 
 
 def _metric_value_text(unit, value):
@@ -1028,134 +1034,6 @@ def _bp_category(systolic, diastolic):
     if rank == 1:
         return {"text": gettext("Elevated"), "class": "band-warn"}
     return {"text": gettext("Normal"), "class": "band-ok"}
-
-
-def _kpi_cards(owner, series, resolved, last_import):
-    start = resolved["start"]
-    end = resolved["end"]
-    previous = resolved["previous"]
-    if previous:
-        versus = RANGE_VERSUS.get(resolved["key"], gettext_lazy("the previous period"))
-    else:
-        versus = gettext_lazy("the previous period")
-
-    pair = _latest_pair(owner)
-    latest_text = "—" if pair is None else _pressure_text(*pair)
-
-    seven_start = max(start, _days_before(end, SEVEN_DAYS - 1))
-    seven_systolic = [
-        point["value"]
-        for point in series.get("systolic_bp", [])
-        if seven_start <= point["date"] <= end
-    ]
-    seven_diastolic = [
-        point["value"]
-        for point in series.get("diastolic_bp", [])
-        if seven_start <= point["date"] <= end
-    ]
-    seven_text = _pressure_text(_mean(seven_systolic), _mean(seven_diastolic))
-    seven_sub = None
-    seven_delta = None
-    if seven_systolic:
-        seven_sub = ngettext(
-            "based on %(count)s reading", "based on %(count)s readings", len(seven_systolic)
-        ) % {"count": num(len(seven_systolic))}
-    if previous:
-        previous_seven_end = previous["end"]
-        previous_seven_start = max(
-            previous["start"], _days_before(previous_seven_end, SEVEN_DAYS - 1)
-        )
-        previous_seven_systolic = _mean(
-            point["value"]
-            for point in series.get("systolic_bp", [])
-            if previous_seven_start <= point["date"] <= previous_seven_end
-        )
-        seven_delta = delta(
-            _mean(seven_systolic),
-            previous_seven_systolic,
-            absolute=True,
-            suffix=" mmHg",
-            precision=0,
-            harm="up",
-            comparison=versus,
-        )
-
-    weights = _in_window(series.get("body_weight", []), start, end)
-    latest_weight = _latest_weight(owner)
-    latest_weight_text = "—" if latest_weight is None else _kg_text(latest_weight)
-    previous_weight = _mean(
-        point["value"] for point in _window(series.get("body_weight", []), previous)
-    )
-
-    change_text = "—"
-    change_delta = None
-    if len(weights) >= 2:
-        first = weights[0]
-        last = weights[-1]
-        change_text = f"{_kg_text(first['value'])} → {_kg_text(last['value'])}"
-        change_delta = delta(
-            last["value"],
-            first["value"],
-            absolute=True,
-            suffix=" kg",
-            precision=1,
-            harm="none",
-            comparison=gettext("the first reading in the range"),
-        )
-
-    readings = len(_range_readings(series, start, end))
-    previous_readings = (
-        len(_range_readings(series, previous["start"], previous["end"])) if previous else None
-    )
-    weight_mean = _mean(point["value"] for point in weights)
-
-    return [
-        {
-            "key": "blood-pressure",
-            "label": gettext("Latest blood pressure"),
-            "value": latest_text,
-            "delta": None,
-        },
-        {
-            "key": "seven-day",
-            "label": gettext("7-day average"),
-            "value": seven_text,
-            "sub": seven_sub,
-            "delta": seven_delta,
-        },
-        {
-            "key": "weight",
-            "label": gettext("Latest weight"),
-            "value": latest_weight_text,
-            "delta": delta(
-                weight_mean,
-                previous_weight,
-                absolute=True,
-                suffix=" kg",
-                precision=1,
-                harm="none",
-                comparison=versus,
-            ),
-        },
-        {
-            "key": "weight-change",
-            "label": gettext("Weight change"),
-            "value": change_text,
-            "delta": change_delta,
-        },
-        {
-            "key": "readings",
-            "label": gettext("Readings"),
-            "value": num(readings),
-            "delta": delta(readings, previous_readings, harm="none", comparison=versus),
-        },
-        {
-            "key": "last-import",
-            "label": gettext("Last import"),
-            "value": "—" if last_import is None else last_import.isoformat(),
-            "delta": None,
-        },
-    ]
 
 
 def _blood_pressure_card(series, resolved):
@@ -1516,6 +1394,14 @@ def _combined_composition_card(series, metric, resolved):
 def _composition_card(series, metric, resolved):
     if metric in COMBINED_COMPOSITION:
         return _combined_composition_card(series, metric, resolved)
+    card = _single_metric_card(series, metric, resolved)
+    card["note"] = gettext(
+        "%(metric)s only, so a percentage never shares an axis with a kilogram."
+    ) % {"metric": card["label"]}
+    return card
+
+
+def _single_metric_card(series, metric, resolved):
     start = resolved["start"]
     end = resolved["end"]
     label = str(METRIC_LABELS.get(metric, metric))
@@ -1573,8 +1459,6 @@ def _composition_card(series, metric, resolved):
             {"label": line["label"], "class": line["class"], "unit": unit}
             for line in chart["lines"]
         ],
-        "note": gettext("%(metric)s only, so a percentage never shares an axis with a kilogram.")
-        % {"metric": label},
         "links": [],
         "rows": rows_all[-CARD_ROW_LIMIT:],
         "rows_total": len(rows_all),
@@ -1590,17 +1474,15 @@ def _heat_level(count):
     return min(count, 3)
 
 
-def _consistency_card(series, resolved):
+def _consistency_card(series, resolved, today):
     start = resolved["start"]
     end = resolved["end"]
-    grid_end = end + timedelta(days=6 - end.weekday())
-    grid_start = max(
-        _days_before(start, start.weekday()),
-        _days_before(grid_end, MAX_HEATMAP_COLUMNS * 7 - 1),
-    )
-    heat_start = max(start, grid_start)
+    grid_end = _strip_end(end)
+    last_active = min(grid_end, today)
+    grid_start = _days_before(grid_end, HEATMAP_DAYS - 1)
+    highlighted = start > grid_start or end < last_active
     counts = {}
-    for point in _range_readings(series, heat_start, end):
+    for point in _range_readings(series, grid_start, last_active):
         counts[point["date"]] = counts.get(point["date"], 0) + 1
     weeks = []
     current = grid_start
@@ -1608,7 +1490,7 @@ def _consistency_card(series, resolved):
         cells = []
         for offset in range(7):
             day = current + timedelta(days=offset)
-            active = heat_start <= day <= end
+            active = day <= last_active
             count = counts.get(day, 0)
             if not active:
                 title = ""
@@ -1625,14 +1507,13 @@ def _consistency_card(series, resolved):
                     "count": count if active else None,
                     "title": title,
                     "label": _short_date(day),
+                    "dimmed": highlighted and active and (day < start or day > end),
                 }
             )
         weeks.append({"cells": cells, "label": ""})
         current += timedelta(days=7)
-    multi_year = heat_start.year != end.year
+    multi_year = grid_start.year != grid_end.year
     step = max(1, math.ceil(len(weeks) / 8))
-    if len(weeks) <= 6:
-        step = max(step, 2)
     for column, week in enumerate(weeks):
         if column % step == 0:
             week["label"] = _tick_bucket_label(week["cells"][0]["date"], "day", multi_year)
@@ -1645,7 +1526,7 @@ def _consistency_card(series, resolved):
         for day in sorted(counts)
         if counts[day] > 0
     ]
-    window = period_label(heat_start, end)
+    window = period_label(grid_start, last_active)
     days = len(heat_rows)
     total = sum(counts.values())
     summary = gettext("%(window)s · %(days)s with readings · %(readings)s") % {
@@ -1653,19 +1534,12 @@ def _consistency_card(series, resolved):
         "days": counts_phrase("day", days),
         "readings": counts_phrase("reading", total),
     }
-    if heat_start > start:
-        summary = gettext("%(summary)s · capped to the most recent %(days)s") % {
-            "summary": summary,
-            "days": counts_phrase("day", (end - heat_start).days + 1),
-        }
     return {
         "weeks": weeks,
         "heat_rows": heat_rows,
         "days": days,
         "readings": total,
-        "has_heatmap": bool(heat_rows),
-        "clamped": heat_start > start,
-        "clamped_days": (end - heat_start).days + 1,
+        "highlighted": highlighted,
         "window_label": window,
         "summary": summary,
         "explanation": gettext(
@@ -1690,16 +1564,16 @@ def _weekly_card(series, resolved, today):
     end = resolved["end"]
     bucket = "week"
     aggregate_note = ""
-    if _bucket_count(start, end, "week") > MAX_HEATMAP_COLUMNS:
+    if _bucket_count(start, end, "week") > MAX_BAR_BUCKETS:
         bucket = "month"
         aggregate_note = gettext(
             "Bars aggregated per month: the range spans more than %(weeks)s weeks."
-        ) % {"weeks": MAX_HEATMAP_COLUMNS}
-        if _bucket_count(start, end, "month") > MAX_HEATMAP_COLUMNS:
-            start = _shift_months(_bucket_start(end, "month"), 1 - MAX_HEATMAP_COLUMNS)
+        ) % {"weeks": MAX_BAR_BUCKETS}
+        if _bucket_count(start, end, "month") > MAX_BAR_BUCKETS:
+            start = _shift_months(_bucket_start(end, "month"), 1 - MAX_BAR_BUCKETS)
             aggregate_note = gettext(
                 "Bars aggregated per month and capped to the most recent %(months)s months."
-            ) % {"months": MAX_HEATMAP_COLUMNS}
+            ) % {"months": MAX_BAR_BUCKETS}
     partial = partial_buckets(start, end, bucket, today=today)
     counts = {}
     for point in _range_readings(series, start, end):
@@ -1798,37 +1672,6 @@ def _extreme(point, unit):
     return {"value": _metric_value_text(unit, point["value"]), "date": _short_date(point["date"])}
 
 
-def _extremes_card(series, resolved):
-    start = resolved["start"]
-    end = resolved["end"]
-    items = []
-    for code in METRICS:
-        if code == PANEL:
-            continue
-        points = _in_window(series.get(code, []), start, end)
-        if not points:
-            continue
-        unit = METRICS[code].unit
-        items.append(
-            {
-                "metric": code,
-                "label": str(METRIC_LABELS.get(code, code)),
-                "unit": unit,
-                "count": len(points),
-                "high": _extreme(
-                    max(points, key=lambda point: (point["value"], point["at"])), unit
-                ),
-                "low": _extreme(min(points, key=lambda point: (point["value"], point["at"])), unit),
-                "latest": _extreme(points[-1], unit),
-                "url": filtered_url(
-                    reverse("report_metric", kwargs={"metric": code}),
-                    _range_query(resolved["key"], resolved["start"], resolved["end"]),
-                ),
-            }
-        )
-    return items
-
-
 REPORT_NAV_ITEMS = (
     ("overview", gettext_lazy("Overview"), "reports"),
     ("blood_pressure", METRIC_LABELS["blood_pressure"], "report_metric"),
@@ -1885,6 +1728,7 @@ def _report_scaffold(owner, params, today, active):
     )
     custom_from, custom_to = _toolbar_dates(resolved, today)
     query_metric = "" if params is None else str(params.get("metric") or "").strip()
+    nav_metric = query_metric if query_metric in COMPOSITION_METRICS else ""
     context = {
         "has_data": earliest is not None,
         "today": today,
@@ -1895,14 +1739,7 @@ def _report_scaffold(owner, params, today, active):
         "custom_to": custom_to,
         "range_options": _options(RANGE_KEYS, RANGE_LABELS, parsed["range"]),
         "metric_options": _composition_options(parsed["metric"]),
-        "report_nav": _report_nav(parsed, active, parsed["metric"] if query_metric else ""),
-        "reports_url": filtered_url(
-            reverse("reports"),
-            {
-                **_range_query(parsed["range"], parsed["from"], parsed["to"]),
-                "metric": parsed["metric"] if query_metric else "",
-            },
-        ),
+        "report_nav": _report_nav(parsed, active, nav_metric),
     }
     if earliest is None:
         return context, parsed, None, None
@@ -1911,7 +1748,9 @@ def _report_scaffold(owner, params, today, active):
     end = resolved["end"]
     readings = _range_readings(series, start, end)
     last_import = _last_import(owner)
-    last_dates = [point["date"] for points in series.values() for point in points]
+    last_dates = [
+        point["date"] for points in series.values() for point in points if point["date"] <= end
+    ]
     context.update(
         {
             "range": resolved,
@@ -1925,141 +1764,137 @@ def _report_scaffold(owner, params, today, active):
     return context, parsed, resolved, series
 
 
-def _latest_window_pair(series, start, end):
-    moments = {}
-    for code in PRESSURE_METRICS:
-        for point in _in_window(series.get(code, []), start, end):
-            moments.setdefault(point["at"], {})[code] = point["value"]
-    for at in sorted(moments, reverse=True):
-        values = moments[at]
-        if len(values) == len(PRESSURE_METRICS):
-            return values["systolic_bp"], values["diastolic_bp"]
-    return None
+def _window_note(start, end, count=0):
+    note = period_label(start, end)
+    if not count:
+        return note
+    return gettext("%(period)s · %(readings)s") % {
+        "period": note,
+        "readings": counts_phrase("reading", count),
+    }
 
 
-def _latest_composition(series, start, end):
-    for code in COMPOSITION_METRICS:
-        points = _in_window(series.get(code, []), start, end)
-        if points:
-            return (
-                code,
-                str(METRIC_LABELS[code]).lower(),
-                _metric_value_text(METRICS[code].unit, points[-1]["value"]),
-            )
-    return None
-
-
-def _section_cards(context, pair, weight_text, composition_text):
-    nav = {item["key"]: item for item in context["report_nav"]}
-    kpis = {card["key"]: card for card in context["kpis"]}
-    if pair is not None:
-        category = _bp_category(*pair)
-        bp_summary = gettext("Latest %(pressure)s") % {"pressure": _pressure_text(*pair)}
-        bp_extra = gettext("AHA category: %(category)s") % {"category": category["text"]}
-        bp_extra_class = category["class"]
-    else:
-        bp_summary = gettext("No blood pressure readings in %(period)s") % {
-            "period": context["period_label"]
-        }
-        bp_extra = ""
-        bp_extra_class = ""
-    total = context["readings_total"]
-    weight_has_points = weight_text is not None
-    if composition_text is not None:
-        code, metric, value = composition_text
-        composition_summary = gettext("Latest %(metric)s %(value)s") % {
-            "metric": metric,
-            "value": value,
-        }
-        composition_url = filtered_url(
-            reverse("report_composition"),
-            {
-                **_range_query(
-                    context["range"]["key"], context["range"]["start"], context["range"]["end"]
-                ),
-                "metric": code,
-            },
-        )
-    else:
-        composition_summary = gettext("No body composition readings in %(period)s") % {
-            "period": context["period_label"]
-        }
-        composition_url = nav["composition"]["url"]
-    if weight_has_points:
-        weight_summary = gettext("Latest %(weight)s") % {"weight": weight_text}
-    else:
-        weight_summary = gettext("No weight readings in %(period)s") % {
-            "period": context["period_label"]
-        }
-    return [
-        {
-            "key": "blood_pressure",
-            "label": str(METRIC_LABELS["blood_pressure"]),
-            "url": nav["blood_pressure"]["url"],
-            "blurb": gettext(
-                "Systolic and diastolic with dots coloured by AHA category and outlier rings, "
-                "pulse on its own scale, and the readings behind them."
-            ),
-            "summary": bp_summary,
-            "extra": bp_extra,
-            "extra_class": bp_extra_class,
-            "cta": gettext("Open the blood-pressure page"),
-        },
-        {
-            "key": "weight",
-            "label": gettext("Weight"),
-            "url": nav["weight"]["url"],
-            "blurb": gettext(
-                "Daily weigh-ins with the 7-day rolling average and the readings behind them."
-            ),
-            "summary": weight_summary,
-            "delta": kpis["weight"]["delta"] if weight_has_points else None,
-            "cta": gettext("Open weight"),
-        },
-        {
-            "key": "composition",
-            "label": gettext("Body composition"),
-            "url": composition_url,
-            "blurb": gettext(
-                "Body fat and skeletal muscle on one chart, "
-                "or one other composition metric at a time."
-            ),
-            "summary": composition_summary,
-            "cta": gettext("Open body composition"),
-        },
-        {
-            "key": "consistency",
-            "label": gettext("Consistency"),
-            "url": nav["consistency"]["url"],
-            "blurb": gettext("A year heatmap of reading days and the readings per week."),
-            "summary": ngettext(
-                "%(count)s reading in %(period)s", "%(count)s readings in %(period)s", total
-            )
-            % {"count": num(total), "period": context["period_label"]},
-            "cta": gettext("Open consistency"),
-        },
+def _bp_summary(series, resolved):
+    start = resolved["start"]
+    end = resolved["end"]
+    diastolic = {
+        point["at"]: point["value"]
+        for point in _in_window(series.get("diastolic_bp", []), start, end)
+    }
+    pairs = [
+        (point["value"], diastolic[point["at"]])
+        for point in _in_window(series.get("systolic_bp", []), start, end)
+        if point["at"] in diastolic
     ]
+    if not pairs:
+        return {
+            "latest": None,
+            "category": None,
+            "change": None,
+            "change_label": str(METRIC_LABELS["systolic_bp"]),
+            "note": "",
+            "empty": gettext("No readings in %(period)s.") % {"period": period_label(start, end)},
+        }
+    change = None
+    if len(pairs) >= 2:
+        change = delta(
+            pairs[-1][0],
+            pairs[0][0],
+            absolute=True,
+            suffix=" mmHg",
+            precision=0,
+            harm="up",
+            comparison=gettext("the first reading in the range"),
+        )
+    return {
+        "latest": _pressure_text(*pairs[-1]),
+        "category": _bp_category(*pairs[-1]),
+        "change": change,
+        "change_label": str(METRIC_LABELS["systolic_bp"]),
+        "note": _window_note(start, end, len(pairs)),
+        "empty": "",
+    }
+
+
+def _weight_summary(series, resolved):
+    start = resolved["start"]
+    end = resolved["end"]
+    points = _in_window(series.get("body_weight", []), start, end)
+    if not points:
+        return {
+            "latest": None,
+            "change": None,
+            "note": "",
+            "empty": gettext("No readings in %(period)s.") % {"period": period_label(start, end)},
+        }
+    change = None
+    if len(points) >= 2:
+        change = delta(
+            points[-1]["value"],
+            points[0]["value"],
+            absolute=True,
+            suffix=" kg",
+            precision=1,
+            harm="none",
+            comparison=gettext("the first reading in the range"),
+        )
+    return {
+        "latest": _kg_text(points[-1]["value"]),
+        "change": change,
+        "note": _window_note(start, end, len(points)),
+        "empty": "",
+    }
+
+
+def _composition_summary(series, resolved):
+    start = resolved["start"]
+    end = resolved["end"]
+    query = _range_query(resolved["key"], start, end)
+    rows = []
+    moments = set()
+    for code in COMBINED_COMPOSITION:
+        points = _in_window(series.get(code, []), start, end)
+        moments.update(point["at"] for point in points)
+        row = {
+            "key": code,
+            "label": str(METRIC_LABELS[code]),
+            "url": filtered_url(reverse("report_composition"), {**query, "metric": code}),
+            "latest": None,
+            "change": None,
+            "empty": gettext("No readings in %(period)s.") % {"period": period_label(start, end)},
+        }
+        if points:
+            row["latest"] = _pct_text(points[-1]["value"])
+            row["empty"] = ""
+            if len(points) >= 2:
+                row["change"] = delta(
+                    points[-1]["value"],
+                    points[0]["value"],
+                    absolute=True,
+                    suffix="",
+                    spoken_suffix=" " + gettext("percentage points"),
+                    precision=1,
+                    harm="none",
+                    comparison=gettext("the first reading in the range"),
+                )
+        rows.append(row)
+    return {"rows": rows, "note": _window_note(start, end, len(moments))}
 
 
 def build_reports(owner, params, today):
-    context, parsed, resolved, series = _report_scaffold(owner, params, today, "overview")
+    context, _, resolved, series = _report_scaffold(owner, params, today, "overview")
     if resolved is None:
         return context
-    context["kpis"] = _kpi_cards(owner, series, resolved, context["last_import"])
     context["lede"] = reports_lede(context, last_reading=True, last_import=True)
     if context["range_empty"]:
         return context
-    start = resolved["start"]
-    end = resolved["end"]
-    weights = _in_window(series.get("body_weight", []), start, end)
-    weight_text = _kg_text(weights[-1]["value"]) if weights else None
-    composition_text = _latest_composition(series, start, end)
     context.update(
         {
-            "extremes": _extremes_card(series, resolved),
-            "sections": _section_cards(
-                context, _latest_window_pair(series, start, end), weight_text, composition_text
-            ),
+            "urls": {item["key"]: item["url"] for item in context["report_nav"]},
+            "blood_pressure": _bp_summary(series, resolved),
+            "weight": _weight_summary(series, resolved),
+            "composition": _composition_summary(series, resolved),
+            "imports": _imports_card(owner),
         }
     )
     return context
@@ -2069,12 +1904,22 @@ def build_report_weight(owner, params, today):
     context, _, resolved, series = _report_scaffold(owner, params, today, "weight")
     if resolved is None:
         return context
+    metric = _param(params, "metric", WEIGHT_METRICS, "body_weight")
     context.update(
         {
             "lede": reports_lede(context, last_reading=True),
-            "weight": _weight_card(series, resolved),
+            "metric": metric,
+            "metric_options": _options(WEIGHT_METRICS, METRIC_LABELS, metric),
         }
     )
+    if metric == "bmi":
+        card = _single_metric_card(series, metric, resolved)
+        card["note"] = gettext(
+            "%(metric)s as your export reported it, not a calculated figure."
+        ) % {"metric": card["label"]}
+        context["single"] = card
+        return context
+    context["weight"] = _weight_card(series, resolved)
     return context
 
 
@@ -2098,7 +1943,7 @@ def build_report_consistency(owner, params, today):
     context.update(
         {
             "lede": reports_lede(context, last_reading=True),
-            "consistency": _consistency_card(series, resolved),
+            "consistency": _consistency_card(series, resolved, today),
             "weekly": _weekly_card(series, resolved, today),
             "weekday": _weekday_card(series, resolved),
         }
@@ -2242,13 +2087,6 @@ def build_metric_report(owner, metric, params, today):
         "period_label": resolved["label"],
         "lede": metric_lede(resolved["label"], len(points), unit),
         "today": today,
-        "reports_url": filtered_url(
-            reverse("reports"),
-            {
-                **_range_query(parsed["range"], parsed["from"], parsed["to"]),
-                "metric": metric if metric in COMPOSITION_METRICS else "",
-            },
-        ),
         "chart": chart,
         "legend": (
             [{"label": line["label"], "class": line["class"]} for line in chart["lines"]]

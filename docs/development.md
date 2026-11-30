@@ -204,12 +204,12 @@ page computes a coordinate, and no template does arithmetic.
   other unit gets one leading space, an empty unit stays empty — and the same filter is used
   in the markup wherever a unit follows a value. `_metric_value_text(unit, value)` in
   `reports.py` formats a value with the per-unit precision map (`mmHg` 0, `kg` 1, `%` 1,
-  `°C` 1) plus that unit, and is what extremes, KPI texts and table rows use, so a rendered
-  number never shows raw float precision.
+  `°C` 1) plus that unit, and is what card heads, chart notes and table rows use, so a
+  rendered number never shows raw float precision.
 - **Display numbers follow the language; machine-readable values do not.** `num` in
   `records/templatetags/formatting.py` formats through Django's `number_format` with
   `force_grouping=True`, so one value reads `1 234,5` in Swedish and `1,234.5` in English, and
-  the chart ticks, KPI texts, deltas and table cells all go through it. Anything a browser or a
+  the chart ticks, card heads, deltas and table cells all go through it. Anything a browser or a
   script reads back stays unlocalised — SVG coordinates keep `width="9.25"` and the upload card
   keeps `data-max-bytes="..."`, so a Swedish page never renders a decimal comma where a number
   is a number. Table cells and API responses keep ISO dates; the short dates in report and
@@ -296,32 +296,51 @@ page computes a coordinate, and no template does arithmetic.
   so a lone rolling-average marker at the same coordinates as a reading never swallows its
   hover.
 - The card builders (`_blood_pressure_card`, `_weight_card`, `_composition_card`,
-  `_consistency_card`, `_weekly_card`, `_weekday_card`, `_extremes_card`) sit on top of those
+  `_consistency_card`, `_weekly_card`, `_weekday_card`) sit on top of those
   two functions. `_rolling_average(points)` is a single pass: points are grouped by day, sorted
   once, and a `deque` with a running sum keeps the trailing 7-day window, averaging every
   reading day from the first one on; an `avg` line only breaks where `max_gap` splits it.
-  `_consistency_card` grids the resolved range, but clamps the grid to `MAX_HEATMAP_COLUMNS`
-  (54) week columns — the most recent 378 days — and flags `clamped` so the card head can say
-  so; `HEATMAP_DAYS` remains only as the lower bound in `_fetch_window`, so the DB fetch always
-  covers the whole resolved range, including `all` (where `start` is the earliest reading).
+  `_consistency_card` always grids the same strip: `HEATMAP_WEEKS` (53) whole Monday-to-Sunday
+  columns — a year and a week — running from the Monday 370 days before the Sunday of the week
+  that holds the resolved end. That strip ends on or up to six days after the resolved end, so a
+  preset range shows the year and a week up to the Sunday of the current week while a custom
+  range ending in the past shows the year and a week up to the Sunday of that week, whatever
+  range is selected. A cell is active when its day is on or before `min(grid_end, today)`, which
+  leaves the trailing days of the current week blank but paints a past-ending strip whole, and
+  the card reads its counts to that day. `_fetch_window` returns the strip end rather than the
+  resolved end, so the DB fetch covers those days too (every other card still filters with
+  `_in_window` over its own resolved range, and the last-reading lookback reads only days up to
+  the resolved end); `HEATMAP_DAYS` (`HEATMAP_WEEKS * 7`) stays the start bound. The selection is
+  not the grid but a highlight inside it: the card flags `highlighted` when either bound of the
+  selection falls inside the strip, `resolved["start"] > grid_start or resolved["end"] <
+  last_active`, and only then does every active day outside `[start, end]` render `is-dimmed` —
+  dimming is the whole highlight, there is no separate
+  selected marker — and one note under the grid names the highlighted period. `days`, `readings`,
+  `window_label`, the summary and the table all describe the painted strip,
+  `period_label(grid_start, min(grid_end, today))`, never the toolbar's range.
   Date arithmetic that can approach `date.min` (`resolve_range`'s previous-window subtraction,
-  `_bucket_start`, `_fetch_window`, the heatmap clamp) goes through `_days_before`, which
+  `_bucket_start`, `_fetch_window`, the strip's start) goes through `_days_before`, which
   clamps to `date.min` instead of raising `OverflowError`. The consistency page stacks the heatmap card
-  (`_consistency_card`, full width like the blood-pressure and weight pages, with a heading
-  row above the grid labeling week columns by their week-start date, thinned to every
-  `step`-th column (`step = max(1, ceil(columns / 8))`, forced to at least 2 on grids of six
-  columns or fewer, so labels never sit on adjacent columns), and the grid stretches to the
+  (`_consistency_card`, full width like the blood-pressure and weight pages, rendered
+  unconditionally once the owner has any reading at all — not on a flag such as the removed
+  `has_heatmap`, because an empty strip is exactly the evidence of the gap — with the notice for
+  an empty selection above the strip, while the weekly and weekday cards stay inside the
+  non-empty branch because they follow the selection. The card has a heading row above the grid
+  labeling week columns by their week-start date, thinned to every `step`-th column (`step = max(1, ceil(columns / 8))`, eight headings at most on
+  the 53-column strip, so labels never sit on adjacent columns), and the grid stretches to the
   card width — each week is a `.heatmap-col` flex column (`flex: 1 1 14px; min-width: 14px`)
   of square `.heatmap-grid .heat-cell`s (`aspect-ratio: 1`), so cells grow with the card up to a
   26px `max-width` and the grid centers itself (`justify-content: safe center`) when narrower,
-  while the whole grid scrolls horizontally in `.heatmap-scroll` once the range is too long for
-  the 14px minimum, with the `.heatmap-weeks` heading row stretching the same way and Mon–Sun
+  while the whole grid scrolls horizontally in `.heatmap-scroll` once the 53 columns no longer
+  fit the 14px minimum, with the `.heatmap-weeks` heading row stretching the same way and Mon–Sun
   labels on the left) above a `.report-grid` holding the
   `_weekly_card` and `_weekday_card` side by side, both on the tall 380 frame.
   `_weekly_card` bounds itself before allocating anything: `_bucket_count` counts the buckets of
-  the resolved range arithmetically, and only when that exceeds `MAX_HEATMAP_COLUMNS` (54) weeks
+  the resolved range arithmetically, and only when that exceeds `MAX_BAR_BUCKETS` (54) weeks
   does it switch to month buckets (`partial_buckets(..., "month")`), clamping the window to the
-  most recent 54 months if even that exceeds 54 — the full weekly bucket map is never built for
+  most recent 54 months if even that exceeds 54. That cap is its own number, one bucket above the
+  53-week heatmap strip, so the bar aggregation and the grid geometry never move together by
+  accident — the full weekly bucket map is never built for
   a long range (`resolve_range` no longer carries one), the heading and table caption switch to
   "Readings per month", and an `aggregate_note` sits under the chart.
   `_day_start` converts local midnight to UTC itself and clamps to `datetime.min` UTC on
@@ -334,20 +353,23 @@ page computes a coordinate, and no template does arithmetic.
   and skeletal muscle) together on one shared percent axis when the selected metric is one
   of them — a `series-1` and a `series-4` line, so colour, dash pattern and dot shape all
   differ, each followed by its `_rolling_average()` line (`series-1 avg` / `series-4 avg`,
-  dashed thinner, named in the legend) — and a single line for any other metric plus its own
-  `series-2 avg` 7-day-average line
-  and return the card's `chart` dict plus its `rows` for the table behind *Show the numbers*,
-  capped at `CARD_ROW_LIMIT` most recent rows with a `rows_total` and a `rows_url` for the
-  full list. `_report_scaffold(owner, params, today, active)` builds the shared page
-  context — `parse_report_params` reads `range`, `metric` and the ISO dates `from`/`to`
+  dashed thinner, named in the legend) — and otherwise delegates to
+  `_single_metric_card(series, metric, resolved)`, which returns the chart, legend, rows, counts
+  and links for one metric plus its own `series-2 avg` 7-day-average line without deciding the
+  note: the composition page attaches its own percentage note and the weight page attaches the
+  BMI one, so the same card serves the weight page's *BMI* pill — it is body_weight's neighbour,
+  not a composition metric. Only `METRIC_DOMAINS` holds a fixed display domain (visceral fat,
+  resting metabolism, impedance); the metrics added to the switcher later have none and scale to
+  the readings of the selected window. Both branches return the card's `chart` dict plus its
+  `rows` for the table behind *Show the numbers*, capped at `CARD_ROW_LIMIT` most recent rows
+  with a `rows_total` and a `rows_url` for the full list.
+  `_report_scaffold(owner, params, today, active)` builds the shared page context — `parse_report_params` reads `range`, `metric` and the ISO dates `from`/`to`
   (invalid ones become `None`); `resolve_range` resolves them: `custom` uses `from`/`to` as
   the window, clamps the end to today, falls back to `DEFAULT_RANGE` when they are missing,
-  invalid or reversed, and gives the KPI delta the equal-length window immediately before
-  `from` (the previous-window subtraction is guarded by `_days_before`, so a `from` near
-  `date.min` cannot raise `OverflowError`); the 7-day KPI lookbacks are clamped to their own
-  periods (`seven_start = max(start, end − 6)` and the mirror for the previous window), so a
-  1-day custom range compares disjoint days; `RANGE_DAYS` drives the day-based keys and
-  `RANGE_VERSUS` words the KPI "previous …" comparisons; the range options (`RANGE_KEYS`, `7d` first, `custom` last) come
+  invalid or reversed, and records the equal-length window immediately before `from` as
+  `previous` for the pages that compare against it (the previous-window subtraction is
+  guarded by `_days_before`, so a `from` near `date.min` cannot raise `OverflowError`);
+  `RANGE_DAYS` drives the day-based keys; the range options (`RANGE_KEYS`, `7d` first, `custom` last) come
   with `custom_from`/`custom_to`/`query_metric` for the shared toolbar partial
   (`templates/partials/report_toolbar.html`, included by all six report templates:
   the range pills, where Custom is a `popovertarget` button that opens the
@@ -369,23 +391,29 @@ page computes a coordinate, and no template does arithmetic.
   scrollbar and `scroll-snap-type: x proximity` on `.report-toolbar-range`) and *Print* stays
   right-aligned and unshrunk, so the page never overflows horizontally; the
   composition switcher (`COMPOSITION_SWITCHER`: one *Body fat & muscle* pill for the
-  `COMBINED_COMPOSITION` pair, marked current for either of its two `?metric=` values, plus
-  the three single-metric pills), the
+  `COMBINED_COMPOSITION` pair, marked current for either of its two `?metric=` values, plus the
+  six single-metric pills — *Visceral fat*, *Resting metabolism*, *Impedance*, *Body water*,
+  *Fat mass*, *Body temperature* — all of them members of `COMPOSITION_METRICS`, the tuple that
+  validates `?metric=` and feeds the cookie; the weight page's own `WEIGHT_METRICS`
+  (`body_weight`, `bmi`) switches between the weight card and a single-metric BMI card the same
+  way), the
   `report_nav` sub-navigation (whose links keep `range` — and, for a custom range, `from`/`to` —
   via `filtered_url` and `_range_query`; only the *Body composition* item carries `metric`, because
   a metric on the weight address is what the redirect below answers, and only when the page's own
-  address carried one, so the remembered metric in the cookie is not overridden),
-  the back link (which likewise passes `metric` only when the page's address or its own path had
-  one, so the overview's *Body composition* link still falls back to the cookie) and the window
-  bookkeeping. Each of the six report templates loads
+  address carried one, so the remembered metric in the cookie is not overridden) and the window
+  bookkeeping. No report page carries a back link to the overview any more: every report
+  template's page head starts with its `h1`, and the *Overview* item in the sub-navigation above
+  it is the way back. Each of the six report templates loads
   `records/print.js` and `records/scroll.js` in its `{% block scripts %}`; `scroll.js` stores
   `window.scrollY` under `omron-scroll:<pathname>` in `sessionStorage` when a link to the same
   path is clicked and restores it on `DOMContentLoaded`/`pageshow`, so switching range pills
   or composition pills does not jump back to the top, and before that it centres every
   `.segmented` row that overflows on its `.segmented-item.is-current`, so a metric picked from
   the right-hand end of the row is still visible after the page reloads — and
-  `build_reports(owner, params, today)` (overview: KPIs, section summary cards,
-  extremes), `build_report_weight(...)` (the weight card),
+  `build_reports(owner, params, today)` (overview: four cards of numbers — blood
+  pressure, weight, body composition, imports),
+  `build_report_weight(...)` (the weight card, or the BMI card when `?metric=bmi`, plus its
+  `WEIGHT_METRICS` pills),
   `build_report_composition(...)` (the composition card and its metric pills),
   `build_report_consistency(...)` (heatmap + weekly + weekday cards) and
   `build_metric_report(owner, metric, params, today)` (drill-down; `metric == PANEL` is
@@ -397,9 +425,49 @@ page computes a coordinate, and no template does arithmetic.
   the two pages were split still finds its chart; `report_composition` remembers the chosen
   metric in the `omron_composition_metric` cookie (a year, `httponly`, `Lax`, secure except in
   development) and uses it when the URL carries none, so leaving the page and coming back shows
-  the same chart. The overview's `build_reports` stays light: it computes only the KPI cards, the
-  section summary cards (from the in-window latest BP pair and latest weight) and the extremes
-  list — no chart dicts. `last_reading_days` is measured against the real `today`, not the
+  the same chart. The overview draws nothing of its own and calls none of the card builders —
+  the section pages already chart exactly this data — so `build_reports` is three small summary
+  helpers over the series and the resolved window: `_bp_summary(series, resolved)` pairs each
+  systolic reading with the diastolic one stored at the same moment, and returns the latest
+  pair with `_pressure_text` and `_bp_category`, the first-to-latest change of the systolic
+  value as `delta(..., absolute=True, suffix=" mmHg", precision=0, harm="up")`, the number of
+  pairs and the window; `_weight_summary(series, resolved)` returns the latest weight through
+  `_kg_text` with the first-to-last change in kilograms (`harm="none"`) and the same count and
+  window; `_composition_summary(series, resolved)` returns one row per metric in
+  `COMBINED_COMPOSITION` with `_pct_text`, its own first-to-last change in percent
+  (`harm="none"`), spoken as `percentage points` because the delta is a difference between two
+  percentages, or the empty-window sentence when it has none. `delta(..., spoken_suffix=...)`
+  changes only the aria sentence, never the visible text; the visible unit is not part of the
+  delta at all — the composition rows pass `suffix=""` and append
+  `<abbr title="percentage points">pp</abbr>` in the template only when the change is not flat,
+  so a flat change stays a bare `—`. The `pp` itself is an untranslated literal; the abbreviation's
+  `title` is the translatable message, and the spoken unit is
+  `" " + gettext("percentage points")`, so the tooltip and the aria sentence cannot drift apart. The card's foot line is one
+  `_window_note(start, end, count)` over the distinct moments the two series share — the helper
+  that words the
+  quiet line under each card as the window and the count, through
+  `period_label` and `counts_phrase` and the existing `"%(period)s · %(readings)s"` message — so
+  no card can mix two scopes: every figure on it belongs to the selected window, and a change
+  line is `None` — absent, not zero — when the window holds fewer than two readings. The single
+  exception is the *Imports* card: `_imports_card(owner)` reads the newest `ImportRun` once for
+  its imported date, its created/skipped/conflicts/overwritten counters and its
+  `first_at`-to-`last_at` span, which is deliberately the import's own span and not the
+  toolbar's. The three card heads link through the `urls` dict built from `report_nav`, so each
+  keeps the selected range and the composition address keeps the chosen metric; the composition
+  card has no head of its own, so its two metric names are the links to that address; each
+  row's name sits on its own line above a `report-fact` line, the same value-left/change-right
+  pair the weight card uses, so all three changes end on the same right edge. No space is
+  reserved for a heading: `.report-metric-row:first-child` drops `.record-row`'s top padding, so
+  the card starts on its first name, level with the `h2` titles beside it. The overview has no
+  closing line of links and no `_extra_links`: every metric is reached from the pills on the page
+  of the session it came from — `WEIGHT_METRICS` on the weight page, `COMPOSITION_METRICS` on the
+  composition page, *Pulse* as the blood-pressure page's second panel — and `BOOKKEEPING_METRICS`
+  (`average_weight_reported`, `average_fat_mass`) deliberately have no page, being OMRON export
+  bookkeeping that only the API and `/readings/` show. The strip's own helpers went with it:
+  `_kpi_cards`, `_section_cards`, `_extremes_card`, `_latest_window_pair`,
+  `_latest_composition`, `_latest_pair`, `_latest_weight`, `_window` and the `RANGE_VERSUS`
+  wording have no caller left (`_extreme`, `delta`, `_mean` and `_rolling_average` stay for
+  the drill-down and the cards). `last_reading_days` is measured against the real `today`, not the
   range end, so a historical custom range reports the true age. The readings view reuses the
   same guarded `_day_start` for its `from`/`to` query bounds, so `?from=0001-01-01` cannot raise
   while converting local midnight to UTC. The composition card's
@@ -414,8 +482,15 @@ axis, gap splitting, per-point dot tones), the custom-range parsing and resoluti
 clamped, reversed and invalid `from`/`to`), and that no `nan`, `inf` or
 `None` reaches the markup. `tests/test_report_pages.py` covers the pages: the sub-navigation
 and its active item on every page, the range chips, their default and the Custom button with
-its popover date form on all six pages, the six KPI numbers
-and their units, the blood-pressure page with its two panels, category-coloured dots, the
+its popover date form on all six pages, the overview of numbers (four cards and no chart,
+legend or table of any kind, the card heads — and the composition card's two metric names —
+linking to their pages with the range carried, the blood-pressure pair, its AHA category and its
+first-to-latest change labelled *Systolic*, the weight value on one line with its change
+right-aligned, the two composition changes and the foot line carrying both the window and the
+shared count, the imports card naming the newest run with its counters and covered span, a card
+that says so when the window holds none of its readings, and no change line at all when the window holds a single reading), the
+blood-pressure page with its two panels,
+category-coloured dots, the
 category legend and the latest category, the weight page and the weight drill-down with the
 7-day average
 line and column, the composition page with its combined body-fat and skeletal-muscle chart
@@ -425,10 +500,15 @@ chart with arrow-key point navigation, the scroll and chart-tip scripts loaded o
 report pages, the table
 caps, the full-width heatmap card with its thinned week headings and the side-by-side
 weekly and weekday bar cards on the consistency page (also for a custom
-window), the heatmap reshaping with the selected range, the heatmap's hidden summary, the rolling average starting at the first reading day, a single-point line
+window), the fixed 53-week heatmap strip with the days outside the selection dimmed and the
+single note naming that period, a custom range ending mid-week keeping the readings of the days
+after it, the heatmap's hidden summary, the rolling average starting at the first reading day, a
+single-point line
 rendering its lone dot, every SVG carrying a
 role and a label, that no markup carries a literal colour, a `#hex` or a raw float, that the
-drill-down is a 404 for an unknown metric, and that the page stays under forty queries.
+drill-down is a 404 for an unknown metric, that every metric in `METRICS` is reachable as a pill
+on its family's page (or as a blood-pressure panel) except `BOOKKEEPING_METRICS`, and that the
+page stays under forty queries.
 `tests/test_shell.py` checks the category-dot contrast (≥ 3:1 on the card surface) and the
 chart-series contrast (≥ 3:1 on the card surface) in the light, both dark and the print
 palettes, alongside the base template and navigation.
@@ -530,14 +610,17 @@ twice that for the pixels, then scale back down:
 | File | Page |
 | --- | --- |
 | `readings.png` | `/readings/`, the first screen |
-| `reports.png` | `/reports/?range=custom&from=2025-11-25&to=2026-11-25`, the whole page |
-| `blood-pressure.png` | `/reports/blood_pressure/?range=custom&from=2025-11-25&to=2026-11-25`, the chart card |
+| `reports.png` | `/reports/?range=custom&from=2026-10-27&to=2026-11-25`, the whole page |
+| `blood-pressure.png` | `/reports/blood_pressure/?range=custom&from=2026-10-27&to=2026-11-25`, the chart card |
 | `import-preview.png` | `/imports/` with the held-back report chosen, then the preview |
 | `tokens.png` | `/tokens/` |
 | `api-docs.png` | `/api/v1/docs` |
 
-Name both window ends rather than asking for *1 year*: the imported windows end on 25 November 2026, so a
-relative range would show less data every month and nothing at all a year after capture.
+Name both window ends rather than asking for *30 days*: the imported windows end on 25 November 2026,
+so a relative range would show less data every month and nothing at all a month after capture. The
+report captures use the thirty days ending on that last seeded reading — enough points to read a
+trend, where a year of a daily history draws a bead texture instead of a line. The seed writes one
+reading per metric per day for the same reason.
 
 The two wordmarks are the header brand on the login page, rendered at a font size of 48 pixels
 against a transparent background and cropped to the glyphs, one per theme, so the README's
@@ -559,7 +642,7 @@ but the directory does not hold, and a picture that nothing names.
 | `test_ledger.py` | The import ledger and what the command line reports per file and in total |
 | `test_readings_page.py` | The readings page: filters, event grouping, badges, paging, the empty states |
 | `test_reports.py` | Chart geometry and the SVG partial |
-| `test_report_pages.py` | The reports pages: sub-navigation, range chips, KPIs, the section pages, the blood-pressure page, the weight drill-down, the heatmap, print |
+| `test_report_pages.py` | The reports pages: sub-navigation, range chips, the overview of numbers, the section pages, the blood-pressure page, the weight drill-down, the heatmap, print |
 | `test_tokens_page.py` | Creating, revoking, expiring and deleting a token, and what is stored |
 | `test_admin.py` | The read-only admin for measurements, runs and tokens |
 | `test_api_auth.py` | Bearer tokens, revoked and expired tokens, deactivated owners, shared prefixes |

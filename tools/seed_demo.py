@@ -92,19 +92,18 @@ def cold_season(day: date) -> float:
 def blood_pressure(rng: random.Random) -> list[tuple[date, list[str]]]:
     rows: list[tuple[date, list[str]]] = []
     for day in days():
-        for clock in ("07:20", "20:35"):
-            if rng.random() < 0.06:
-                continue
-            systolic = round(drift(day, 134, 124) + 3.2 * cold_season(day) + rng.uniform(-7, 7))
-            diastolic = round(drift(day, 86, 78) + 1.6 * cold_season(day) + rng.uniform(-4, 4))
-            pulse = round(drift(day, 68, 62) + rng.uniform(-5, 5))
-            note = "AFib" if rng.random() < 0.004 else ""
-            rows.append(
-                (
-                    day,
-                    [label(day), clock, str(systolic), str(diastolic), str(pulse), note, ""],
-                )
+        if day != LAST_DAY and rng.random() < 0.12:
+            continue
+        systolic = round(drift(day, 134, 124) + 3.2 * cold_season(day) + rng.uniform(-7, 7))
+        diastolic = round(drift(day, 86, 78) + 1.6 * cold_season(day) + rng.uniform(-4, 4))
+        pulse = round(drift(day, 68, 62) + rng.uniform(-5, 5))
+        note = "AFib" if rng.random() < 0.004 else ""
+        rows.append(
+            (
+                day,
+                [label(day), "07:20", str(systolic), str(diastolic), str(pulse), note, ""],
             )
+        )
     return rows
 
 

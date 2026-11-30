@@ -43,6 +43,9 @@ msgstr "%(metric)s 7-dagarsmedel"
 msgid "%(metric)s from %(period)s"
 msgstr "%(metric)s från %(period)s"
 
+msgid "%(metric)s as your export reported it, not a calculated figure."
+msgstr "%(metric)s som din export rapporterade det, inte en uträknad siffra."
+
 msgid "%(metric)s only, so a percentage never shares an axis with a kilogram."
 msgstr "%(metric)s enbart, så en procentandel delar aldrig axel med ett kilogram."
 
@@ -74,9 +77,6 @@ msgstr "%(readings)s i %(events)s sparade för ditt konto."
 msgid "%(readings)s in %(events)s stored for your account; %(match)s"
 msgstr "%(readings)s i %(events)s sparade för ditt konto; %(match)s"
 
-msgid "%(summary)s · capped to the most recent %(days)s"
-msgstr "%(summary)s · begränsat till de senaste %(days)s"
-
 msgid "%(total)s in %(buckets)s"
 msgstr "%(total)s på %(buckets)s"
 
@@ -103,12 +103,6 @@ msgstr "Ett namn du känner igen, till exempel enheten eller skriptet som använ
 
 msgid "A token with this name already exists."
 msgstr "Det finns redan en token med det här namnet."
-
-msgid "A year heatmap of reading days and the readings per week."
-msgstr "En årsvärmekarta över mätdagar och antalet mätningar per vecka."
-
-msgid "AHA category: %(category)s"
-msgstr "AHA-kategori: %(category)s"
 
 msgid "API reference"
 msgstr "API-referens"
@@ -304,9 +298,6 @@ msgstr "Skapade %(name)s. Kopiera hemligheten nu; den visas bara en gång."
 msgid "Custom"
 msgstr "Anpassat"
 
-msgid "Daily readings"
-msgstr "Dagliga mätningar"
-
 msgid "Daily weigh-ins with the 7-day rolling average and the readings behind them."
 msgstr "Dagliga invägningar med 7-dagars medelvärde och mätningarna bakom dem."
 
@@ -327,19 +318,6 @@ msgstr "Importera en CSV-export från OMRON connect för att se kroppssammansät
 
 msgid "Import an OMRON connect CSV export to see weight here."
 msgstr "Importera en CSV-export från OMRON connect för att se vikten här."
-
-msgid "Latest %(metric)s %(value)s"
-msgstr "Senaste %(metric)s %(value)s"
-
-
-msgid "No body composition readings in %(period)s"
-msgstr "Inga kroppssammansättningsmätningar i %(period)s"
-
-msgid "Open body composition"
-msgstr "Öppna kroppssammansättningen"
-
-msgid "Open weight"
-msgstr "Öppna vikten"
 
 msgid "Report sections"
 msgstr "Rapportavsnitt"
@@ -453,8 +431,8 @@ msgstr "Dölj lösenordet"
 msgid "Highest"
 msgstr "Högsta"
 
-msgid "Highest, lowest and latest per metric"
-msgstr "Högsta, lägsta och senaste per mått"
+msgid "Highlighted cells mark %(period)s."
+msgstr "Markerade rutor anger %(period)s."
 
 msgid "How to export from OMRON connect"
 msgstr "Så exporterar du från OMRON connect"
@@ -543,23 +521,8 @@ msgstr "Senaste"
 msgid "Latest %(latest)s · AHA category:"
 msgstr "Senaste %(latest)s · AHA-kategori:"
 
-msgid "Latest %(pressure)s"
-msgstr "Senaste %(pressure)s"
-
-msgid "Latest %(weight)s"
-msgstr "Senaste %(weight)s"
-
 msgid "Latest %(weight)s on %(date)s"
 msgstr "Senaste %(weight)s den %(date)s"
-
-msgid "Latest blood pressure"
-msgstr "Senaste blodtrycket"
-
-msgid "Latest on %(date)s · 1 reading"
-msgstr "Senaste %(date)s · 1 mätning"
-
-msgid "Latest weight"
-msgstr "Senaste vikten"
 
 msgid "Less"
 msgstr "Mindre"
@@ -609,9 +572,6 @@ msgstr "Nästa"
 msgid "No %(metric)s readings in %(period)s."
 msgstr "Inga mätningar av %(metric)s i %(period)s."
 
-msgid "No blood pressure readings in %(period)s"
-msgstr "Inga blodtrycksmätningar i %(period)s"
-
 msgid "No blood pressure readings in %(period)s."
 msgstr "Inga blodtrycksmätningar i %(period)s."
 
@@ -632,9 +592,6 @@ msgstr "Inga mätningar än."
 
 msgid "No tokens yet. Create one below to read your data over the API."
 msgstr "Inga token än. Skapa en nedan för att läsa dina data via API:et."
-
-msgid "No weight readings in %(period)s"
-msgstr "Inga viktmätningar i %(period)s"
 
 msgid "No weight readings in %(period)s."
 msgstr "Inga viktmätningar i %(period)s."
@@ -683,14 +640,8 @@ msgstr ""
 "Öppna <em>Inställningar</em> och sedan <em>Dataexport</em>; vissa versioner kallar det "
 "<em>Exportera data</em> eller <em>CSV-export</em>."
 
-msgid "Open consistency"
-msgstr "Öppna kontinuiteten"
-
 msgid "Open the OMRON connect app and pair your blood pressure monitor or scale."
 msgstr "Öppna appen OMRON connect och parkoppla din blodtrycksmätare eller våg."
-
-msgid "Open the blood-pressure page"
-msgstr "Öppna blodtryckssidan"
 
 msgid "Optional. Leave empty for a token that does not expire on its own."
 msgstr "Valfritt. Lämna tomt för en token som inte går ut av sig själv."
@@ -957,13 +908,6 @@ msgstr "Systoliskt och diastoliskt"
 msgid "Systolic and diastolic blood pressure from %(period)s"
 msgstr "Systoliskt och diastoliskt blodtryck från %(period)s"
 
-msgid ""
-"Systolic and diastolic with dots coloured by AHA category and outlier rings, pulse on its own "
-"scale, and the readings behind them."
-msgstr ""
-"Systoliskt och diastoliskt med punkter färgade av AHA-kategori och ringar för avvikelser, "
-"pulsen på egen skala, och mätningarna bakom dem."
-
 msgid "Systolic, diastolic and pulse from your imported readings."
 msgstr "Systoliskt, diastoliskt och puls från dina importerade mätningar."
 
@@ -1080,8 +1024,8 @@ msgstr "Invägning"
 msgid "Weight"
 msgstr "Vikt"
 
-msgid "Weight change"
-msgstr "Viktförändring"
+msgid "Weight metric"
+msgstr "Viktmått"
 
 msgid "Your administrator creates accounts. There is no open registration."
 msgstr "Din administratör skapar konton. Det finns ingen öppen registrering."
@@ -1140,6 +1084,9 @@ msgstr "överskrivna"
 msgid "partial %(label)s, %(days)s of %(total)s days"
 msgstr "delvis %(label)s, %(days)s av %(total)s dagar"
 
+msgid "percentage points"
+msgstr "procentenheter"
+
 msgid "reading"
 msgstr "mätning"
 
@@ -1154,21 +1101,6 @@ msgstr "överhoppade"
 
 msgid "the first reading in the range"
 msgstr "den första mätningen i intervallet"
-
-msgid "the previous 30 days"
-msgstr "de föregående 30 dagarna"
-
-msgid "the previous 7 days"
-msgstr "de föregående 7 dagarna"
-
-msgid "the previous 90 days"
-msgstr "de föregående 90 dagarna"
-
-msgid "the previous period"
-msgstr "föregående period"
-
-msgid "the previous year"
-msgstr "föregående år"
 
 msgid "today"
 msgstr "idag"
@@ -1212,11 +1144,6 @@ msgid "%(count)s reading"
 msgid_plural "%(count)s readings"
 msgstr[0] "%(count)s mätning"
 msgstr[1] "%(count)s mätningar"
-
-msgid "%(count)s reading in %(period)s"
-msgid_plural "%(count)s readings in %(period)s"
-msgstr[0] "%(count)s mätning i %(period)s"
-msgstr[1] "%(count)s mätningar i %(period)s"
 
 msgid "%(date)s: %(count)s reading"
 msgid_plural "%(date)s: %(count)s readings"
@@ -1276,26 +1203,8 @@ msgstr[1] ""
 "Raderar de %(n)s mätningar som importen skapade från %(file)s och sedan själva importen. Andra"
 " importer och mätningarna de delar rörs inte."
 
-msgid ""
-"Latest on %(date)s · High %(high)s on %(high_date)s · Low %(low)s on %(low_date)s · %(n)s "
-"reading"
-msgid_plural ""
-"Latest on %(date)s · High %(high)s on %(high_date)s · Low %(low)s on %(low_date)s · %(n)s "
-"readings"
-msgstr[0] ""
-"Senaste %(date)s · Högst %(high)s den %(high_date)s · Lägst %(low)s den %(low_date)s · %(n)s "
-"mätning"
-msgstr[1] ""
-"Senaste %(date)s · Högst %(high)s den %(high_date)s · Lägst %(low)s den %(low_date)s · %(n)s "
-"mätningar"
-
 msgid "Purged %(file)s: %(count)s measurement deleted."
 msgid_plural "Purged %(file)s: %(count)s measurements deleted."
 msgstr[0] "Rensade %(file)s: %(count)s mätning raderad."
 msgstr[1] "Rensade %(file)s: %(count)s mätningar raderade."
-
-msgid "based on %(count)s reading"
-msgid_plural "based on %(count)s readings"
-msgstr[0] "baserat på %(count)s mätning"
-msgstr[1] "baserat på %(count)s mätningar"
 

@@ -1749,11 +1749,6 @@ a.pager-page:hover {
   margin-bottom: 0;
 }
 
-.report-back {
-  margin: 0 0 0.25rem;
-  font-size: 0.85rem;
-}
-
 .report-toolbar {
   align-items: flex-end;
   anchor-name: --dash-toolbar;
@@ -1800,7 +1795,8 @@ a.pager-page:hover {
 }
 
 .range-popover .btn {
-  height: auto;
+  height: 1.9rem;
+  padding-block: 0;
 }
 
 @supports (top: anchor(bottom)) {
@@ -1862,10 +1858,6 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
   font-size: 0.78rem;
 }
 
-.report-kpis {
-  margin-bottom: 1.25rem;
-}
-
 .delta {
   display: inline-block;
   margin-top: 0.1rem;
@@ -1903,8 +1895,43 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
   overflow-wrap: anywhere;
 }
 
+.report-grid-2x2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 760px) {
+  .report-grid-2x2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .report-notice {
   margin-bottom: 1.25rem;
+}
+
+.report-more {
+  margin: 0.35rem 0 0;
+}
+
+.report-change {
+  font-size: 1rem;
+}
+
+.import-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.3rem 0.75rem;
+  margin: 0.85rem 0 0;
+}
+
+.import-facts dt {
+  color: var(--muted);
+}
+
+.import-facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .chart-wrap {
@@ -2293,6 +2320,10 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
   background: transparent;
 }
 
+.heat-cell.is-dimmed {
+  opacity: 0.3;
+}
+
 .heat-legend {
   display: inline-flex;
   gap: 2px;
@@ -2372,6 +2403,28 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
 
 .record-detail {
   flex-basis: 100%;
+}
+
+.report-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0.15rem 0 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.report-fact > :first-child {
+  margin-right: auto;
+}
+
+.report-metric-row {
+  display: block;
+}
+
+.report-metric-row:first-child {
+  padding-top: 0;
 }
 
 .year-links {
@@ -2627,7 +2680,6 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
   .actions,
   .filters,
   .segmented,
-  .report-back,
   .pager,
   .danger-zone,
   .messages,

@@ -4,7 +4,6 @@
 {% block scripts %}
 <script src="{% asset 'records/print.js' %}" defer></script>
 <script src="{% asset 'records/scroll.js' %}" defer></script>
-<script src="{% asset 'records/chart-tips.js' %}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="page-head report-head">
@@ -34,69 +33,94 @@
 </div>
 {% else %}
 
-<div class="stat-grid report-kpis">
-  {% for card in kpis %}
-  <div class="stat">
-    <span class="stat-label">{{ card.label }}</span>
-    <span class="stat-value">{{ card.value }}</span>
-    {% if card.sub %}
-    <span class="stat-sub muted small">{{ card.sub }}</span>
-    {% endif %}
-    {% if card.delta %}
-    <span class="delta delta-{{ card.delta.tone }}">
-      <span aria-hidden="true">{{ card.delta.text }}</span>
-      <span class="visually-hidden">{{ card.delta.aria }}</span>
-    </span>
-    {% endif %}
-  </div>
-  {% endfor %}
-</div>
-
-<div class="report-grid">
-  {% for section in sections %}
+<div class="report-grid report-grid-2x2">
   <section class="card report-card">
     <div class="card-head">
-      <h2><a href="{{ section.url }}">{{ section.label }}</a></h2>
-      <span class="muted small">{{ section.summary }}{% if section.extra %} · <span class="{{ section.extra_class }}">{{ section.extra }}</span>{% endif %}</span>
+      <h2><a href="{{ urls.blood_pressure }}">{% translate "Blood pressure" %}</a></h2>
     </div>
-    <p class="small muted">{{ section.blurb }}</p>
-    {% if section.delta %}
-    <p>
-      <span class="delta delta-{{ section.delta.tone }}">
-        <span aria-hidden="true">{{ section.delta.text }}</span>
-        <span class="visually-hidden">{{ section.delta.aria }}</span>
+    {% if blood_pressure.latest %}
+    <p class="report-fact">
+      <span>{{ blood_pressure.latest }} · <span class="{{ blood_pressure.category.class }}">{{ blood_pressure.category.text }}</span></span>
+      {% if blood_pressure.change %}
+      <span class="muted report-change">{{ blood_pressure.change_label }}</span>
+      <span class="delta report-change delta-{{ blood_pressure.change.tone }}">
+        <span aria-hidden="true">{{ blood_pressure.change.text }}</span>
+        <span class="visually-hidden">{{ blood_pressure.change.aria }}</span>
       </span>
-    </p>
-    {% endif %}
-    <a class="btn btn-ghost btn-sm" href="{{ section.url }}">{{ section.cta }}</a>
-  </section>
-  {% endfor %}
-</div>
-
-
-<section class="card report-card">
-  <div class="card-head">
-    <h2>{% translate "Extremes" %}</h2>
-    <span class="muted small">{% translate "Highest, lowest and latest per metric" %}</span>
-  </div>
-  {% if extremes %}
-  <ul class="record-list">
-    {% for row in extremes %}
-    <li class="record-row">
-      <a class="record-name" href="{{ row.url }}">{{ row.label }}</a>{% if row.unit %}<span class="muted small">{{ row.unit|axis_unit }}</span>{% endif %}
-      <span class="record-value">{{ row.latest.value }}</span>
-      {% if row.count == 1 %}
-      <span class="record-detail muted small">{% blocktranslate trimmed with date=row.latest.date %}Latest on {{ date }} · 1 reading{% endblocktranslate %}</span>
-      {% else %}
-      <span class="record-detail muted small">{% blocktranslate trimmed with date=row.latest.date high=row.high.value high_date=row.high.date low=row.low.value low_date=row.low.date count n=row.count %}Latest on {{ date }} · High {{ high }} on {{ high_date }} · Low {{ low }} on {{ low_date }} · {{ n }} reading{% plural %}Latest on {{ date }} · High {{ high }} on {{ high_date }} · Low {{ low }} on {{ low_date }} · {{ n }} readings{% endblocktranslate %}</span>
       {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="muted">{% blocktranslate trimmed with period=period_label %}No readings in {{ period }}.{% endblocktranslate %}</p>
-  {% endif %}
-</section>
+    </p>
+    <p class="small muted">{{ blood_pressure.note }}</p>
+    {% else %}
+    <p class="muted">{{ blood_pressure.empty }}</p>
+    {% endif %}
+  </section>
+
+  <section class="card report-card">
+    <div class="card-head">
+      <h2><a href="{{ urls.weight }}">{% translate "Weight" %}</a></h2>
+    </div>
+    {% if weight.latest %}
+    <p class="report-fact">
+      <span>{{ weight.latest }}</span>
+      {% if weight.change %}
+      <span class="delta report-change delta-{{ weight.change.tone }}">
+        <span aria-hidden="true">{{ weight.change.text }}</span>
+        <span class="visually-hidden">{{ weight.change.aria }}</span>
+      </span>
+      {% endif %}
+    </p>
+    <p class="small muted">{{ weight.note }}</p>
+    {% else %}
+    <p class="muted">{{ weight.empty }}</p>
+    {% endif %}
+  </section>
+
+  <section class="card report-card">
+    <ul class="record-list">
+      {% for row in composition.rows %}
+      <li class="record-row report-metric-row">
+        <a class="record-name" href="{{ row.url }}">{{ row.label }}</a>
+        {% if row.latest %}
+        <p class="report-fact">
+          <span>{{ row.latest }}</span>
+          {% if row.change %}
+          <span class="delta report-change delta-{{ row.change.tone }}"><span aria-hidden="true">{{ row.change.text }}{% if row.change.direction != "flat" %} <abbr title="{% translate 'percentage points' %}">pp</abbr>{% endif %}</span><span class="visually-hidden">{{ row.change.aria }}</span></span>
+          {% endif %}
+        </p>
+        {% else %}
+        <span class="record-detail muted small">{{ row.empty }}</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="small muted">{{ composition.note }}</p>
+  </section>
+
+  <section class="card report-card">
+    <div class="card-head">
+      <h2><a href="{% url 'imports' %}">{% translate "Imports" %}</a></h2>
+      {% if imports %}
+      <span class="muted small">{% translate "Last import" %} {{ imports.imported|isodate:"day" }}</span>
+      {% endif %}
+    </div>
+    {% if imports %}
+    <dl class="import-facts">
+      <dt>{% translate "Created" %}</dt>
+      <dd>{{ imports.created }}</dd>
+      <dt>{% translate "Skipped" %}</dt>
+      <dd>{{ imports.skipped }}</dd>
+      <dt>{% translate "Conflicts" %}</dt>
+      <dd>{{ imports.conflicts }}</dd>
+      <dt>{% translate "Overwritten" %}</dt>
+      <dd>{{ imports.overwritten }}</dd>
+      <dt>{% translate "Covered" %}</dt>
+      <dd>{% if imports.first %}{{ imports.first|isodate:"day" }} – {{ imports.last|isodate:"day" }}{% else %}—{% endif %}</dd>
+    </dl>
+    {% else %}
+    <p class="muted">{% translate "No imports yet." %}</p>
+    {% endif %}
+  </section>
+</div>
 
 {% endif %}
 {% endif %}
