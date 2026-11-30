@@ -191,11 +191,17 @@ recorded for the file counts, so a `--replay` of it in the same wrong zone close
 Anything else answers "already imported": a run that stored or touched even one row means those
 rows now sit at the instants the old zone gave them, and parsing the file again would store the
 rest a second time. A file that holds one permanently bad row is therefore imported once, bad
-row and all, and answers "already imported" from then on. To recover a file that was half
-imported after a zone correction, purge that run first — `purge_import`, or the **Purge** button
-on the imports page — and import the file again. A zone that was wrong without rejecting anything
-needs the same: those readings are stored at the wrong instant, and the file answers "already
-imported" like any other.
+row and all, and answers "already imported" from then on.
+
+Recovering a file that was half imported after a zone correction takes two steps. Purge the run
+that created the rows — `purge_import`, or the **Purge** button on the imports page — and then
+import the file again with replay: `--replay` on the command line, or the **Replay** checkbox on
+the preview. The plain import after the purge still answers "already imported", because the
+ledger remembers every attempt at that file, including a replay that skipped its rows and stored
+nothing, and a single entry that did more than reject is enough to keep the file closed. Replay
+is what steps around the ledger and stores the readings at the corrected instants. A zone that
+was wrong without rejecting anything needs the same two steps: those readings are stored at the
+wrong instant, and the file answers "already imported" like any other.
 
 Two situations want a known file anyway: a purge may have removed readings that a later
 window also contains, and a newer version of this tool may understand columns that older

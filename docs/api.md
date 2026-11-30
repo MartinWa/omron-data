@@ -78,8 +78,9 @@ there is nothing more to say, a list of offending parameter names when there is:
 
 `500` is what an unexpected failure returns, with the traceback in the server log and not
 in the body. `403` is defined for a permission check. `GET /api/v1/readyz` returns `503`
-when the database is unavailable for writes or migration history is incomplete or
-inconsistent. The server logs the specific reason.
+when the database is unavailable for writes, its migration history is incomplete or
+inconsistent, or it records migrations this image does not have. The server logs the specific
+reason.
 
 Every response, including every refusal, sets `Cache-Control: no-store`.
 

@@ -396,6 +396,9 @@ def test_operational_tools_use_the_standard_library_only():
     assert 'positive_int("OMRON_THREADS"' in serve
     assert "threads=" in serve
     assert "verify_proxy_configuration()" in serve
+    assert 'verify_database_is_not_newer()\n    call_command("migrate"' in serve, (
+        "the downgrade guard runs before migrate"
+    )
     for gate in (
         "settings.DEBUG",
         "check_trusted_proxy",
@@ -891,5 +894,6 @@ def test_the_latest_reconciliation_pins_its_actions_and_cannot_race_a_release():
     assert "persist-credentials: false" in text
     assert "group: release-image" in text
     assert "cancel-in-progress: false" in text
+    assert "queue: max" in text, "one pending slot would let a reconcile cancel a release"
     assert "workflow_dispatch:" in text
     assert "schedule:" not in text, "a timer in the shared group could cancel a release run"

@@ -176,6 +176,39 @@ def test_purging_a_partial_run_and_importing_again_recovers_the_whole_file(owner
 
 
 @override_settings(OMRON_TIME_ZONE="Europe/Stockholm")
+def test_purging_the_creating_run_leaves_the_file_closed_until_it_is_replayed(owner, tmp_path):
+    path = write(
+        tmp_path / "export.csv",
+        report("10 juni 2024,08:00,130,85,70,,", "29 mars 2026,02:30,131,86,71,,"),
+    )
+    first = import_report(owner, path)
+    assert (first["created"], first["invalid"]) == (3, 1)
+    replayed = import_report(owner, path, replay=True)
+    assert (replayed["created"], replayed["panels"], replayed["skipped"]) == (0, 0, 3)
+
+    call_command(
+        "purge_import", "--id", str(first["run"].pk), "--owner", "alice", stdout=StringIO()
+    )
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+    with override_settings(OMRON_TIME_ZONE="UTC"):
+        refused = import_report(owner, path)
+
+    assert refused["already_imported"] == replayed["run"].imported_at
+    assert refused["run"] is None
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+    with override_settings(OMRON_TIME_ZONE="UTC"):
+        recovered = import_report(owner, path, replay=True)
+
+    assert recovered["already_imported"] is None
+    assert (recovered["created"], recovered["invalid"], recovered["panels"]) == (6, 0, 2)
+    assert Measurement.objects.filter(owner=owner).count() == 8
+    assert Measurement.objects.filter(owner=owner, metric="systolic_bp").count() == 2
+    assert Measurement.objects.filter(owner=owner, metric="blood_pressure").count() == 2
+
+
+@override_settings(OMRON_TIME_ZONE="Europe/Stockholm")
 def test_a_replay_in_the_wrong_zone_cannot_reopen_a_half_imported_file(owner, tmp_path):
     path = write(
         tmp_path / "export.csv",

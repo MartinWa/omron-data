@@ -1,8 +1,11 @@
 import http.client
 import importlib
+import sqlite3
 import threading
+from contextlib import closing
 
 import pytest
+from django.db import connection
 from django.test import RequestFactory, override_settings
 from waitress.server import create_server
 
@@ -17,6 +20,7 @@ from tools.serve import (
     listen_address,
     proxy_options,
     verify_data_directory,
+    verify_database_is_not_newer,
     verify_proxy_configuration,
 )
 
@@ -235,3 +239,47 @@ def test_debug_mode_is_never_a_trusted_proxy_problem(settings):
 
     assert check_trusted_proxy(settings) == []
     assert trusted_proxy_missing(settings) is False
+
+
+@pytest.fixture
+def database_file(transactional_db, tmp_path):
+    path = tmp_path / "current.sqlite3"
+    connection.ensure_connection()
+    with closing(sqlite3.connect(path)) as destination:
+        connection.connection.backup(destination)
+    return path
+
+
+@pytest.fixture
+def newer_database_file(database_file):
+    with sqlite3.connect(database_file) as raw:
+        raw.execute(
+            "INSERT INTO django_migrations (app, name, applied) "
+            "VALUES ('records', '9999_later', '2026-01-01 00:00:00')"
+        )
+    return database_file
+
+
+def point_the_server_at(settings, monkeypatch, path):
+    database = connection.copy()
+    database.settings_dict["NAME"] = str(path)
+    monkeypatch.setattr("tools.serve.connection", database)
+    monkeypatch.setitem(settings.DATABASES["default"], "NAME", str(path))
+
+
+def test_the_server_refuses_to_start_from_a_database_a_newer_release_migrated(
+    settings, monkeypatch, newer_database_file
+):
+    point_the_server_at(settings, monkeypatch, newer_database_file)
+
+    with pytest.raises(SystemExit) as exit_info:
+        verify_database_is_not_newer()
+
+    assert "records.9999_later" in str(exit_info.value)
+    assert "run a newer image" in str(exit_info.value)
+
+
+def test_the_server_starts_from_a_database_of_its_own_version(settings, monkeypatch, database_file):
+    point_the_server_at(settings, monkeypatch, database_file)
+
+    verify_database_is_not_newer()

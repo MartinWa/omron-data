@@ -10,6 +10,7 @@ permissions:
 concurrency:
   group: release-image
   cancel-in-progress: false
+  queue: max
 
 env:
   IMAGE: ghcr.io/martinwa/omron-data

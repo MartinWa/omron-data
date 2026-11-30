@@ -8,6 +8,7 @@ from django.db import connection
 
 from records.db import (
     WRITE_PROOF_SECONDS,
+    DatabaseDowngrade,
     apply_pragmas,
     forget_write_proof,
     probe_database,
@@ -144,3 +145,31 @@ def test_a_contended_write_check_is_not_remembered_as_a_proof(file_database, mon
     probe_database(file_database)
 
     assert len(checks) == 2, "a check that never got the lock proved nothing to remember"
+
+
+@pytest.fixture
+def newer_database(file_database):
+    with sqlite3.connect(file_database.settings_dict["NAME"]) as raw:
+        raw.execute(
+            "INSERT INTO django_migrations (app, name, applied) "
+            "VALUES ('records', '9999_later', '2026-01-01 00:00:00')"
+        )
+    return file_database
+
+
+def test_a_database_a_newer_release_migrated_is_a_downgrade(newer_database):
+    with pytest.raises(DatabaseDowngrade, match="records.9999_later"):
+        probe_database(newer_database)
+
+
+def test_an_ordinary_database_is_not_a_downgrade(file_database):
+    assert probe_database(file_database) == []
+
+
+def test_an_image_ahead_of_the_database_is_not_a_downgrade(transactional_db, tmp_path):
+    path = tmp_path / "empty.sqlite3"
+    path.touch()
+    database = connection.copy()
+    database.settings_dict["NAME"] = str(path)
+
+    assert probe_database(database)

@@ -45,7 +45,9 @@ It only exists once that file is on `main`.
 is no promotion step for a tag to run from an older commit. The one way left to move `latest`
 is a tag pushed by hand from a commit that predates this arrangement: that commit's own copy
 of the release workflow writes `latest` inside its run, and the reconciliation repairs it once
-that run has finished, which leaves the window of that one run.
+that run has finished, which leaves the window of that one run. That window costs no data: an
+image refuses to start against a database that records migrations it does not carry, and says
+to run a newer image, so an older image never serves old code over a newer schema.
 `latest` on the image follows the highest version in the registry, while the *Latest* badge
 on the Releases page follows the highest published release, so a run that promoted an image
 and died before writing its Release leaves the tag one version ahead of the badge; the tag is

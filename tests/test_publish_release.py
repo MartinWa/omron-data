@@ -263,6 +263,8 @@ def test_the_reconciliation_and_the_release_share_one_concurrency_group():
     assert release == reconcile, "a reconciliation must not interleave with a release run"
     assert "cancel-in-progress: false" in workflow()
     assert "cancel-in-progress: false" in promote_workflow()
+    assert "queue: max" in workflow(), "one pending slot would let a reconcile cancel a release"
+    assert "queue: max" in promote_workflow()
 
 
 RECONCILE_STEP = """        id: reconcile

@@ -342,6 +342,30 @@ def test_readyz_rejects_an_applied_migration_with_a_missing_dependency(
     assert f"records.{name}" not in response.content.decode()
 
 
+def test_readyz_rejects_a_database_a_newer_release_migrated(
+    point_readyz_at, migrated_database_file, caplog
+):
+    with closing(sqlite3.connect(migrated_database_file)) as snapshot, snapshot:
+        snapshot.execute(
+            "INSERT INTO django_migrations (app, name, applied) VALUES (?, ?, ?)",
+            ("records", "9999_later", "2026-01-01 00:00:00"),
+        )
+    point_readyz_at(migrated_database_file)
+
+    with caplog.at_level(logging.ERROR, logger="django"):
+        response = Client().get("/api/v1/readyz")
+
+    assert response.status_code == 503
+    body = response.json()
+    assert body["error"]["code"] == "service_unavailable"
+    assert body["error"]["message"] == "Service temporarily unavailable"
+    assert ENVELOPE.issubset(body)
+    assert "DatabaseDowngrade" in caplog.text
+    assert "records.9999_later" in caplog.text
+    assert "run a newer image" in caplog.text
+    assert "records.9999_later" not in response.content.decode()
+
+
 def test_readyz_logs_the_real_cause_when_the_migration_read_fails(
     point_readyz_at, migrated_database_file, monkeypatch, caplog
 ):

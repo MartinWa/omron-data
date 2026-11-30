@@ -75,6 +75,19 @@ def _is_lock_contention(error) -> bool:
     return code & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
+class DatabaseDowngrade(Exception):
+    pass
+
+
+def _unknown_applied_migrations(executor) -> list[str]:
+    known = set(executor.loader.disk_migrations)
+    return sorted(
+        f"{app_label}.{name}"
+        for app_label, name in executor.loader.applied_migrations
+        if (app_label, name) not in known
+    )
+
+
 def _check_sqlite_write_access(probe) -> bool:
     with probe.cursor() as cursor:
         try:
@@ -118,6 +131,12 @@ def probe_database(database) -> list[str]:
         with probe.cursor() as cursor:
             cursor.execute("SELECT 1")
         executor = MigrationExecutor(probe)
+        unknown = _unknown_applied_migrations(executor)
+        if unknown:
+            raise DatabaseDowngrade(
+                "the database records migration(s) this image does not have "
+                f"({', '.join(unknown[:5])}); run a newer image"
+            )
         executor.loader.check_consistent_history(probe)
         pending = executor.migration_plan(executor.loader.graph.leaf_nodes())
         if probe.alias == _PROBE_ALIAS and not pending:
