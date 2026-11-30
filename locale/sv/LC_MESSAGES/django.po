@@ -43,6 +43,9 @@ msgstr "%(metric)s 7-dagarsmedel"
 msgid "%(metric)s from %(period)s"
 msgstr "%(metric)s från %(period)s"
 
+msgid "%(metric)s is worked out from the weight and height in your import."
+msgstr "%(metric)s räknas ut från vikten och längden i din import."
+
 msgid "%(metric)s only, so a percentage never shares an axis with a kilogram."
 msgstr "%(metric)s enbart, så en procentandel delar aldrig axel med ett kilogram."
 
@@ -294,9 +297,6 @@ msgstr "Skapade %(name)s. Kopiera hemligheten nu; den visas bara en gång."
 
 msgid "Custom"
 msgstr "Anpassat"
-
-msgid "Daily readings"
-msgstr "Dagliga mätningar"
 
 msgid "Daily weigh-ins with the 7-day rolling average and the readings behind them."
 msgstr "Dagliga invägningar med 7-dagars medelvärde och mätningarna bakom dem."
@@ -1023,6 +1023,9 @@ msgstr "Invägning"
 
 msgid "Weight"
 msgstr "Vikt"
+
+msgid "Weight metric"
+msgstr "Viktmått"
 
 msgid "Your administrator creates accounts. There is no open registration."
 msgstr "Din administratör skapar konton. Det finns ingen öppen registrering."

@@ -122,10 +122,6 @@
   </section>
 </div>
 
-<p class="report-more small muted">
-  {% for link in extra_links %}<a href="{{ link.url }}">{{ link.label }}</a>{% if not forloop.last %} <span aria-hidden="true">·</span> {% endif %}{% endfor %}
-</p>
-
 {% endif %}
 {% endif %}
 {% endblock %}

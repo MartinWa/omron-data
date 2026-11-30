@@ -7,6 +7,7 @@
 <script src="{% asset 'records/chart-tips.js' %}" defer></script>
 {% endblock %}
 {% block content %}
+{% translate "no unit" as no_unit %}
 <div class="page-head report-head">
   <h1>{% translate "Weight" %}</h1>
   {% if has_data %}
@@ -36,9 +37,49 @@
 
 <section class="card report-card">
   <div class="card-head">
-    <h2>{% translate "Weight" %}</h2>
-    <span class="muted small">{% translate "Daily readings" %}</span>
+    <h2>{% if single %}{{ single.label }}{% else %}{% translate "Weight" %}{% endif %}</h2>
+    <span class="segmented segmented-sm" role="group" aria-label="{% translate 'Weight metric' %}">
+      {% for option in metric_options %}
+      <a class="segmented-item{% if option.current %} is-current{% endif %}" href="{% querystring metric=option.key %}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
+      {% endfor %}
+    </span>
   </div>
+  {% if single %}
+  {% if single.has_points %}
+  <div class="chart-wrap">
+    {% include "partials/report_chart.html" with chart=single.chart %}
+  </div>
+  {% if single.legend %}
+  <ul class="chart-legend">
+    {% for line in single.legend %}
+    <li><span class="legend-swatch {{ line.class }}"></span>{{ line.label }}{% if line.unit %} ({{ line.unit }}){% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="chart-note">{{ single.note }}</p>
+  <details class="data-table" data-print-open>
+    <summary>{% translate "Show the numbers" %}</summary>
+    {% if single.rows_total > single.rows|length %}
+    <p class="small muted">{% blocktranslate trimmed with shown=single.rows|length total=single.rows_total %}Showing the {{ shown }} most recent of {{ total }} readings.{% endblocktranslate %} <a href="{{ single.rows_url }}">{% blocktranslate trimmed with metric=single.label|lower %}All {{ metric }} readings{% endblocktranslate %}</a></p>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="visually-hidden">{% blocktranslate trimmed with metric=single.label period=period_label %}{{ metric }} per reading for {{ period }}{% endblocktranslate %}</caption>
+        <thead>
+          <tr><th scope="col">{% translate "Reading" %}</th><th scope="col" class="num">{% blocktranslate trimmed with metric=single.label unit=single.unit|axis_unit|default:no_unit %}{{ metric }} ({{ unit }}){% endblocktranslate %}</th><th scope="col">{% translate "Note" %}</th></tr>
+        </thead>
+        <tbody>
+          {% for row in single.rows %}
+          <tr><td>{{ row.date }}</td><td class="num">{{ row.value }}</td><td class="muted">{{ row.note|default:"—" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% else %}
+  <p class="muted">{% blocktranslate trimmed with metric=single.label|lower period=period_label %}No {{ metric }} readings in {{ period }}.{% endblocktranslate %}</p>
+  {% endif %}
+  {% else %}
   {% if weight.has_points %}
   <div class="chart-wrap">
     {% include "partials/report_chart.html" with chart=weight.chart %}
@@ -72,6 +113,7 @@
   </details>
   {% else %}
   <p class="muted">{% blocktranslate trimmed with period=period_label %}No weight readings in {{ period }}.{% endblocktranslate %}</p>
+  {% endif %}
   {% endif %}
 </section>
 

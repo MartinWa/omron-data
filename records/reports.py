@@ -508,9 +508,13 @@ COMPOSITION_METRICS = (
     "visceral_fat",
     "resting_metabolism",
     "impedance",
+    "body_water_pct",
+    "fat_mass",
+    "body_temperature",
 )
 COMBINED_COMPOSITION = ("body_fat_pct", "skeletal_muscle_pct")
-OVERVIEW_CARD_METRICS = (PANEL, "body_weight", "systolic_bp", "diastolic_bp", *COMBINED_COMPOSITION)
+WEIGHT_METRICS = ("body_weight", "bmi")
+BOOKKEEPING_METRICS = ("average_weight_reported", "average_fat_mass")
 DEFAULT_COMPOSITION = COMPOSITION_METRICS[0]
 HEATMAP_WEEKS = 53
 HEATMAP_DAYS = HEATMAP_WEEKS * 7
@@ -563,6 +567,9 @@ COMPOSITION_SWITCHER = (
     ("visceral_fat", METRIC_LABELS["visceral_fat"]),
     ("resting_metabolism", METRIC_LABELS["resting_metabolism"]),
     ("impedance", METRIC_LABELS["impedance"]),
+    ("body_water_pct", METRIC_LABELS["body_water_pct"]),
+    ("fat_mass", METRIC_LABELS["fat_mass"]),
+    ("body_temperature", METRIC_LABELS["body_temperature"]),
 )
 
 
@@ -1387,6 +1394,14 @@ def _combined_composition_card(series, metric, resolved):
 def _composition_card(series, metric, resolved):
     if metric in COMBINED_COMPOSITION:
         return _combined_composition_card(series, metric, resolved)
+    card = _single_metric_card(series, metric, resolved)
+    card["note"] = gettext(
+        "%(metric)s only, so a percentage never shares an axis with a kilogram."
+    ) % {"metric": card["label"]}
+    return card
+
+
+def _single_metric_card(series, metric, resolved):
     start = resolved["start"]
     end = resolved["end"]
     label = str(METRIC_LABELS.get(metric, metric))
@@ -1444,8 +1459,6 @@ def _composition_card(series, metric, resolved):
             {"label": line["label"], "class": line["class"], "unit": unit}
             for line in chart["lines"]
         ],
-        "note": gettext("%(metric)s only, so a percentage never shares an axis with a kilogram.")
-        % {"metric": label},
         "links": [],
         "rows": rows_all[-CARD_ROW_LIMIT:],
         "rows_total": len(rows_all),
@@ -1867,21 +1880,6 @@ def _composition_summary(series, resolved):
     return {"rows": rows, "note": _window_note(start, end, len(moments))}
 
 
-def _extra_links(resolved):
-    query = _range_query(resolved["key"], resolved["start"], resolved["end"])
-    links = []
-    for code in METRICS:
-        if code in OVERVIEW_CARD_METRICS:
-            continue
-        if code in COMPOSITION_METRICS:
-            url = filtered_url(reverse("report_composition"), {**query, "metric": code})
-        else:
-            url = filtered_url(reverse("report_metric", kwargs={"metric": code}), query)
-        links.append({"label": str(METRIC_LABELS[code]), "url": url})
-    links.append({"label": gettext("All readings"), "url": reverse("readings")})
-    return links
-
-
 def build_reports(owner, params, today):
     context, _, resolved, series = _report_scaffold(owner, params, today, "overview")
     if resolved is None:
@@ -1896,7 +1894,6 @@ def build_reports(owner, params, today):
             "weight": _weight_summary(series, resolved),
             "composition": _composition_summary(series, resolved),
             "imports": _imports_card(owner),
-            "extra_links": _extra_links(resolved),
         }
     )
     return context
@@ -1906,12 +1903,22 @@ def build_report_weight(owner, params, today):
     context, _, resolved, series = _report_scaffold(owner, params, today, "weight")
     if resolved is None:
         return context
+    metric = _param(params, "metric", WEIGHT_METRICS, "body_weight")
     context.update(
         {
             "lede": reports_lede(context, last_reading=True),
-            "weight": _weight_card(series, resolved),
+            "metric": metric,
+            "metric_options": _options(WEIGHT_METRICS, METRIC_LABELS, metric),
         }
     )
+    if metric == "bmi":
+        card = _single_metric_card(series, metric, resolved)
+        card["note"] = gettext(
+            "%(metric)s is worked out from the weight and height in your import."
+        ) % {"metric": card["label"]}
+        context["single"] = card
+        return context
+    context["weight"] = _weight_card(series, resolved)
     return context
 
 

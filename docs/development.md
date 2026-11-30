@@ -351,7 +351,10 @@ page computes a coordinate, and no template does arithmetic.
   combined link.
   `_composition_card` draws the two percentage metrics in `COMBINED_COMPOSITION` (body fat
   and skeletal muscle) together on one shared percent axis when the selected metric is one
-  of them — a `series-1` and a `series-4` line, so colour, dash pattern and dot shape all
+  of them, and otherwise delegates to `_single_metric_card(series, metric, resolved)`, which
+  returns the chart, legend, rows, counts and links without deciding the note — the composition
+  page attaches its own percentage note, the weight page attaches the BMI one — so the same
+  single-metric card serves the weight page's *BMI* pill — a `series-1` and a `series-4` line, so colour, dash pattern and dot shape all
   differ, each followed by its `_rolling_average()` line (`series-1 avg` / `series-4 avg`,
   dashed thinner, named in the legend) — and a single line for any other metric plus its own
   `series-2 avg` 7-day-average line
@@ -386,8 +389,12 @@ page computes a coordinate, and no template does arithmetic.
   scrollbar and `scroll-snap-type: x proximity` on `.report-toolbar-range`) and *Print* stays
   right-aligned and unshrunk, so the page never overflows horizontally; the
   composition switcher (`COMPOSITION_SWITCHER`: one *Body fat & muscle* pill for the
-  `COMBINED_COMPOSITION` pair, marked current for either of its two `?metric=` values, plus
-  the three single-metric pills), the
+  `COMBINED_COMPOSITION` pair, marked current for either of its two `?metric=` values, plus the
+  six single-metric pills — *Visceral fat*, *Resting metabolism*, *Impedance*, *Body water*,
+  *Fat mass*, *Body temperature* — all of them members of `COMPOSITION_METRICS`, the tuple that
+  validates `?metric=` and feeds the cookie; the weight page's own `WEIGHT_METRICS`
+  (`body_weight`, `bmi`) switches between the weight card and a single-metric BMI card the same
+  way), the
   `report_nav` sub-navigation (whose links keep `range` — and, for a custom range, `from`/`to` —
   via `filtered_url` and `_range_query`; only the *Body composition* item carries `metric`, because
   a metric on the weight address is what the redirect below answers, and only when the page's own
@@ -402,8 +409,9 @@ page computes a coordinate, and no template does arithmetic.
   `.segmented` row that overflows on its `.segmented-item.is-current`, so a metric picked from
   the right-hand end of the row is still visible after the page reloads — and
   `build_reports(owner, params, today)` (overview: four cards of numbers — blood
-  pressure, weight, body composition, imports — and the closing links),
-  `build_report_weight(...)` (the weight card),
+  pressure, weight, body composition, imports),
+  `build_report_weight(...)` (the weight card, or the BMI card when `?metric=bmi`, plus its
+  `WEIGHT_METRICS` pills),
   `build_report_composition(...)` (the composition card and its metric pills),
   `build_report_consistency(...)` (heatmap + weekly + weekday cards) and
   `build_metric_report(owner, metric, params, today)` (drill-down; `metric == PANEL` is
@@ -448,12 +456,12 @@ page computes a coordinate, and no template does arithmetic.
   row's name sits on its own line above a `report-fact` line, the same value-left/change-right
   pair the weight card uses, so all three changes end on the same right edge. No space is
   reserved for a heading: `.report-metric-row:first-child` drops `.record-row`'s top padding, so
-  the card starts on its first name, level with the `h2` titles beside it. `_extra_links(resolved)`
-  is the closing line, built from the `METRICS` registry rather than a hand-written list so a new
-  metric cannot be orphaned: every stored metric is linked, the ones whose pages are already card
-  heads (`OVERVIEW_CARD_METRICS`) are skipped, `COMPOSITION_METRICS` go to `report_composition`
-  with their own `metric`, the rest to the generic drill-down, each with the selected range, and
-  *All readings* stays last. The strip's own helpers went with it:
+  the card starts on its first name, level with the `h2` titles beside it. The overview has no
+  closing line of links and no `_extra_links`: every metric is reached from the pills on the page
+  of the session it came from — `WEIGHT_METRICS` on the weight page, `COMPOSITION_METRICS` on the
+  composition page, *Pulse* as the blood-pressure page's second panel — and `BOOKKEEPING_METRICS`
+  (`average_weight_reported`, `average_fat_mass`) deliberately have no page, being OMRON export
+  bookkeeping that only the API and `/readings/` show. The strip's own helpers went with it:
   `_kpi_cards`, `_section_cards`, `_extremes_card`, `_latest_window_pair`,
   `_latest_composition`, `_latest_pair`, `_latest_weight`, `_window` and the `RANGE_VERSUS`
   wording have no caller left (`_extreme`, `delta`, `_mean` and `_rolling_average` stay for
@@ -496,7 +504,9 @@ after it, the heatmap's hidden summary, the rolling average starting at the firs
 single-point line
 rendering its lone dot, every SVG carrying a
 role and a label, that no markup carries a literal colour, a `#hex` or a raw float, that the
-drill-down is a 404 for an unknown metric, and that the page stays under forty queries.
+drill-down is a 404 for an unknown metric, that every metric in `METRICS` is reachable as a pill
+on its family's page (or as a blood-pressure panel) except `BOOKKEEPING_METRICS`, and that the
+page stays under forty queries.
 `tests/test_shell.py` checks the category-dot contrast (≥ 3:1 on the card surface) and the
 chart-series contrast (≥ 3:1 on the card surface) in the light, both dark and the print
 palettes, alongside the base template and navigation.
