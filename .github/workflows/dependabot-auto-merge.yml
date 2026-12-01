@@ -18,9 +18,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
     steps:
+      - name: Require a merge token
+        env:
+          MERGE_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+        run: |
+          if [[ -z "$MERGE_TOKEN" ]]; then
+            echo "::error::AUTOMERGE_TOKEN is not set. Add a fine-grained token limited to this repository with contents: write and pull requests: write as a Dependabot secret; Actions secrets are not visible to Dependabot-triggered runs."
+            exit 1
+          fi
       - name: Check Dependabot commit signatures
         id: eligibility
         env:
@@ -49,7 +57,7 @@ jobs:
       - name: Enable auto-merge for patch updates
         if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: gh pr merge --auto --squash --match-head-commit "$PR_HEAD_SHA" "$PR_URL"
+        run: gh pr merge --auto --squash --match-head-commit "$PR_HEAD_SHA" "$PR_URL" || { echo "::error::merging with AUTOMERGE_TOKEN failed; check that it is unexpired and can write contents and pull requests on this repository."; exit 1; }

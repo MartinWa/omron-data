@@ -136,6 +136,13 @@ pwsh tools/tag_release.ps1 -Push
 
 It is a host-side maintainer script and is not copied into the image.
 
+That tested-commit requirement is why `.github/workflows/dependabot-auto-merge.yml` merges with
+the `AUTOMERGE_TOKEN` Dependabot secret: a fine-grained token limited to this repository with
+`contents: write` and `pull requests: write`. A merge made with `GITHUB_TOKEN` starts no push
+workflow, so its commit reaches `main` with no CI push run and then cannot carry a release.
+Actions secrets are not visible to workflows that Dependabot triggers, so the token belongs
+under Dependabot secrets, and without it that job fails before merging.
+
 ## Container development
 
 `compose.development.yaml` is a standalone development stack. It builds the `development`
