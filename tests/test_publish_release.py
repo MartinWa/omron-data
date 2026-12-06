@@ -290,6 +290,14 @@ def test_the_reconciliation_runs_from_the_default_branch_after_every_release():
     assert "event_name != 'workflow_run'" in text, "a manual run must not be skipped as a fork"
     assert "group: release-image" in text
     assert "packages: write" in text
+    assert (
+        """    permissions:
+      contents: read
+      packages: write
+    steps:
+"""
+        in text
+    ), "the registry write belongs to the reconcile job, not to the whole workflow"
     assert "head_repository.full_name == github.repository" in text
 
 
