@@ -451,8 +451,10 @@ def test_the_preview_of_a_file_holding_an_impossible_value_reports_it_invalid(cl
     assert response.context["summary"]["counts"]["created"] == 0
     assert response.context["summary"]["unstorable_total"] == 1
     assert response.context["summary"]["invalid_total"] == 0
-    assert "Weight 12345678.9 cannot be stored, so it is not imported." in content
-    assert "The file holds a value that cannot be stored" in content
+    assert (
+        "Weight 12345678.9 is outside the range this app stores, so it is not imported." in content
+    )
+    assert "The file holds a value outside the range this app stores" in content
     assert "OMRON_TIME_ZONE" not in content
     assert "do not exist in" not in content
 
@@ -470,9 +472,9 @@ def test_the_preview_prints_a_rejected_value_as_bounded_text(client, alice):
 
     response = client.get(reverse("import_preview"))
     content = response.content.decode()
-    rejected = content.split("The file holds a value that cannot be stored", 1)[1].split(
-        "</details>"
-    )
+    rejected = content.split("The file holds a value outside the range this app stores", 1)[
+        1
+    ].split("</details>")
 
     assert response.status_code == 200
     assert response.context["summary"]["unstorable_total"] == 2
@@ -482,6 +484,28 @@ def test_the_preview_prints_a_rejected_value_as_bounded_text(client, alice):
     assert re.search(r"\d{40,}", content) is None
     assert "82.4" in content
     assert "27.3" in content
+
+
+@pytest.mark.django_db
+def test_the_preview_reports_a_diastolic_that_is_not_below_its_systolic(client, alice):
+    client.force_login(alice)
+    upload(
+        client,
+        "Datum,Tid,Systoliskt tryck (mmHg),Diastoliskt tryck (mmHg)\r\n"
+        "02 september 2024,08:00,120,150\r\n",
+    )
+
+    response = client.get(reverse("import_preview"))
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["summary"]["counts"]["invalid"] == 2
+    assert response.context["summary"]["mismatch_total"] == 2
+    assert response.context["summary"]["unstorable_total"] == 0
+    assert "The file holds a diastolic that is not below its systolic" in content
+    assert "do not form a blood pressure reading, so they are not imported." in content
+    assert "outside the range" not in content
+    assert "OMRON_TIME_ZONE" not in content
 
 
 @pytest.mark.django_db
@@ -497,7 +521,7 @@ def test_the_preview_of_a_file_holding_an_impossible_moment_still_blames_the_zon
     assert response.context["summary"]["unstorable_total"] == 0
     assert f"do not exist in {settings.OMRON_TIME_ZONE}" in content
     assert "OMRON_TIME_ZONE" in content
-    assert "cannot be stored" not in content
+    assert "outside the range" not in content
 
 
 @pytest.mark.django_db
@@ -513,8 +537,8 @@ def test_the_value_sentence_follows_the_readers_language_and_its_plural_form(cli
     client.cookies[settings.LANGUAGE_COOKIE_NAME] = "sv"
     content = client.get(reverse("import_preview")).content.decode()
 
-    assert "kan inte lagras, så de importeras inte." in content
-    assert "cannot be stored" not in content
+    assert "ligger utanför intervallet appen lagrar, så de importeras inte." in content
+    assert "outside the range" not in content
 
 
 @pytest.mark.django_db

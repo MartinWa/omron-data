@@ -34,6 +34,9 @@ msgstr "%(lede)s · senaste import %(date)s"
 msgid "%(lede)s · last reading %(when)s"
 msgstr "%(lede)s · senaste mätning %(when)s"
 
+msgid "%(label)s %(hours)s: %(pressure)s · %(category)s · %(readings)s"
+msgstr "%(label)s %(hours)s: %(pressure)s · %(category)s · %(readings)s"
+
 msgid "%(metric)s (%(unit)s)"
 msgstr "%(metric)s (%(unit)s)"
 
@@ -148,6 +151,12 @@ msgstr "apr"
 
 msgid "Aug"
 msgstr "aug"
+
+msgid "Average %(average)s of %(readings)s readings ·"
+msgstr "Medel %(average)s av %(readings)s mätningar ·"
+
+msgid "Average %(average)s of %(readings)s readings · AHA category:"
+msgstr "Medel %(average)s av %(readings)s mätningar · AHA-kategori:"
 
 msgid "Average fat mass"
 msgstr "Genomsnittlig fettmassa"
@@ -363,18 +372,27 @@ msgstr "Dra en CSV-export hit eller välj en fil nedan."
 
 msgid ""
 "Each dot is coloured by the AHA/ACC 2017 category of its reading, systolic 120–129 elevated, "
-"130–139 stage 1, 140 and above stage 2, with the diastolic equivalents 80/90 mmHg. A home "
-"7-day average of 135/85 mmHg or higher corresponds to an office reading of 140/90 mmHg."
+"130–139 stage 1, 140 and above stage 2, with the diastolic equivalents 80/90 mmHg, and low "
+"when the systolic is below 90 or the diastolic below 60. A 7-day average of 130/80 mmHg or "
+"higher is stage 1 hypertension. This page colours a home reading by those office thresholds, "
+"while the guideline's own correspondence pairs a home 135/85 with an office 140/90. Dashed "
+"lines mark the 130 and 80 mmHg thresholds where the axis reaches them."
 msgstr ""
 "Varje punkt färgas av mätningens AHA/ACC 2017-kategori: systoliskt 120–129 förhöjt, 130–139 "
-"steg 1, 140 och högre steg 2, med motsvarande diastoliska värden 80/90 mmHg. Ett 7-dagarsmedel"
-" hemma på 135/85 mmHg eller mer motsvarar 140/90 mmHg på mottagningen."
+"steg 1, 140 och högre steg 2, med motsvarande diastoliska värden 80/90 mmHg, och lågt när det "
+"systoliska är under 90 eller det diastoliska under 60. Ett 7-dagarsmedel på 130/80 mmHg eller "
+"mer är hypertoni steg 1. Sidan färgar ett hemvärde efter mottagningens gränser, medan "
+"riktlinjens egen korrespondens parar ihop 135/85 hemma med 140/90 på mottagningen. Streckade "
+"linjer markerar gränserna 130 och 80 mmHg där axeln når dem."
 
 msgid "Elevated"
 msgstr "Förhöjt"
 
 msgid "Elevated 120–129"
 msgstr "Förhöjt 120–129"
+
+msgid "Evening"
+msgstr "Kväll"
 
 msgid "Events"
 msgstr "Tillfällen"
@@ -542,6 +560,12 @@ msgstr "Logga in"
 msgid "Log out"
 msgstr "Logga ut"
 
+msgid "Low"
+msgstr "Lågt"
+
+msgid "Low: systolic <90 or diastolic <60"
+msgstr "Lågt: systoliskt <90 eller diastoliskt <60"
+
 msgid "Lowest"
 msgstr "Lägsta"
 
@@ -562,6 +586,9 @@ msgstr "Mått"
 
 msgid "Mon"
 msgstr "mån"
+
+msgid "Morning"
+msgstr "Morgon"
 
 msgid "More"
 msgstr "Mer"
@@ -768,8 +795,8 @@ msgstr "Mätningar per veckodag från %(period)s"
 msgid "Readings that differ from the stored value"
 msgstr "Mätningar som skiljer sig från det sparade värdet"
 
-msgid "Readings whose value the column cannot hold"
-msgstr "Mätningar vars värde kolumnen inte kan lagra"
+msgid "Readings whose value is outside the range this app stores"
+msgstr "Mätningar vars värde ligger utanför intervallet appen lagrar"
 
 msgid "Remaining readings in this export, newest first"
 msgstr "Återstående mätningar i den här exporten, nyast först"
@@ -965,8 +992,11 @@ msgstr "Filen skiljer sig från en mätning du redan har"
 msgid "The file is not UTF-8 text."
 msgstr "Filen är inte UTF-8-text."
 
-msgid "The file holds a value that cannot be stored"
-msgstr "Filen innehåller ett värde som inte kan lagras"
+msgid "The file holds a diastolic that is not below its systolic"
+msgstr "Filen innehåller ett diastoliskt värde som inte är lägre än det systoliska"
+
+msgid "The file holds a value outside the range this app stores"
+msgstr "Filen innehåller ett värde utanför intervallet appen lagrar"
 
 msgid "The file names a moment that does not exist"
 msgstr "Filen anger en tidpunkt som inte finns"
@@ -1200,10 +1230,15 @@ msgstr[1] "%(title)s den %(date)s: %(n)s mätningar"
 msgid "%(values)s and %(count)s more"
 msgstr "%(values)s och %(count)s till"
 
-msgid "%(values)s cannot be stored, so it is not imported."
-msgid_plural "%(values)s cannot be stored, so they are not imported."
-msgstr[0] "%(values)s kan inte lagras, så den importeras inte."
-msgstr[1] "%(values)s kan inte lagras, så de importeras inte."
+msgid "%(values)s do not form a blood pressure reading, so it is not imported."
+msgid_plural "%(values)s do not form a blood pressure reading, so they are not imported."
+msgstr[0] "%(values)s bildar ingen blodtrycksmätning, så den importeras inte."
+msgstr[1] "%(values)s bildar ingen blodtrycksmätning, så de importeras inte."
+
+msgid "%(values)s is outside the range this app stores, so it is not imported."
+msgid_plural "%(values)s are outside the range this app stores, so they are not imported."
+msgstr[0] "%(values)s ligger utanför intervallet appen lagrar, så den importeras inte."
+msgstr[1] "%(values)s ligger utanför intervallet appen lagrar, så de importeras inte."
 
 msgid ""
 "Deletes the %(n)s measurement this run created from %(file)s, then the run itself. Other runs "

@@ -28,6 +28,7 @@ from .importer import (
     CONFLICT,
     COUNTS,
     INVALID,
+    MISMATCH,
     REPORTED,
     UNSTORABLE,
     import_report,
@@ -385,8 +386,22 @@ def _unstorable_sentence(values: list[str], hidden: int, count: int) -> str:
             "count": num(hidden),
         }
     return ngettext(
-        "%(values)s cannot be stored, so it is not imported.",
-        "%(values)s cannot be stored, so they are not imported.",
+        "%(values)s is outside the range this app stores, so it is not imported.",
+        "%(values)s are outside the range this app stores, so they are not imported.",
+        count,
+    ) % {"values": listed}
+
+
+def _mismatch_sentence(values: list[str], hidden: int, count: int) -> str:
+    listed = ", ".join(values)
+    if hidden:
+        listed = gettext("%(values)s and %(count)s more") % {
+            "values": listed,
+            "count": num(hidden),
+        }
+    return ngettext(
+        "%(values)s do not form a blood pressure reading, so it is not imported.",
+        "%(values)s do not form a blood pressure reading, so they are not imported.",
         count,
     ) % {"values": listed}
 
@@ -413,6 +428,7 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
     conflicts = [item for item in rejected if item.kind == CONFLICT]
     invalid = [item for item in rejected if item.kind == INVALID]
     unstorable = [item for item in rejected if item.kind == UNSTORABLE]
+    mismatched = [item for item in rejected if item.kind == MISMATCH]
     ordered = sorted(readings, key=lambda reading: reading.at, reverse=True)
     shown = ordered[:PREVIEW_READING_LIMIT]
     invalid_stamps = [_stamp(item.at) for item in invalid[:WARNING_ROW_LIMIT]]
@@ -457,6 +473,16 @@ def _preview_summary(report: dict, readings, file_name: str) -> dict:
         ],
         "unstorable_total": len(unstorable),
         "unstorable_hidden": len(unstorable) - len(unstorable[:WARNING_ROW_LIMIT]),
+        "mismatch": [
+            {
+                "at": _stamp(item.at),
+                "code": item.metric,
+                "value": _decimal_text(item.incoming),
+            }
+            for item in mismatched[:WARNING_ROW_LIMIT]
+        ],
+        "mismatch_total": len(mismatched),
+        "mismatch_hidden": len(mismatched) - len(mismatched[:WARNING_ROW_LIMIT]),
         "replay": _replay_offered(report),
         "time_zone": settings.OMRON_TIME_ZONE,
     }
@@ -485,6 +511,10 @@ def _display_summary(summary: dict) -> dict:
         item if "code" not in item else item | {"metric": _label(item["code"])}
         for item in summary.get("unstorable", [])
     ]
+    mismatch = [
+        item if "code" not in item else item | {"metric": _label(item["code"])}
+        for item in summary.get("mismatch", [])
+    ]
     return summary | {
         "confirm_summary": _confirm_summary(counts["created"], counts["panels"]),
         "invalid_sentence": _invalid_sentence(
@@ -493,6 +523,12 @@ def _display_summary(summary: dict) -> dict:
             summary.get("time_zone") or settings.OMRON_TIME_ZONE,
         ),
         "unstorable": unstorable,
+        "mismatch": mismatch,
+        "mismatch_sentence": _mismatch_sentence(
+            [f"{item['metric']} {item['value']}" for item in mismatch],
+            summary.get("mismatch_hidden", 0),
+            summary.get("mismatch_total", 0),
+        ),
         "unstorable_sentence": _unstorable_sentence(
             [f"{item['metric']} {item['value']}" for item in unstorable],
             summary.get("unstorable_hidden", 0),

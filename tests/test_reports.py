@@ -67,6 +67,7 @@ LINE_KEYS = [
     "y_max",
     "max_gap",
     "lines",
+    "references",
     "xlabels",
     "ticks",
     "aria_label",
@@ -626,8 +627,44 @@ def test_line_chart_marks_project_with_the_line_class():
             "y": 105.2,
             "class": "series-1",
             "title": "Systolic 141 mmHg on 25 Nov 2026 08:00",
+            "crisis": False,
         }
     ]
+
+
+def test_line_chart_marks_a_crisis_reading_with_its_own_class():
+    chart = line_chart(
+        [
+            {
+                "label": "Systolic",
+                "points": [(0, 120), (5, 195)],
+                "marks": [(5, 195, "Systolic 195 mmHg on 25 Nov 2026 08:00", True)],
+            }
+        ],
+        x_max=10,
+        x_ticks=[],
+        y_unit="mmHg",
+    )
+
+    mark = chart["lines"][0]["marks"][0]
+
+    assert mark["class"] == "series-1 outlier-crisis"
+    assert mark["crisis"] is True
+    assert 'class="chart-dot series-1 outlier-crisis outlier" cx="380.0"' in rendered(chart)
+
+
+def test_line_chart_draws_a_reference_line_only_inside_the_axis():
+    chart = line_chart(
+        [{"label": "Systolic", "points": [(0, 120), (5, 150)]}],
+        x_max=10,
+        x_ticks=[],
+        y_unit="mmHg",
+        references=((130, "130"), (80, "80")),
+    )
+
+    assert [reference["label"] for reference in chart["references"]] == ["130"]
+    assert 'class="chart-reference"' in rendered(chart)
+    assert ">130</text>" in rendered(chart)
 
 
 def test_line_chart_colours_individual_dots_with_a_per_point_tone():
@@ -868,6 +905,17 @@ def test_the_rolling_average_matches_the_naive_window_for_random_data():
             point["value"] for point in points if day - timedelta(days=6) <= point["date"] <= day
         ]
         assert average == pytest.approx(sum(window) / len(window))
+
+
+def test_the_rolling_average_can_wait_for_enough_readings():
+    points = [
+        {"date": date(2026, 1, 5), "value": 10.0},
+        {"date": date(2026, 1, 5), "value": 20.0},
+        {"date": date(2026, 1, 6), "value": 30.0},
+    ]
+
+    assert _rolling_average(points, minimum=3) == {date(2026, 1, 6): 20.0}
+    assert sorted(_rolling_average(points)) == [date(2026, 1, 5), date(2026, 1, 6)]
 
 
 def test_the_rolling_average_stays_a_single_pass_over_many_points():
