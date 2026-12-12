@@ -39,6 +39,9 @@
     <h2>{% translate "Blood pressure" %}</h2>
     {% if blood_pressure.latest %}
     <span class="muted small">{% blocktranslate trimmed with latest=blood_pressure.latest %}Latest {{ latest }} · AHA category:{% endblocktranslate %} <span class="{{ blood_pressure.category.class }}">{{ blood_pressure.category.text }}</span></span>
+    {% if blood_pressure.average %}
+    <span class="muted small">{% blocktranslate trimmed with average=blood_pressure.average.text readings=blood_pressure.average.count %}Average {{ average }} of {{ readings }} readings · AHA category:{% endblocktranslate %} <span class="{{ blood_pressure.average.category.class }}">{{ blood_pressure.average.category.text }}</span></span>
+    {% endif %}
     {% else %}
     <span class="muted small">{% translate "Systolic and diastolic" %}</span>
     {% endif %}
@@ -57,7 +60,10 @@
     <li><span class="legend-swatch legend-dot {{ item.class }}"></span>{{ item.label }}</li>
     {% endfor %}
   </ul>
-  <p class="chart-note">{% blocktranslate trimmed %}Each dot is coloured by the AHA/ACC 2017 category of its reading, systolic 120–129 elevated, 130–139 stage 1, 140 and above stage 2, with the diastolic equivalents 80/90 mmHg. A home 7-day average of 135/85 mmHg or higher corresponds to an office reading of 140/90 mmHg.{% endblocktranslate %}</p>
+  <p class="chart-note">{% blocktranslate trimmed %}Each dot is coloured by the AHA/ACC 2017 category of its reading, systolic 120–129 elevated, 130–139 stage 1, 140 and above stage 2, with the diastolic equivalents 80/90 mmHg, and low when the systolic is below 90 or the diastolic below 60. A 7-day average of 130/80 mmHg or higher is stage 1 hypertension. This page colours a home reading by those office thresholds, while the guideline's own correspondence pairs a home 135/85 with an office 140/90. Dashed lines mark the 130 and 80 mmHg thresholds where the axis reaches them.{% endblocktranslate %}</p>
+  {% if blood_pressure.moments %}
+  <p class="chart-note">{{ blood_pressure.moments }}</p>
+  {% endif %}
   <div class="chart-wrap">
     {% include "partials/report_chart.html" with chart=blood_pressure.pulse_chart %}
   </div>
@@ -75,11 +81,11 @@
       <table class="table">
         <caption class="visually-hidden">{% blocktranslate trimmed with period=period_label %}Systolic, diastolic and pulse per reading for {{ period }}{% endblocktranslate %}</caption>
         <thead>
-          <tr><th scope="col">{% translate "Reading" %}</th><th scope="col" class="num">{% translate "Systolic" %}</th><th scope="col" class="num">{% translate "Diastolic" %}</th><th scope="col" class="num">{% translate "Pulse" %}</th><th scope="col">{% translate "Note" %}</th></tr>
+          <tr><th scope="col">{% translate "Reading" %}</th><th scope="col" class="num">{% translate "Systolic" %}</th><th scope="col" class="num">{% translate "Diastolic" %}</th><th scope="col" class="num">{% translate "7-day average" %}</th><th scope="col" class="num">{% translate "Pulse" %}</th><th scope="col">{% translate "Note" %}</th></tr>
         </thead>
         <tbody>
           {% for row in blood_pressure.rows %}
-          <tr><td>{{ row.date }}</td><td class="num">{{ row.systolic }}</td><td class="num">{{ row.diastolic }}</td><td class="num">{{ row.pulse }}</td><td class="muted">{{ row.note|default:"—" }}</td></tr>
+          <tr><td>{{ row.date }}</td><td class="num">{{ row.systolic }}</td><td class="num">{{ row.diastolic }}</td><td class="num">{{ row.average }}</td><td class="num">{{ row.pulse }}</td><td class="muted">{{ row.note|default:"—" }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

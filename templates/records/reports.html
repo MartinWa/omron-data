@@ -49,6 +49,11 @@
       </span>
       {% endif %}
     </p>
+    {% if blood_pressure.average %}
+    <p class="report-fact">
+      <span class="muted">{% blocktranslate trimmed with average=blood_pressure.average.text readings=blood_pressure.average.count %}Average {{ average }} of {{ readings }} readings ·{% endblocktranslate %} <span class="{{ blood_pressure.average.category.class }}">{{ blood_pressure.average.category.text }}</span></span>
+    </p>
+    {% endif %}
     <p class="small muted">{{ blood_pressure.note }}</p>
     {% else %}
     <p class="muted">{{ blood_pressure.empty }}</p>

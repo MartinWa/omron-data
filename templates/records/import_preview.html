@@ -48,11 +48,11 @@
 </div>
 {% endif %}
 
-{% if summary.conflict_total or summary.invalid_total or summary.unstorable_total %}
+{% if summary.conflict_total or summary.invalid_total or summary.unstorable_total or summary.mismatch_total %}
 <div class="card">
   <div class="card-head">
     <h2>{% translate "Warnings" %}</h2>
-    <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.conflict_total|add:summary.invalid_total|add:summary.unstorable_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
+    <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.conflict_total|add:summary.invalid_total|add:summary.unstorable_total|add:summary.mismatch_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
   </div>
   <ul class="warning-groups">
     {% if summary.conflict_total %}
@@ -104,16 +104,29 @@
       </details>
     </li>
     {% endif %}
+    {% if summary.mismatch_total %}
+    <li class="warning-group">
+      <details>
+        <summary>
+          <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.mismatch_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
+          <span>{% translate "The file holds a diastolic that is not below its systolic" %}</span>
+        </summary>
+        <p class="warning-lines">
+          {{ summary.mismatch_sentence }}{% if summary.mismatch_hidden %} {% blocktranslate trimmed with shown=summary.mismatch|length total=summary.mismatch_total %}Showing the first {{ shown }} of {{ total }}.{% endblocktranslate %}{% endif %}
+        </p>
+      </details>
+    </li>
+    {% endif %}
     {% if summary.unstorable_total %}
     <li class="warning-group">
       <details>
         <summary>
           <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.unstorable_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
-          <span>{% translate "The file holds a value that cannot be stored" %}</span>
+          <span>{% translate "The file holds a value outside the range this app stores" %}</span>
         </summary>
         <div class="table-wrap">
           <table class="table">
-            <caption class="visually-hidden">{% translate "Readings whose value the column cannot hold" %}</caption>
+            <caption class="visually-hidden">{% translate "Readings whose value is outside the range this app stores" %}</caption>
             <thead>
               <tr>
                 <th scope="col" class="nowrap">{% translate "Measured" %}</th>

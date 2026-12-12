@@ -1961,6 +1961,18 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
   stroke-width: 1;
 }
 
+.chart-reference {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.chart-reference-label {
+  fill: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
 .chart-bar {
   fill: var(--accent);
 }
@@ -2044,6 +2056,10 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
   stroke: var(--danger);
   stroke-width: 2;
   pointer-events: none;
+}
+
+.chart-dot.outlier-crisis {
+  stroke-width: 3;
 }
 
 .chart-dot.dot-latest {

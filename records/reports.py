@@ -2,6 +2,7 @@ import calendar
 import math
 from collections import deque
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -11,7 +12,17 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, ngettext
 
-from .models import METRICS, PANEL, REFERENCE_BANDS, ImportRun, Measurement
+from .models import (
+    EVENING_HOURS,
+    LOW_DIASTOLIC,
+    LOW_SYSTOLIC,
+    METRICS,
+    MORNING_HOURS,
+    PANEL,
+    REFERENCE_BANDS,
+    ImportRun,
+    Measurement,
+)
 from .templatetags.formatting import axis_unit, num
 
 MAX_BARS = 7
@@ -346,6 +357,7 @@ def line_chart(
     y_max=None,
     max_gap=None,
     height=None,
+    references=(),
 ):
     frame_height = CHART_HEIGHT if height is None else height
     plot_width, plot_height = _plot_frame(frame_height)
@@ -424,15 +436,18 @@ def line_chart(
             else:
                 _, _, px, py, tone, _ = projected[-1]
                 dots.append(_dot(shape, px, py, f"{tone} dot-latest".strip(), line["latest_title"]))
-        marks = [
-            {
-                "x": project(mark_x, mark_y)[0],
-                "y": project(mark_x, mark_y)[1],
-                "class": line_class,
-                "title": title,
-            }
-            for mark_x, mark_y, title in line.get("marks", [])
-        ]
+        marks = []
+        for mark_x, mark_y, title, *rest in line.get("marks", []):
+            crisis = bool(rest and rest[0])
+            marks.append(
+                {
+                    "x": project(mark_x, mark_y)[0],
+                    "y": project(mark_x, mark_y)[1],
+                    "class": f"{line_class} outlier-crisis" if crisis else line_class,
+                    "title": title,
+                    "crisis": crisis,
+                }
+            )
         drawn.append(
             {
                 "label": line["label"],
@@ -453,6 +468,16 @@ def line_chart(
         {"x": _round_coord(CHART_LEFT + plot_width * (position / x_max)), "label": label}
         for position, label in x_ticks
     ]
+    reference_lines = [
+        {
+            "y": _round_coord(
+                CHART_TOP + plot_height - plot_height * (value - dmin) / (dmax - dmin)
+            ),
+            "label": label,
+        }
+        for value, label in references
+        if dmin <= value <= dmax
+    ]
     return {
         "kind": "lines",
         "width": CHART_WIDTH,
@@ -468,6 +493,7 @@ def line_chart(
         "y_max": dmax,
         "max_gap": max_gap,
         "lines": drawn,
+        "references": reference_lines,
         "xlabels": xlabels,
         "ticks": tick_positions,
         "aria_label": aria_label,
@@ -532,6 +558,8 @@ METRIC_DOMAINS = {
 }
 
 UNIT_PRECISION = {"mmHg": 0, "kg": 1, "%": 1, "°C": 1, "/min": 0, "kcal": 0, "ohm": 0}
+
+BP_REFERENCES = ((130, "130"), (80, "80"))
 
 METRIC_LABELS = {
     "blood_pressure": gettext_lazy("Blood pressure"),
@@ -802,6 +830,7 @@ def _history(owner, window=None):
             {
                 "at": at,
                 "date": moment.date(),
+                "hour": moment.hour,
                 "value": float(value),
                 "note": note,
                 "stamp": f"{_short_date(moment.date())} {moment:%H:%M}",
@@ -902,7 +931,7 @@ def _day_ticks(start, end, maximum=4, multi_year=False):
     return ticks
 
 
-def _rolling_average(points):
+def _rolling_average(points, minimum=1):
     by_day = {}
     for point in points:
         by_day.setdefault(point["date"], []).append(point["value"])
@@ -917,11 +946,14 @@ def _rolling_average(points):
         while window and window[0][0] < cutoff:
             _, old_value = window.popleft()
             total -= old_value
-        averages[day] = total / len(window)
+        if len(window) >= minimum:
+            averages[day] = total / len(window)
     return averages
 
 
 def _reference_tone(value):
+    if value < LOW_SYSTOLIC:
+        return "cat-elevated"
     for band in REFERENCE_BANDS["blood_pressure"]:
         if band["from"] <= value and (band["to"] is None or value < band["to"]):
             return band["tone"]
@@ -929,6 +961,8 @@ def _reference_tone(value):
 
 
 def _diastolic_tone(value):
+    if value < LOW_DIASTOLIC:
+        return "cat-elevated"
     if value >= 90:
         return "cat-danger"
     if value >= 80:
@@ -937,7 +971,10 @@ def _diastolic_tone(value):
 
 
 def _category_legend():
-    legend = [{"label": gettext("Normal <120 mmHg"), "class": "cat-ok"}]
+    legend = [
+        {"label": gettext("Low: systolic <90 or diastolic <60"), "class": "cat-elevated"},
+        {"label": gettext("Normal <120 mmHg"), "class": "cat-ok"},
+    ]
     for band in REFERENCE_BANDS["blood_pressure"]:
         legend.append(
             {
@@ -948,10 +985,31 @@ def _category_legend():
     return legend
 
 
-RANK_TONES = ("cat-ok", "cat-elevated", "cat-stage1", "cat-danger", "cat-danger")
+LOW_RANK = -1
+CRISIS_RANK = 4
+AVERAGE_READINGS = 3
+RANK_TONES = {
+    LOW_RANK: "cat-elevated",
+    0: "cat-ok",
+    1: "cat-elevated",
+    2: "cat-stage1",
+    3: "cat-danger",
+    4: "cat-danger",
+}
+
+
+def _whole(value):
+    return int(Decimal(str(value)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def _hours_text(hours):
+    return f"{hours.start:02d}:00–{hours.stop - 1:02d}:59"
 
 
 def _category_rank(systolic, diastolic):
+    systolic = _whole(systolic)
+    diastolic = _whole(diastolic)
+
     def rank_systolic(value):
         if value > 180:
             return 4
@@ -972,11 +1030,16 @@ def _category_rank(systolic, diastolic):
             return 2
         return 0
 
-    return max(rank_systolic(systolic), rank_diastolic(diastolic))
+    rank = max(rank_systolic(systolic), rank_diastolic(diastolic))
+    if rank == 0 and (systolic < LOW_SYSTOLIC or diastolic < LOW_DIASTOLIC):
+        return LOW_RANK
+    return rank
 
 
 def _bp_category(systolic, diastolic):
     rank = _category_rank(systolic, diastolic)
+    if rank == LOW_RANK:
+        return {"text": gettext("Low"), "class": "band-warn"}
     if rank == 4:
         return {"text": gettext("Hypertensive crisis"), "class": "band-danger"}
     if rank == 3:
@@ -1013,12 +1076,15 @@ def _blood_pressure_card(series, resolved):
         pairs.setdefault(point["at"], {})["diastolic"] = point
     pair_tone = {}
     pair_text = {}
+    pair_rank = {}
     for at, pair in pairs.items():
         sys_point = pair.get("systolic")
         dia_point = pair.get("diastolic")
         if sys_point is None or dia_point is None:
             continue
-        pair_tone[at] = RANK_TONES[_category_rank(sys_point["value"], dia_point["value"])]
+        rank = _category_rank(sys_point["value"], dia_point["value"])
+        pair_rank[at] = rank
+        pair_tone[at] = RANK_TONES[rank]
         pair_text[at] = (
             f"{_pressure_text(sys_point['value'], dia_point['value'])}"
             f" — {_bp_category(sys_point['value'], dia_point['value'])['text']}"
@@ -1035,8 +1101,8 @@ def _blood_pressure_card(series, resolved):
             points.append(((point["date"] - start).days, point["value"], tone, title))
         return points
 
-    systolic_average = _rolling_average(systolic)
-    diastolic_average = _rolling_average(diastolic)
+    systolic_average = _rolling_average(systolic, minimum=AVERAGE_READINGS)
+    diastolic_average = _rolling_average(diastolic, minimum=AVERAGE_READINGS)
     systolic_marks = [
         (
             (point["date"] - start).days,
@@ -1046,6 +1112,7 @@ def _blood_pressure_card(series, resolved):
                 "value": _metric_value_text("mmHg", point["value"]),
                 "stamp": point["stamp"],
             },
+            _whole(point["value"]) > 180 or pair_rank.get(point["at"], 0) == CRISIS_RANK,
         )
         for point in systolic
         if point["value"] >= 140
@@ -1059,10 +1126,49 @@ def _blood_pressure_card(series, resolved):
                 "value": _metric_value_text("mmHg", point["value"]),
                 "stamp": point["stamp"],
             },
+            _whole(point["value"]) > 120 or pair_rank.get(point["at"], 0) == CRISIS_RANK,
         )
         for point in diastolic
         if point["value"] >= 90
     ]
+    complete = [
+        pair for _, pair in sorted(pairs.items()) if "systolic" in pair and "diastolic" in pair
+    ]
+
+    def average_of(entries):
+        if not entries:
+            return None
+        count = len(entries)
+        systolic_mean = sum(entry["systolic"]["value"] for entry in entries) / count
+        diastolic_mean = sum(entry["diastolic"]["value"] for entry in entries) / count
+        return {
+            "text": _pressure_text(systolic_mean, diastolic_mean),
+            "category": _bp_category(systolic_mean, diastolic_mean),
+            "count": count,
+        }
+
+    def moment_note(label, hours, average):
+        if average is None:
+            return ""
+        return gettext("%(label)s %(hours)s: %(pressure)s · %(category)s · %(readings)s") % {
+            "label": label,
+            "hours": _hours_text(hours),
+            "pressure": average["text"],
+            "category": average["category"]["text"],
+            "readings": counts_phrase("reading", average["count"]),
+        }
+
+    average = average_of(complete) if len(complete) > 1 else None
+    morning = average_of([pair for pair in complete if pair["systolic"]["hour"] in MORNING_HOURS])
+    evening = average_of([pair for pair in complete if pair["systolic"]["hour"] in EVENING_HOURS])
+    moments_note = " · ".join(
+        note
+        for note in (
+            moment_note(gettext("Morning"), MORNING_HOURS, morning),
+            moment_note(gettext("Evening"), EVENING_HOURS, evening),
+        )
+        if note
+    )
     chart = line_chart(
         [
             {
@@ -1101,6 +1207,7 @@ def _blood_pressure_card(series, resolved):
         height=TALL_CHART_HEIGHT,
         aria_label=gettext("Systolic and diastolic blood pressure from %(period)s")
         % {"period": resolved["label"]},
+        references=BP_REFERENCES,
     )
     pulse_chart = line_chart(
         [
@@ -1136,6 +1243,7 @@ def _blood_pressure_card(series, resolved):
                 point["at"],
                 {
                     "date": point["stamp"],
+                    "day": point["date"],
                     "systolic": None,
                     "diastolic": None,
                     "pulse": None,
@@ -1150,12 +1258,19 @@ def _blood_pressure_card(series, resolved):
     category = None
     for moment in sorted(moments):
         row = moments[moment]
+        systolic_mean = systolic_average.get(row["day"])
+        diastolic_mean = diastolic_average.get(row["day"])
         rows_all.append(
             {
                 "date": row["date"],
                 "systolic": "—" if row["systolic"] is None else num(row["systolic"], 0),
                 "diastolic": "—" if row["diastolic"] is None else num(row["diastolic"], 0),
                 "pulse": "—" if row["pulse"] is None else num(row["pulse"]),
+                "average": (
+                    "—"
+                    if systolic_mean is None or diastolic_mean is None
+                    else f"{num(systolic_mean, 0)}/{num(diastolic_mean, 0)}"
+                ),
                 "note": row["note"],
             }
         )
@@ -1174,6 +1289,8 @@ def _blood_pressure_card(series, resolved):
         "has_points": bool(rows_all),
         "latest": latest_text,
         "category": category,
+        "average": average,
+        "moments": moments_note,
     }
 
 
@@ -1743,6 +1860,7 @@ def _bp_summary(series, resolved):
         return {
             "latest": None,
             "category": None,
+            "average": None,
             "change": None,
             "change_label": str(METRIC_LABELS["systolic_bp"]),
             "note": "",
@@ -1758,9 +1876,19 @@ def _bp_summary(series, resolved):
             harm="up",
             comparison=gettext("the first reading in the range"),
         )
+    average = None
+    if len(pairs) > 1:
+        systolic_mean = sum(pair[0] for pair in pairs) / len(pairs)
+        diastolic_mean = sum(pair[1] for pair in pairs) / len(pairs)
+        average = {
+            "text": _pressure_text(systolic_mean, diastolic_mean),
+            "category": _bp_category(systolic_mean, diastolic_mean),
+            "count": len(pairs),
+        }
     return {
         "latest": _pressure_text(*pairs[-1]),
         "category": _bp_category(*pairs[-1]),
+        "average": average,
         "change": change,
         "change_label": str(METRIC_LABELS["systolic_bp"]),
         "note": _window_note(start, end, len(pairs)),

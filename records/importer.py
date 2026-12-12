@@ -21,11 +21,27 @@ VALUE_TEXT_PLACES = _VALUE.decimal_places + 3
 VALUE_TEXT_LENGTH = 13
 VALUE_TEXT_FIXED_LIMIT = Decimal(1).scaleb(9)
 VALUE_TEXT_DIGITS = 6
+PLAUSIBLE = {
+    "systolic_bp": (Decimal(50), Decimal(300)),
+    "diastolic_bp": (Decimal(20), Decimal(200)),
+    "pulse": (Decimal(20), Decimal(250)),
+    "body_weight": (Decimal(10), Decimal(500)),
+    "bmi": (Decimal(5), Decimal(100)),
+    "body_fat_pct": (Decimal(1), Decimal(75)),
+    "skeletal_muscle_pct": (Decimal(1), Decimal(90)),
+    "body_water_pct": (Decimal(1), Decimal(90)),
+    "visceral_fat": (Decimal(1), Decimal(60)),
+    "resting_metabolism": (Decimal(200), Decimal(6000)),
+    "impedance": (Decimal(50), Decimal(2000)),
+    "fat_mass": (Decimal("0.5"), Decimal(300)),
+    "body_temperature": (Decimal(25), Decimal(45)),
+}
 COUNTS = ("created", "skipped", "conflicts", "overwritten", "panels")
 REPORTED = (*COUNTS, "invalid")
 CONFLICT = "conflict"
 INVALID = "invalid"
 UNSTORABLE = "unstorable"
+MISMATCH = "mismatch"
 
 
 @dataclass(frozen=True)
@@ -53,11 +69,16 @@ def _exists(at: datetime, tz: ZoneInfo) -> bool:
     return at.replace(tzinfo=tz).astimezone(UTC).astimezone(tz).replace(tzinfo=None) == at
 
 
-def _stored_value(value: Decimal) -> Decimal | None:
+def _stored_value(metric: str, value: Decimal) -> Decimal | None:
     if not value.is_finite() or value.copy_abs() >= VALUE_LIMIT:
         return None
     quantized = value.quantize(VALUE_STEP)
-    return quantized if quantized.copy_abs() < VALUE_LIMIT else None
+    if quantized.copy_abs() >= VALUE_LIMIT:
+        return None
+    bounds = PLAUSIBLE.get(metric)
+    if bounds is not None and not bounds[0] <= quantized <= bounds[1]:
+        return None
+    return quantized
 
 
 def _non_finite_text(value: Decimal) -> str:
@@ -112,7 +133,7 @@ def import_readings(
                     rejected.append(Rejected(INVALID, reading.at))
             continue
         key = (reading.metric, _instant(_local(reading.at, tz)))
-        value = _stored_value(reading.value)
+        value = _stored_value(reading.metric, reading.value)
         if value is None:
             if key not in unstorable_keys:
                 unstorable_keys.add(key)
@@ -131,6 +152,18 @@ def import_readings(
             counts["skipped"] += 1
             continue
         unique[key] = (reading, value)
+    for instant in {instant for _, instant in unique}:
+        systolic = unique.get(("systolic_bp", instant))
+        diastolic = unique.get(("diastolic_bp", instant))
+        if systolic is None or diastolic is None or diastolic[1] < systolic[1]:
+            continue
+        for metric in ("systolic_bp", "diastolic_bp"):
+            reading, _ = unique.pop((metric, instant))
+            counts[INVALID] += 1
+            if rejected is not None:
+                rejected.append(
+                    Rejected(MISMATCH, _local(reading.at, tz), metric, incoming=reading.value)
+                )
     if not unique:
         return counts
 

@@ -13,6 +13,7 @@ from django.test.utils import CaptureQueriesContext
 from parsing.report import Reading, parse_text
 from records.importer import (
     CONFLICT,
+    MISMATCH,
     UNSTORABLE,
     Rejected,
     import_readings,
@@ -134,7 +135,7 @@ def test_numerically_equal_value_is_skipped_regardless_of_formatting(owner):
 def test_conflict_keeps_the_stored_value(owner):
     import_readings(owner, window("10 juni 2024,08:00,130,85,70,,"))
 
-    result = import_readings(owner, window("10 juni 2024,08:00,999,85,70,,"))
+    result = import_readings(owner, window("10 juni 2024,08:00,160,85,70,,"))
 
     assert result == counts(skipped=2, conflicts=1)
     assert Measurement.objects.get(owner=owner, metric="systolic_bp").value == Decimal("130")
@@ -144,7 +145,7 @@ def test_conflict_detail_names_the_moment_metric_and_both_values(owner):
     import_readings(owner, window("10 juni 2024,08:00,130,85,70,,"))
     rejected: list[Rejected] = []
 
-    import_readings(owner, window("10 juni 2024,08:00,999,85,70,,"), rejected=rejected)
+    import_readings(owner, window("10 juni 2024,08:00,160,85,70,,"), rejected=rejected)
 
     assert rejected == [
         Rejected(
@@ -152,7 +153,7 @@ def test_conflict_detail_names_the_moment_metric_and_both_values(owner):
             datetime(2024, 6, 10, 8, 0, tzinfo=local_zone()),
             "systolic_bp",
             Decimal("130"),
-            Decimal("999"),
+            Decimal("160"),
         )
     ]
 
@@ -162,7 +163,7 @@ def test_a_conflicting_note_never_reaches_the_panel(owner):
     panel = Measurement.objects.get(owner=owner, metric="blood_pressure")
     assert panel.note == ""
 
-    result = import_readings(owner, window("04 juli 2024,10:31,999,81,68,,AFib"))
+    result = import_readings(owner, window("04 juli 2024,10:31,160,81,68,,AFib"))
 
     assert result == counts(skipped=2, conflicts=1)
     panel.refresh_from_db()
@@ -172,10 +173,10 @@ def test_a_conflicting_note_never_reaches_the_panel(owner):
 def test_overwrite_applies_the_conflicting_value(owner):
     import_readings(owner, window("10 juni 2024,08:00,130,85,70,,"))
 
-    result = import_readings(owner, window("10 juni 2024,08:00,999,85,70,,"), overwrite=True)
+    result = import_readings(owner, window("10 juni 2024,08:00,160,85,70,,"), overwrite=True)
 
     assert result == counts(skipped=2, overwritten=1)
-    assert Measurement.objects.get(owner=owner, metric="systolic_bp").value == Decimal("999")
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").value == Decimal("160")
 
 
 def test_duplicate_reading_in_one_call_keeps_the_first(owner):
@@ -337,7 +338,7 @@ def test_command_reports_a_wall_clock_that_never_existed(owner, tmp_path):
     assert not Measurement.objects.filter(owner=owner).exists()
 
 
-def test_a_value_the_column_cannot_hold_is_rejected_and_nothing_is_written(owner, tmp_path):
+def test_a_value_outside_the_range_is_rejected_and_nothing_is_written(owner, tmp_path):
     (tmp_path / "export.csv").write_text(weights("10 juni 2024,08:00,12345678.9"), encoding="utf-8")
 
     out = StringIO()
@@ -347,7 +348,7 @@ def test_a_value_the_column_cannot_hold_is_rejected_and_nothing_is_written(owner
     assert "export.csv: 1 readings, 0 created" in text
     assert "1 invalid" in text
     assert (
-        "  2024-06-10 08:00 body_weight: 12345678.9 is not a number the column can hold, "
+        "  2024-06-10 08:00 body_weight: 12345678.9 is outside the range this app stores, "
         "so it was not imported\n" in text
     )
     assert "OMRON_TIME_ZONE" not in text
@@ -362,12 +363,12 @@ def test_the_command_names_the_value_it_could_not_store(owner, tmp_path, cell):
     out = StringIO()
     call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
 
-    assert f"body_weight: {cell} is not a number the column can hold" in out.getvalue()
+    assert f"body_weight: {cell} is outside the range this app stores" in out.getvalue()
     assert "OMRON_TIME_ZONE" not in out.getvalue()
 
 
 @pytest.mark.parametrize("cell", ["12345678,9", "1e9", "NaN", "Infinity", "999999,9996", "1000000"])
-def test_a_cell_the_column_cannot_hold_is_counted_invalid(owner, cell):
+def test_a_cell_the_app_cannot_store_is_counted_invalid(owner, cell):
     rejected: list[Rejected] = []
 
     result = import_readings(
@@ -399,24 +400,95 @@ def test_one_bad_cell_counts_once_however_many_rows_carry_it(owner):
     assert len(rejected) == 1
 
 
-def test_the_largest_value_the_column_holds_still_imports(owner):
+@pytest.mark.parametrize(
+    ("metric", "value"),
+    [
+        ("systolic_bp", "400"),
+        ("systolic_bp", "40"),
+        ("diastolic_bp", "250"),
+        ("pulse", "400"),
+        ("body_weight", "900"),
+        ("body_temperature", "60"),
+    ],
+)
+def test_a_value_outside_the_plausible_range_of_its_metric_is_rejected(owner, metric, value):
+    rejected: list[Rejected] = []
+
     result = import_readings(
-        owner, [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal("999999.999"))]
+        owner,
+        [Reading(datetime(2024, 6, 10, 8, 0), metric, Decimal(value))],
+        rejected=rejected,
+    )
+
+    assert result == counts(invalid=1)
+    assert [item.kind for item in rejected] == [UNSTORABLE]
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+
+def test_a_blood_pressure_inside_the_plausible_range_still_imports(owner):
+    result = import_readings(
+        owner,
+        [
+            Reading(datetime(2024, 6, 10, 8, 0), "systolic_bp", Decimal("250")),
+            Reading(datetime(2024, 6, 10, 8, 0), "diastolic_bp", Decimal("150")),
+        ],
+    )
+
+    assert result == counts(created=2, panels=1)
+
+
+def test_a_diastolic_above_its_own_systolic_rejects_both_rows_of_that_moment(owner):
+    at = datetime(2024, 6, 10, 8, 0)
+    rejected: list[Rejected] = []
+
+    result = import_readings(
+        owner,
+        [
+            Reading(at, "systolic_bp", Decimal("120")),
+            Reading(at, "diastolic_bp", Decimal("150")),
+        ],
+        rejected=rejected,
+    )
+
+    assert result == counts(invalid=2)
+    assert [item.metric for item in rejected] == ["systolic_bp", "diastolic_bp"]
+    assert [item.kind for item in rejected] == [MISMATCH, MISMATCH]
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+
+@pytest.mark.parametrize(
+    ("metric", "value"),
+    [
+        ("average_weight_reported", "0.4"),
+        ("average_weight_reported", "-0.4"),
+        ("average_fat_mass", "1.2"),
+    ],
+)
+def test_the_bookkeeping_columns_still_hold_the_change_they_report(owner, metric, value):
+    result = import_readings(owner, [Reading(datetime(2024, 6, 10, 8, 0), metric, Decimal(value))])
+
+    assert result == counts(created=1)
+    assert Measurement.objects.get(owner=owner, metric=metric).value == Decimal(value)
+
+
+def test_the_largest_plausible_value_still_imports(owner):
+    result = import_readings(
+        owner, [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal("500"))]
     )
 
     assert result == counts(created=1)
     stored = Measurement.objects.get(owner=owner, metric="body_weight")
-    assert stored.value == Decimal("999999.999")
+    assert stored.value == Decimal("500")
 
 
-def test_a_value_that_rounds_inside_the_limit_is_stored_as_the_rounded_value(owner):
+def test_a_value_that_rounds_inside_the_range_is_stored_as_the_rounded_value(owner):
     result = import_readings(
-        owner, [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal("999999.9994"))]
+        owner, [Reading(datetime(2024, 6, 10, 8, 0), "body_weight", Decimal("499.9996"))]
     )
 
     assert result == counts(created=1)
     stored = Measurement.objects.get(owner=owner, metric="body_weight")
-    assert stored.value == Decimal("999999.999")
+    assert stored.value == Decimal("500.000")
 
 
 @pytest.mark.parametrize("cell", ["999999.9996", "999999.9995", "1000000"])
@@ -504,7 +576,7 @@ def test_a_pounds_export_that_cannot_convert_reports_the_row_and_keeps_the_rest(
     assert "stopped at" not in text
     assert "2 readings, 1 created" in text
     assert "1 invalid" in text
-    rejected = [line for line in text.splitlines() if "column can hold" in line]
+    rejected = [line for line in text.splitlines() if "outside the range" in line]
     assert len(rejected) == 1
     assert "body_weight" in rejected[0]
     assert len(rejected[0]) < 120
@@ -517,7 +589,7 @@ def test_the_command_prints_an_impossible_value_without_expanding_it(owner, tmp_
     out = StringIO()
     call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
 
-    rejected = [line for line in out.getvalue().splitlines() if "column can hold" in line]
+    rejected = [line for line in out.getvalue().splitlines() if "outside the range" in line]
     assert len(rejected) == 1
     assert "1.000000E+999999" in rejected[0]
     assert len(rejected[0]) < 120
@@ -572,9 +644,9 @@ def test_the_command_prints_an_extreme_cell_without_raising(owner, tmp_path, cel
     out = StringIO()
     call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
 
-    rejected = [line for line in out.getvalue().splitlines() if "column can hold" in line]
+    rejected = [line for line in out.getvalue().splitlines() if "outside the range" in line]
     assert len(rejected) == 1
-    assert f"body_weight: {expected} is not a number the column can hold" in rejected[0]
+    assert f"body_weight: {expected} is outside the range this app stores" in rejected[0]
     assert len(rejected[0]) < 120
     assert "777777" not in rejected[0]
 
@@ -804,7 +876,7 @@ def test_replay_never_overwrites_a_stored_value(owner, tmp_path):
     (tmp_path / "original.csv").write_text(
         report("04 juli 2024,10:31,145,81,68,,"), encoding="utf-8"
     )
-    (tmp_path / "later.csv").write_text(report("04 juli 2024,10:31,999,81,68,,"), encoding="utf-8")
+    (tmp_path / "later.csv").write_text(report("04 juli 2024,10:31,160,81,68,,"), encoding="utf-8")
     call_command(
         "import_omron", str(tmp_path / "original.csv"), "--owner", "alice", stdout=StringIO()
     )
@@ -822,25 +894,25 @@ def test_replay_never_overwrites_a_stored_value(owner, tmp_path):
         "import_omron", str(tmp_path / "original.csv"), "--owner", "alice", "--replay", stdout=out
     )
 
-    assert Measurement.objects.get(owner=owner, metric="systolic_bp").value == Decimal("999")
+    assert Measurement.objects.get(owner=owner, metric="systolic_bp").value == Decimal("160")
     assert (
         "original.csv: 3 readings, 0 created, 2 skipped, 1 conflicts, 0 overwritten, 0 new panels"
         in (out.getvalue())
     )
-    assert "  2024-07-04 10:31 systolic_bp: stored 999, file 145\n" in out.getvalue()
+    assert "  2024-07-04 10:31 systolic_bp: stored 160, file 145\n" in out.getvalue()
     assert ImportRun.objects.filter(owner=owner).count() == 3
 
 
 def test_command_prints_one_indented_line_per_conflict(owner, tmp_path):
     (tmp_path / "first.csv").write_text(report("04 juli 2024,10:31,145,81,68,,"), encoding="utf-8")
-    (tmp_path / "second.csv").write_text(report("04 juli 2024,10:31,999,81,68,,"), encoding="utf-8")
+    (tmp_path / "second.csv").write_text(report("04 juli 2024,10:31,160,81,68,,"), encoding="utf-8")
     call_command("import_omron", str(tmp_path / "first.csv"), "--owner", "alice", stdout=StringIO())
 
     out = StringIO()
     call_command("import_omron", str(tmp_path / "second.csv"), "--owner", "alice", stdout=out)
 
     text = out.getvalue()
-    assert "  2024-07-04 10:31 systolic_bp: stored 145, file 999\n" in text
+    assert "  2024-07-04 10:31 systolic_bp: stored 145, file 160\n" in text
     assert (
         "second.csv: 3 readings, 0 created, 2 skipped, 1 conflicts, 0 overwritten, 0 new panels"
         in text
@@ -940,7 +1012,7 @@ def test_a_checksum_skipped_file_is_not_counted_as_imported(owner, tmp_path):
 def test_a_programmatic_call_cannot_combine_replay_and_overwrite(owner, tmp_path):
     (tmp_path / "a.csv").write_text(report("03 juni 2024,08:00,130,85,70,,"), encoding="utf-8")
     call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=StringIO())
-    (tmp_path / "a.csv").write_text(report("03 juni 2024,08:00,999,85,70,,"), encoding="utf-8")
+    (tmp_path / "a.csv").write_text(report("03 juni 2024,08:00,160,85,70,,"), encoding="utf-8")
     before = Measurement.objects.get(owner=owner, metric="systolic_bp").value
 
     with pytest.raises(CommandError):
