@@ -13,7 +13,8 @@
 </p>
 
 Self-hosted home for the history your blood-pressure monitor and scale already hold: one
-private SQLite database you run yourself, a server-rendered web UI and a read-only JSON API.
+private SQLite database you run yourself, a server-rendered web UI and a token-authenticated
+JSON API.
 
 Your readings live in the OMRON connect app, and the app is the only way to get them out: it
 has no API, and it exports a date range at a time as a CSV report. This service imports those
@@ -35,7 +36,8 @@ else, and each person's history is their own.
   numbers and the month names in the report pages' copy and in chart copy follow the language,
   table dates
   stay ISO, and the admin and the API stay English
-- Read-only, versioned, owner-scoped API with a contract envelope on every response, where
+- Versioned, owner-scoped API with a contract envelope on every response and one write,
+  `POST /api/v1/imports`, for an export shared from a phone, where
   a blood-pressure reading is a panel with systolic, diastolic and pulse components,
   matching how it is actually taken
 - The import ledger records checksums so repeat imports can skip parsing. A purge removes
@@ -99,10 +101,11 @@ import your first export and read the history. To run from a working copy instea
 
 ## API
 
-The read-only JSON API at `/api/v1/` is versioned and owner-scoped: every query is filtered
+The JSON API at `/api/v1/` is versioned and owner-scoped: every query is filtered
 by the token's account and another owner's row is a `404`, every response — errors included —
 carries a contract envelope with `contract_version` and `generated_at`, and any method other
-than `GET` or `HEAD` is a `405`. [docs/api.md](docs/api.md) has the endpoints, the parameters,
+than `GET` or `HEAD` is a `405`, with `POST /api/v1/imports` the one write, for importing an
+export from a phone. [docs/api.md](docs/api.md) has the endpoints, the parameters,
 the guardrails and the error codes.
 
 ## Documentation

@@ -2,7 +2,7 @@
 
 omron-data takes the CSV that the OMRON connect app exports and merges it into one
 private history per person, then reads that history back through four browser pages
-and a read-only JSON API. The app is the only way to get the measurements out and it
+and a JSON API. The app is the only way to get the measurements out and it
 exports a date range at a time, so an import is a window that adds to what is already
 stored rather than replacing it.
 
@@ -79,7 +79,8 @@ An export is accepted when it is UTF-8 text (a byte-order mark is fine), no larg
 10 MB, and carries at least one importable row. A file whose headers are all unrecognised
 is refused at upload with the parser's message rather than imported as empty, and one with
 no rows is refused with *CSV export contains no importable rows*. Nothing is written to the
-database until you confirm the preview.
+database until you confirm the preview; the one exception is a Shortcut posting to the API,
+which has no preview step — see [Importing from a phone](#importing-from-a-phone).
 
 ### Body-composition fields
 
@@ -117,6 +118,41 @@ file's checksum is already in the import ledger, or the import found at least on
 skipped or conflicted row. Without it, confirming an export that is already in the
 ledger changes nothing; what replay does is described under
 [overlapping windows and the ledger](#overlapping-windows-and-the-ledger).
+
+### Importing from a phone
+
+OMRON connect's export ends in the iOS share sheet, so the phone can import without a
+computer in between. Two ways, both on the phone:
+
+**Through Safari.** Share the export, choose *Save to Files*, then open `/imports/` in
+Safari, choose the saved file and confirm the preview as usual. No token is needed beyond
+the login you already have.
+
+**With a Shortcut, one tap from the share sheet.** A Shortcut can post the file to
+`POST /api/v1/imports` and appears in the same share sheet next to *Save to Files*:
+
+1. On `/tokens/`, create a token named `iPhone import` and copy the secret.
+2. In the Shortcuts app, create a shortcut, open its settings with the (i) button, turn on
+   *Show in Share Sheet* and let it accept **Files** — add **Text** as well if the export
+   reaches the sheet as text.
+3. Add *Get Contents of URL* with the URL `https://your-host/api/v1/imports`, method
+   **POST**, request body **Form**, one field of type **File** named `csv_file` whose value
+   is *Shortcut Input*.
+4. Add a header `Authorization` with the value `Bearer <secret>`.
+5. *Shortcuts does not treat an HTTP error as a failure*, so add the steps that do: after
+   *Get Contents of URL*, add **Get Dictionary Value** for `error` in *Contents of URL*,
+   then **If** it *has any value* → **Show Alert** whose text is **Get Dictionary Value**
+   for `message` in *Dictionary* (the `error` dictionary the previous step produced), and
+   in the **Otherwise** branch add **Show Result** on *Contents of URL* so the created and
+   skipped counts appear. Without the *If*, a wrong or expired token, or a rejected file,
+   finishes silently with a checkmark.
+6. Export from OMRON connect, share the CSV, pick the shortcut. It shows the counts, or
+   alerts with the server's message for a rejected file.
+
+The shortcut skips the preview, which is why it needs its own token: revoking that token
+on `/tokens/` stops the shortcut and leaves everything else working. The secret lives in
+the shortcut on the phone, so treat the phone as you treat the token. See
+[API](api.md#import) for the response and the error codes.
 
 ## What an import reports
 
@@ -421,7 +457,9 @@ taken at one moment.
 ## The tokens page
 
 `/tokens/`, opened from *Tokens* in the account menu, creates and manages the secrets the
-API accepts. Only a SHA-256 digest and the first eight characters are stored.
+API accepts. Only a SHA-256 digest and the first eight characters are stored. One token
+both reads your data over the API and imports a CSV export, which is what an iPhone
+Shortcut uses; see [Importing from a phone](#importing-from-a-phone).
 
 ![The tokens page: named tokens with prefix, creation date, expiry and status, above the create form](images/tokens.png)
 
@@ -441,10 +479,11 @@ cannot discard a secret you have not copied yet; the next visit to the page brin
 ## From a token
 
 The JSON API is served under `/api/v1/` and reads the same rows the pages show: the
-measurements, the metric registry, per-metric coverage and the import ledger. It is
-read-only — any method other than `GET` or `HEAD` is a `405` — every query is scoped to the
-token's account, another owner's row is a `404`, and every response carries an envelope with
-`contract_version` and `generated_at`.
+measurements, the metric registry, per-metric coverage and the import ledger. Every query
+is scoped to the token's account, another owner's row is a `404`, and every response
+carries an envelope with `contract_version` and `generated_at`. Reads answer `GET` and
+`HEAD` only; `POST /api/v1/imports` is the one write, and it is what
+[importing from a phone](#importing-from-a-phone) uses.
 
 Send the secret from `/tokens/` as a bearer token:
 

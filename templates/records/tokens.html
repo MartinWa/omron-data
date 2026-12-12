@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-head">
   <h1>{% translate "API tokens" %}</h1>
-  <p class="lede">{% translate "The JSON API is read-only and authenticated with a bearer token. Only a hash and an 8-character prefix are stored." %}</p>
+  <p class="lede">{% translate "The JSON API is authenticated with a bearer token. A token reads your data and can import a CSV export. Only a hash and an 8-character prefix are stored." %}</p>
 </div>
 
 {% if secret %}
@@ -24,7 +24,7 @@
     <span class="badge">{{ tokens|length }}</span>
   </div>
   {% if not tokens %}
-  <p class="muted">{% translate "No tokens yet. Create one below to read your data over the API." %}</p>
+  <p class="muted">{% translate "No tokens yet. Create one below to read your data over the API, or to import an export from a phone." %}</p>
   {% else %}
   <div class="table-wrap">
     <table class="table table-cards">

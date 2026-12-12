@@ -1,7 +1,8 @@
 import logging
 
-from django.core.exceptions import PermissionDenied, SuspiciousOperation
+from django.core.exceptions import PermissionDenied, RequestDataTooBig, SuspiciousOperation
 from django.http import Http404
+from django.http.multipartparser import MultiPartParserError
 from ninja import NinjaAPI
 from ninja.errors import HttpError, ValidationError
 from ninja.schema import NinjaGenerateJsonSchema
@@ -60,7 +61,7 @@ def _from_status(status, details=None):
 api = DocumentedNinjaAPI(
     title="omron-data API",
     version=CONTRACT_VERSION,
-    description="Read-only, owner-scoped OMRON connect measurement history.",
+    description="Owner-scoped OMRON connect measurement history, plus CSV import.",
     openapi_url="/openapi.json",
     docs_url="/docs",
     urls_namespace="omron",
@@ -92,6 +93,14 @@ def _handle_suspicious(request, exc):
     return _from_status(400)
 
 
+def _handle_bad_request(request, exc):
+    return _from_status(400)
+
+
+def _handle_too_large(request, exc):
+    return _from_status(413)
+
+
 def _handle_unexpected(request, exc):
     logger.exception("Unhandled API error", exc_info=exc)
     return _from_status(500)
@@ -103,4 +112,6 @@ api.add_exception_handler(ValidationError, _handle_validation)
 api.add_exception_handler(Http404, _handle_404)
 api.add_exception_handler(PermissionDenied, _handle_permission)
 api.add_exception_handler(SuspiciousOperation, _handle_suspicious)
+api.add_exception_handler(RequestDataTooBig, _handle_too_large)
+api.add_exception_handler(MultiPartParserError, _handle_bad_request)
 api.add_exception_handler(Exception, _handle_unexpected)

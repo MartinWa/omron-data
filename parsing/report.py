@@ -268,7 +268,7 @@ def _reading(at: datetime, metric: str, value: Decimal, note: str) -> Reading:
     return Reading(at, metric, value, note if metric == "systolic_bp" else "")
 
 
-def parse_text(text: str) -> list[Reading]:
+def _parse(text: str) -> list[Reading]:
     readings: dict[tuple[datetime, str], Reading] = {}
     converted_keys: set[tuple[datetime, str]] = set()
     header: list[str] = []
@@ -309,6 +309,15 @@ def parse_text(text: str) -> list[Reading]:
         shape = "header rows and" if seen_header else "no header row, and"
         raise UnknownReportError(f"report has {shape} no recognised section: {EXPECTED_SHAPE}")
     return list(readings.values())
+
+
+def parse_text(text: str) -> list[Reading]:
+    try:
+        return _parse(text)
+    except csv.Error as exc:
+        raise UnknownReportError(
+            f"report has a field longer than {csv.field_size_limit()} characters"
+        ) from exc
 
 
 def parse_file(path: Path) -> list[Reading]:

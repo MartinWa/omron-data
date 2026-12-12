@@ -482,7 +482,7 @@ def test_a_write_method_is_refused_with_a_json_body(auth):
         response = method("/api/v1/measurements")
         assert response.status_code == 405
         assert response["Content-Type"].startswith("application/json")
-        assert "read-only" in response.json()["error"]["message"]
+        assert "does not accept that method" in response.json()["error"]["message"]
 
 
 def test_head_is_allowed(auth):

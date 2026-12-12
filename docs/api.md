@@ -1,10 +1,11 @@
 # API
 
-The API is read-only, versioned and owner-scoped, served at `/api/v1/`. It exposes the
+The API is versioned and owner-scoped, served at `/api/v1/`. It exposes the
 same rows the pages render: blood-pressure panels with their systolic, diastolic and pulse
 components, the standalone body-composition and temperature readings, per-metric coverage
-and the import ledger. Every response carries a contract envelope, every query is scoped
-to the token's owner, and every route answers `GET` and `HEAD` only. The generated OpenAPI
+and the import ledger. Every response carries a contract envelope and every query is scoped
+to the token's owner. Reads answer `GET` and `HEAD` only; the one write is
+`POST /imports`, which takes an OMRON connect CSV export. The generated OpenAPI
 schema at `GET /api/v1/openapi.json` describes the paths, parameters and response shapes,
 and a Swagger UI renders it at `GET /api/v1/docs`; this page covers what a schema cannot
 express.
@@ -72,6 +73,9 @@ there is nothing more to say, a list of offending parameter names when there is:
 | 403 | `permission_denied` |
 | 404 | `not_found` |
 | 405 | `method_not_allowed` |
+| 409 | `conflict` |
+| 413 | `payload_too_large` |
+| 415 | `unsupported_media_type` |
 | 422 | `validation_error` |
 | 500 | `internal_error` |
 | 503 | `service_unavailable` |
@@ -108,6 +112,7 @@ has no value of its own, so its `value` is `null` and its numbers are on its com
 | `GET /api/v1/measurements/{id}` | none | one row plus its components |
 | `GET /api/v1/summary` | none | per metric: `count`, `first`, `last` |
 | `GET /api/v1/imports` | `limit`, `offset` | the import ledger, newest first, plus the stored span |
+| `POST /api/v1/imports` | none | imports an OMRON connect CSV export, see [Import](#import) |
 | `GET /api/v1/docs`, `GET /api/v1/openapi.json` | none | the generated reference and its OpenAPI 3.1 schema |
 
 `kind` in the registry is `panel` for `blood_pressure`, `component` for `systolic_bp`,
@@ -199,11 +204,71 @@ conditions and the message each produces. All of them are `422` with
 The first twelve name the offending value or parameter in `message`; the rest come from
 the parameter parser and carry a per-field explanation in `details`.
 
+## Import
+
+`POST /imports` is the one write in the API and the only endpoint that accepts a
+request body. It takes an OMRON connect CSV export as `multipart/form-data`, in the field
+`csv_file`, and stores it for the token's owner with the same rules as the web UI: nothing
+is deleted or overwritten, a reading that is already stored is skipped, and a value that
+disagrees with one already stored is counted as a conflict where the stored value wins.
+There is no preview step — a token-authenticated caller imports directly — and a file with
+a checksum already in the ledger changes nothing, so a Shortcut can be run as often as you
+like.
+
+```sh
+curl -fsS -X POST -H "Authorization: Bearer <secret>" \
+  -F "csv_file=@omron_export.csv" \
+  https://omron.example.com/api/v1/imports
+```
+
+```json
+{
+  "contract_version": "2.0",
+  "generated_at": "2026-05-01T09:12:44Z",
+  "file_name": "omron_export.csv",
+  "readings": 42,
+  "created": 38,
+  "skipped": 4,
+  "conflicts": 0,
+  "overwritten": 0,
+  "panels": 12,
+  "invalid": 0,
+  "already_imported": null
+}
+```
+
+The response counts what happened, using the same numbers as the import message in the web
+UI: `readings` is how many readings the file held, `created` the new rows, `skipped` the
+ones already stored or repeated inside the file, `conflicts` the readings the file changes
+but the stored value wins, `invalid` the readings that cannot be stored, and `panels` the
+blood-pressure panels the file contributes. `already_imported` is the UTC instant of the
+run that first stored this exact file, or `null` when this request did the work. The bearer
+token is the whole authentication: no session cookie and no CSRF token is involved, so any
+HTTP client can post.
+
+The file is capped at 10 MB, and the whole body is capped at 11 MB, so the multipart
+envelope is not free: a file that just fits the web UI's 10 MB limit may be rejected here.
+A non-empty body that is not `multipart/form-data` is `415 unsupported_media_type`; a
+malformed multipart body, such as a `Content-Type` without a boundary, is `400
+bad_request`; a form field too large to hold in memory is `413 payload_too_large`, so send
+`csv_file` as a file part and not as a text field.
+
+A file that is not UTF-8 text is `422 validation_error` with the message `The file is not
+UTF-8 text.`; one whose headers are all unrecognised is `422` with `That file does not look
+like an OMRON connect CSV export.`; one with no importable rows is `422` with `CSV export
+contains no importable rows`. A missing `csv_file`, or one posted as text instead of a
+file, is `422 validation_error` with the validator's `details`. Two imports that reach the
+database at the same instant can still collide: that is `409 conflict`, and re-posting the
+same file merges the rest. The route reads no query parameters, so any `?` parameter is
+`422 validation_error` — a `?dry_run` or `?preview` is refused rather than ignored.
+
 ## Refusals
 
-- Any method other than `GET` or `HEAD` on an API path is a `405` with
-  `error.message: "This API is read-only"`. `HEAD` is answered like `GET`, including the
-  envelope and `Cache-Control: no-store`.
+- Any method other than `GET` or `HEAD` on an API path other than `POST /api/v1/imports` is
+  a `405` with `error.message: "This endpoint does not accept that method"`. `HEAD` is
+  answered like `GET`, including the envelope and `Cache-Control: no-store`.
+- A request body on a read path, or on `POST /imports` as anything but
+  `multipart/form-data`, is a `415`. A body over 11 MB is a `413`.
 - An unknown path under `/api/v1/` is a `404` with the same envelope, not an HTML error
   page.
 - A `404` is also what another owner's measurement id returns, so the API never confirms

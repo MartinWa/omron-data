@@ -94,3 +94,15 @@ class ImportsOut(Envelope):
     next: str | None
     previous: str | None
     has_more: bool
+
+
+class ImportResultOut(Envelope):
+    file_name: str
+    readings: int
+    created: int
+    skipped: int
+    conflicts: int
+    overwritten: int
+    panels: int
+    invalid: int
+    already_imported: str | None

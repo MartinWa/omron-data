@@ -1,7 +1,7 @@
 [project]
 name = "omron-data"
 version = "0.1.0"
-description = "Self-hosted OMRON connect CSV import with a private SQLite database and a read-only JSON API"
+description = "Self-hosted OMRON connect CSV import with a private SQLite database and a versioned JSON API"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 license = "PolyForm-Noncommercial-1.0.0"
@@ -34,6 +34,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "S"]
 
 [tool.ruff.lint.per-file-ignores]
 "*/migrations/*.py" = ["E501"]
+"records/routers/*.py" = ["B008"]
 "tests/*.py" = ["S101", "E501"]
 "tests/settings.py" = ["E402", "F403", "S105"]
 "omron_data/settings.py" = ["S105"]
