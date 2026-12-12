@@ -678,6 +678,7 @@ but the directory does not hold, and a picture that nothing names.
 | `test_admin.py` | The read-only admin for measurements, runs and tokens |
 | `test_api_auth.py` | Bearer tokens, revoked and expired tokens, deactivated owners, shared prefixes |
 | `test_api_contract.py` | The envelope, every parameter guardrail, level and include, paging, `Cache-Control` |
+| `test_api_import.py` | The CSV import endpoint: counts, the ledger notice, owner scoping, refusals, size and media-type guards, the schema entry |
 | `test_shell.py` | The base template, the navigation, the account menu, the theme bootstrap, static assets, formatting filters |
 | `test_i18n.py` | The language cookie in both directions, the English-only admin and API, the number formatting per language, and the machine-readable values that stay unlocalised |
 | `test_translations.py` | Every marked message against the Swedish catalogue in both directions, that the catalogue is complete and compiles, and that a missing or stale compiled catalogue is reported |
