@@ -1049,6 +1049,9 @@ msgstr "Enhet"
 msgid "Up to {size} MB. Nothing is written until you confirm on the next page."
 msgstr "Upp till {size} MB. Inget skrivs förrän du bekräftar på nästa sida."
 
+msgid "Update available"
+msgstr "Uppdatering tillgänglig"
+
 msgid "Value"
 msgstr "Värde"
 

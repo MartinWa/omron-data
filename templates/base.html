@@ -94,7 +94,10 @@
     <div class="container footer-inner">
       <span class="footer-brand">
         omron-data
-        {{ app_version }}
+        <a href="{{ app_releases_url }}" rel="noreferrer"{% if app_check_updates and app_is_release and user.is_authenticated %} data-release-status-url="{% url 'release_status' %}"{% endif %}>
+          {{ app_version }}
+          <span class="update-indicator" data-update-indicator hidden title="{% translate 'Update available' %}"><span class="visually-hidden">{% translate "Update available" %}</span></span>
+        </a>
         <span aria-hidden="true">·</span>
         <a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>
       </span>
@@ -103,5 +106,6 @@
   {% block scripts %}{% endblock %}
   <script src="{% asset 'records/language.js' %}" defer></script>
   <script src="{% asset 'records/theme.js' %}" defer></script>
+  <script src="{% asset 'records/releases.js' %}" defer></script>
 </body>
 </html>

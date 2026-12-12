@@ -10,6 +10,7 @@ services:
       - OMRON_CSRF_TRUSTED_ORIGINS
       - OMRON_TIME_ZONE
       - OMRON_TRUSTED_PROXY
+      - OMRON_UPDATE_CHECK
     volumes:
       - ./data:/app/data
     restart: unless-stopped

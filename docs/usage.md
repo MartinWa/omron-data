@@ -53,8 +53,9 @@ admin, the JSON API and the generated reference stay English in either language.
 
 The user-icon button at the right of the header, named *Account*, opens the account menu:
 the signed-in username, *Tokens*, *API reference*, *Admin* for staff accounts, the
-language selector and *Log out*; the version and the GitHub link sit at the right-hand
-end of the footer. A click outside or Escape closes it, its links and controls stay in
+language selector and *Log out*; the version, which links to the releases page and grows a dot
+when a newer stable release exists, and the GitHub link sit at the right-hand end of the
+footer. A click outside or Escape closes it, its links and controls stay in
 the normal Tab order, and it still opens without JavaScript because the panel is a native
 popover. A browser without the Popover API hides that icon and shows the same entries as a
 plain row in the header instead, and that header scrolls away with the page rather than

@@ -14,6 +14,7 @@ from django.test import Client, override_settings
 from django.urls import reverse
 
 from omron_data.context_processors import REPOSITORY_URL
+from omron_data.releases import RELEASES_URL
 from records.templatetags.assets import asset
 from records.templatetags.formatting import axis_unit, elided_pages, isodate, num
 
@@ -690,11 +691,12 @@ def test_no_template_or_static_file_reaches_out_to_an_external_url():
     assert offenders == {}
 
 
-def test_the_only_external_link_a_rendered_page_carries_is_the_repository(client):
+def test_the_only_external_links_a_rendered_page_carries_reach_this_project(client):
     body: str = client.get(reverse("login")).content.decode()
 
     assert f'<a href="{REPOSITORY_URL}" rel="noreferrer">GitHub</a>' in body
-    assert set(URL.findall(body)) == {REPOSITORY_URL}
+    assert f'<a href="{RELEASES_URL}" rel="noreferrer"' in body
+    assert set(URL.findall(body)) == {REPOSITORY_URL, RELEASES_URL}
 
 
 @override_settings(DEBUG=False)

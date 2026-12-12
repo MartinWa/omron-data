@@ -23,7 +23,8 @@ report pages, imports and tokens over the pages it serves, and the same data ove
 token-authenticated API. The database stays yours: one file on one host, no account anywhere
 else, and each person's history is their own.
 
-- One container, one database file: no external services, no sidecar, no telemetry,
+- One container, one database file: no external services beyond the optional
+  release check (`OMRON_UPDATE_CHECK=false` turns it off), no sidecar, no telemetry,
   nothing loaded from a CDN
 - Merge, never replace: each export is a window, so imports add to the history and skip
   what is already stored

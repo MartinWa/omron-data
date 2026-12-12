@@ -104,6 +104,7 @@ def default_time_zone() -> str:
 
 OMRON_TIME_ZONE = default_time_zone()
 OMRON_VERSION = read_setting("OMRON_VERSION")
+UPDATE_CHECK_ENABLED = boolean_setting("OMRON_UPDATE_CHECK", default=True)
 
 INSTALLED_APPS = [
     "django.contrib.admin",

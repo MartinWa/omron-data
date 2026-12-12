@@ -7,6 +7,7 @@ from django.urls import path, reverse
 from django.utils import translation
 
 from omron_data.context_processors import REPOSITORY_URL
+from omron_data.releases import RELEASES_URL
 from omron_data.urls import urlpatterns as project_urlpatterns
 from omron_data.views import not_found, server_error
 
@@ -138,7 +139,7 @@ def test_neither_error_page_loads_an_external_script_or_stylesheet():
         assert re.search(r'<link[^>]*href="https?://', body) is None
         found = re.findall(r'(?:src|href)="(https?://[^"]+)"', body)
         assert found
-        assert set(found) == {REPOSITORY_URL}
+        assert set(found) == {REPOSITORY_URL, RELEASES_URL}
 
 
 @override_settings(**BROWSER)
