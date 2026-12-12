@@ -508,7 +508,6 @@ def test_the_preview_reports_a_diastolic_that_is_not_below_its_systolic(client, 
     assert "Systolic 120, Diastolic 150 do not form a blood pressure reading" in content
     assert "2024-09-02 08:00" in content
     assert content.count("2 rows affected") == 2
-    assert " rows affected" in content
     assert "outside the range" not in content
     assert "OMRON_TIME_ZONE" not in content
 
