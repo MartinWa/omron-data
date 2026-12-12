@@ -456,6 +456,47 @@ def test_a_diastolic_above_its_own_systolic_rejects_both_rows_of_that_moment(own
     assert not Measurement.objects.filter(owner=owner).exists()
 
 
+def test_a_diastolic_equal_to_its_own_systolic_rejects_both_rows_of_that_moment(owner):
+    at = datetime(2024, 6, 10, 8, 0)
+    rejected: list[Rejected] = []
+
+    result = import_readings(
+        owner,
+        [
+            Reading(at, "systolic_bp", Decimal("120")),
+            Reading(at, "diastolic_bp", Decimal("120")),
+        ],
+        rejected=rejected,
+    )
+
+    assert result == counts(invalid=2)
+    assert [item.kind for item in rejected] == [MISMATCH, MISMATCH]
+    assert not Measurement.objects.filter(owner=owner).exists()
+
+
+def test_the_rejected_pairs_keep_the_order_the_file_carries_them_in(owner):
+    rejected: list[Rejected] = []
+    moments = [datetime(2024, 6, day, 8, 0) for day in (12, 10, 11)]
+
+    result = import_readings(
+        owner,
+        [
+            Reading(at, metric, value)
+            for at in moments
+            for metric, value in (
+                ("systolic_bp", Decimal("120")),
+                ("diastolic_bp", Decimal("150")),
+            )
+        ],
+        rejected=rejected,
+    )
+
+    assert result == counts(invalid=6)
+    assert [(item.at.date(), item.metric) for item in rejected] == [
+        (at.date(), metric) for at in moments for metric in ("systolic_bp", "diastolic_bp")
+    ]
+
+
 @pytest.mark.parametrize(
     ("metric", "value"),
     [
@@ -919,6 +960,24 @@ def test_command_prints_one_indented_line_per_conflict(owner, tmp_path):
     )
     assert "total: 1 files, 3 readings, 0 created, 2 skipped, 1 conflicts, 0 overwritten" in text
     assert Measurement.objects.get(owner=owner, metric="systolic_bp").value == Decimal("145")
+
+
+def test_command_prints_a_line_for_each_row_of_a_rejected_pair(owner, tmp_path):
+    (tmp_path / "export.csv").write_text(
+        report("10 juni 2024,08:00,120,150,70,,"), encoding="utf-8"
+    )
+
+    out = StringIO()
+    call_command("import_omron", str(tmp_path), "--owner", "alice", stdout=out)
+
+    text = out.getvalue()
+    for metric, value in (("systolic_bp", "120"), ("diastolic_bp", "150")):
+        assert (
+            f"  2024-06-10 08:00 {metric}: {value} does not form a blood pressure reading "
+            "together with the other row of that moment, so it was not imported\n"
+        ) in text
+    assert "3 readings, 1 created" in text
+    assert "2 invalid" in text
 
 
 def test_command_overwrite_reimports_a_checksum_duplicate(owner, tmp_path):

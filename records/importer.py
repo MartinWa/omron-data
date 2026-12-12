@@ -152,7 +152,7 @@ def import_readings(
             counts["skipped"] += 1
             continue
         unique[key] = (reading, value)
-    for instant in {instant for _, instant in unique}:
+    for instant in dict.fromkeys(instant for _, instant in unique):
         systolic = unique.get(("systolic_bp", instant))
         diastolic = unique.get(("diastolic_bp", instant))
         if systolic is None or diastolic is None or diastolic[1] < systolic[1]:

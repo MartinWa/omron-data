@@ -952,8 +952,9 @@ def _rolling_average(points, minimum=1):
 
 
 def _reference_tone(value):
+    value = _whole(value)
     if value < LOW_SYSTOLIC:
-        return "cat-elevated"
+        return "cat-low"
     for band in REFERENCE_BANDS["blood_pressure"]:
         if band["from"] <= value and (band["to"] is None or value < band["to"]):
             return band["tone"]
@@ -961,8 +962,9 @@ def _reference_tone(value):
 
 
 def _diastolic_tone(value):
+    value = _whole(value)
     if value < LOW_DIASTOLIC:
-        return "cat-elevated"
+        return "cat-low"
     if value >= 90:
         return "cat-danger"
     if value >= 80:
@@ -972,7 +974,7 @@ def _diastolic_tone(value):
 
 def _category_legend():
     legend = [
-        {"label": gettext("Low: systolic <90 or diastolic <60"), "class": "cat-elevated"},
+        {"label": gettext("Low: systolic <90 or diastolic <60"), "class": "cat-low"},
         {"label": gettext("Normal <120 mmHg"), "class": "cat-ok"},
     ]
     for band in REFERENCE_BANDS["blood_pressure"]:
@@ -989,7 +991,7 @@ LOW_RANK = -1
 CRISIS_RANK = 4
 AVERAGE_READINGS = 3
 RANK_TONES = {
-    LOW_RANK: "cat-elevated",
+    LOW_RANK: "cat-low",
     0: "cat-ok",
     1: "cat-elevated",
     2: "cat-stage1",
@@ -1039,7 +1041,7 @@ def _category_rank(systolic, diastolic):
 def _bp_category(systolic, diastolic):
     rank = _category_rank(systolic, diastolic)
     if rank == LOW_RANK:
-        return {"text": gettext("Low"), "class": "band-warn"}
+        return {"text": gettext("Low"), "class": "band-low"}
     if rank == 4:
         return {"text": gettext("Hypertensive crisis"), "class": "band-danger"}
     if rank == 3:
@@ -1101,8 +1103,15 @@ def _blood_pressure_card(series, resolved):
             points.append(((point["date"] - start).days, point["value"], tone, title))
         return points
 
-    systolic_average = _rolling_average(systolic, minimum=AVERAGE_READINGS)
-    diastolic_average = _rolling_average(diastolic, minimum=AVERAGE_READINGS)
+    complete = [
+        pair for _, pair in sorted(pairs.items()) if "systolic" in pair and "diastolic" in pair
+    ]
+    systolic_average = _rolling_average(
+        [pair["systolic"] for pair in complete] or systolic, minimum=AVERAGE_READINGS
+    )
+    diastolic_average = _rolling_average(
+        [pair["diastolic"] for pair in complete] or diastolic, minimum=AVERAGE_READINGS
+    )
     systolic_marks = [
         (
             (point["date"] - start).days,
@@ -1115,7 +1124,7 @@ def _blood_pressure_card(series, resolved):
             _whole(point["value"]) > 180 or pair_rank.get(point["at"], 0) == CRISIS_RANK,
         )
         for point in systolic
-        if point["value"] >= 140
+        if _whole(point["value"]) >= 140
     ]
     diastolic_marks = [
         (
@@ -1129,10 +1138,7 @@ def _blood_pressure_card(series, resolved):
             _whole(point["value"]) > 120 or pair_rank.get(point["at"], 0) == CRISIS_RANK,
         )
         for point in diastolic
-        if point["value"] >= 90
-    ]
-    complete = [
-        pair for _, pair in sorted(pairs.items()) if "systolic" in pair and "diastolic" in pair
+        if _whole(point["value"]) >= 90
     ]
 
     def average_of(entries):

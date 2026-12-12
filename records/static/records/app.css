@@ -25,6 +25,7 @@
   --avg-line: #475569;
   --cat-elevated: #a16207;
   --cat-stage1: #c2410c;
+  --cat-low: #1d4ed8;
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -57,6 +58,7 @@
     --avg-line: #94a3b8;
     --cat-elevated: #eab308;
     --cat-stage1: #fb923c;
+    --cat-low: #93c5fd;
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa6b4' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   }
 }
@@ -86,6 +88,7 @@
   --avg-line: #94a3b8;
   --cat-elevated: #eab308;
   --cat-stage1: #fb923c;
+  --cat-low: #93c5fd;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa6b4' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 }
 
@@ -690,6 +693,11 @@ main.container {
 
 .card-head h2 {
   margin: 0;
+}
+
+.card-head-notes {
+  display: grid;
+  gap: 0.15rem;
 }
 
 .muted {
@@ -1997,6 +2005,10 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
   color: var(--success);
 }
 
+.band-low {
+  color: var(--cat-low);
+}
+
 .chart-line {
   fill: none;
   stroke-width: 2;
@@ -2065,6 +2077,10 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
 .chart-dot.dot-latest {
   stroke: var(--text);
   stroke-width: 2;
+}
+
+.chart-dot.cat-low {
+  fill: var(--cat-low);
 }
 
 .chart-dot.cat-ok {
@@ -2153,6 +2169,10 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
+}
+
+.legend-swatch.cat-low {
+  background: var(--cat-low);
 }
 
 .legend-swatch.cat-ok {
@@ -2684,6 +2704,7 @@ body:has(#custom-range-popover:popover-open) button[popovertarget="custom-range-
     --avg-line: #475569;
     --cat-elevated: #a16207;
     --cat-stage1: #c2410c;
+    --cat-low: #1d4ed8;
     --chevron: none;
   }
 

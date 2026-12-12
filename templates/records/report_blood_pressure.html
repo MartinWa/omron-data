@@ -38,10 +38,12 @@
   <div class="card-head">
     <h2>{% translate "Blood pressure" %}</h2>
     {% if blood_pressure.latest %}
-    <span class="muted small">{% blocktranslate trimmed with latest=blood_pressure.latest %}Latest {{ latest }} · AHA category:{% endblocktranslate %} <span class="{{ blood_pressure.category.class }}">{{ blood_pressure.category.text }}</span></span>
-    {% if blood_pressure.average %}
-    <span class="muted small">{% blocktranslate trimmed with average=blood_pressure.average.text readings=blood_pressure.average.count %}Average {{ average }} of {{ readings }} readings · AHA category:{% endblocktranslate %} <span class="{{ blood_pressure.average.category.class }}">{{ blood_pressure.average.category.text }}</span></span>
-    {% endif %}
+    <div class="card-head-notes">
+      <span class="muted small">{% blocktranslate trimmed with latest=blood_pressure.latest %}Latest {{ latest }} · AHA category:{% endblocktranslate %} <span class="{{ blood_pressure.category.class }}">{{ blood_pressure.category.text }}</span></span>
+      {% if blood_pressure.average %}
+      <span class="muted small">{% blocktranslate trimmed with average=blood_pressure.average.text readings=blood_pressure.average.count|num %}Average {{ average }} of {{ readings }} readings · AHA category:{% endblocktranslate %} <span class="{{ blood_pressure.average.category.class }}">{{ blood_pressure.average.category.text }}</span></span>
+      {% endif %}
+    </div>
     {% else %}
     <span class="muted small">{% translate "Systolic and diastolic" %}</span>
     {% endif %}

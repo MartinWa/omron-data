@@ -392,18 +392,16 @@ def _unstorable_sentence(values: list[str], hidden: int, count: int) -> str:
     ) % {"values": listed}
 
 
-def _mismatch_sentence(values: list[str], hidden: int, count: int) -> str:
+def _mismatch_sentence(values: list[str], hidden: int) -> str:
     listed = ", ".join(values)
     if hidden:
         listed = gettext("%(values)s and %(count)s more") % {
             "values": listed,
             "count": num(hidden),
         }
-    return ngettext(
-        "%(values)s do not form a blood pressure reading, so it is not imported.",
-        "%(values)s do not form a blood pressure reading, so they are not imported.",
-        count,
-    ) % {"values": listed}
+    return gettext("%(values)s do not form a blood pressure reading, so they are not imported.") % {
+        "values": listed
+    }
 
 
 def _confirm_summary(created: int, panels: int) -> str:
@@ -517,6 +515,10 @@ def _display_summary(summary: dict) -> dict:
     ]
     return summary | {
         "confirm_summary": _confirm_summary(counts["created"], counts["panels"]),
+        "warning_total": sum(
+            summary.get(field, 0)
+            for field in ("conflict_total", "invalid_total", "unstorable_total", "mismatch_total")
+        ),
         "invalid_sentence": _invalid_sentence(
             summary["invalid"],
             summary["invalid_hidden"],
@@ -527,7 +529,6 @@ def _display_summary(summary: dict) -> dict:
         "mismatch_sentence": _mismatch_sentence(
             [f"{item['metric']} {item['value']}" for item in mismatch],
             summary.get("mismatch_hidden", 0),
-            summary.get("mismatch_total", 0),
         ),
         "unstorable_sentence": _unstorable_sentence(
             [f"{item['metric']} {item['value']}" for item in unstorable],

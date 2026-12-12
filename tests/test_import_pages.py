@@ -29,6 +29,7 @@ from records.views import (
     RUN_NOT_FOUND_MESSAGE,
     TOO_LARGE_MESSAGE,
     UNREADABLE_REPORT_MESSAGE,
+    _display_summary,
 )
 from tests.test_import import report, window
 
@@ -504,8 +505,32 @@ def test_the_preview_reports_a_diastolic_that_is_not_below_its_systolic(client, 
     assert response.context["summary"]["unstorable_total"] == 0
     assert "The file holds a diastolic that is not below its systolic" in content
     assert "do not form a blood pressure reading, so they are not imported." in content
+    assert "Systolic 120, Diastolic 150 do not form a blood pressure reading" in content
+    assert "2024-09-02 08:00" in content
+    assert content.count("2 rows affected") == 2
+    assert " rows affected" in content
     assert "outside the range" not in content
     assert "OMRON_TIME_ZONE" not in content
+
+
+@pytest.mark.django_db
+def test_a_summary_staged_before_the_mismatch_warning_still_counts_its_rows():
+    summary = _display_summary(
+        {
+            "counts": {"created": 0, "panels": 0},
+            "invalid": [],
+            "invalid_hidden": 0,
+            "readings": [],
+            "conflicts": [],
+            "conflict_total": 2,
+            "invalid_total": 1,
+        }
+    )
+
+    assert summary["warning_total"] == 3
+    assert summary["mismatch_sentence"] == (
+        " do not form a blood pressure reading, so they are not imported."
+    )
 
 
 @pytest.mark.django_db

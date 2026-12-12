@@ -48,11 +48,11 @@
 </div>
 {% endif %}
 
-{% if summary.conflict_total or summary.invalid_total or summary.unstorable_total or summary.mismatch_total %}
+{% if summary.warning_total %}
 <div class="card">
   <div class="card-head">
     <h2>{% translate "Warnings" %}</h2>
-    <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.conflict_total|add:summary.invalid_total|add:summary.unstorable_total|add:summary.mismatch_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
+    <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.warning_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
   </div>
   <ul class="warning-groups">
     {% if summary.conflict_total %}
@@ -111,6 +111,27 @@
           <span class="badge badge-warning">{% blocktranslate trimmed count n=summary.mismatch_total %}{{ n }} row affected{% plural %}{{ n }} rows affected{% endblocktranslate %}</span>
           <span>{% translate "The file holds a diastolic that is not below its systolic" %}</span>
         </summary>
+        <div class="table-wrap">
+          <table class="table">
+            <caption class="visually-hidden">{% translate "Readings whose pair does not form a blood pressure" %}</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="nowrap">{% translate "Measured" %}</th>
+                <th scope="col">{% translate "Reading" %}</th>
+                <th scope="col" class="num">{% translate "In file" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in summary.mismatch %}
+              <tr>
+                <td class="muted nowrap">{{ row.at }}</td>
+                <td>{{ row.metric }}</td>
+                <td class="num">{{ row.value }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
         <p class="warning-lines">
           {{ summary.mismatch_sentence }}{% if summary.mismatch_hidden %} {% blocktranslate trimmed with shown=summary.mismatch|length total=summary.mismatch_total %}Showing the first {{ shown }} of {{ total }}.{% endblocktranslate %}{% endif %}
         </p>

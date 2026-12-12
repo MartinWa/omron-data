@@ -39,7 +39,7 @@ PANEL = "blood_pressure"
 LOW_SYSTOLIC = 90
 LOW_DIASTOLIC = 60
 MORNING_HOURS = range(4, 11)
-EVENING_HOURS = range(16, 22)
+EVENING_HOURS = range(16, 24)
 
 REFERENCE_BANDS = {
     "blood_pressure": [

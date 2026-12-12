@@ -382,7 +382,7 @@ msgstr ""
 "steg 1, 140 och högre steg 2, med motsvarande diastoliska värden 80/90 mmHg, och lågt när det "
 "systoliska är under 90 eller det diastoliska under 60. Ett 7-dagarsmedel på 130/80 mmHg eller "
 "mer är hypertoni steg 1. Sidan färgar ett hemvärde efter mottagningens gränser, medan "
-"riktlinjens egen korrespondens parar ihop 135/85 hemma med 140/90 på mottagningen. Streckade "
+"riktlinjens egen jämförelsetabell parar ihop 135/85 hemma med 140/90 på mottagningen. Streckade "
 "linjer markerar gränserna 130 och 80 mmHg där axeln når dem."
 
 msgid "Elevated"
@@ -794,6 +794,9 @@ msgstr "Mätningar per veckodag från %(period)s"
 
 msgid "Readings that differ from the stored value"
 msgstr "Mätningar som skiljer sig från det sparade värdet"
+
+msgid "Readings whose pair does not form a blood pressure"
+msgstr "Mätningar vars par inte bildar ett blodtryck"
 
 msgid "Readings whose value is outside the range this app stores"
 msgstr "Mätningar vars värde ligger utanför intervallet appen lagrar"
@@ -1230,10 +1233,8 @@ msgstr[1] "%(title)s den %(date)s: %(n)s mätningar"
 msgid "%(values)s and %(count)s more"
 msgstr "%(values)s och %(count)s till"
 
-msgid "%(values)s do not form a blood pressure reading, so it is not imported."
-msgid_plural "%(values)s do not form a blood pressure reading, so they are not imported."
-msgstr[0] "%(values)s bildar ingen blodtrycksmätning, så den importeras inte."
-msgstr[1] "%(values)s bildar ingen blodtrycksmätning, så de importeras inte."
+msgid "%(values)s do not form a blood pressure reading, so they are not imported."
+msgstr "%(values)s bildar ingen blodtrycksmätning, så de importeras inte."
 
 msgid "%(values)s is outside the range this app stores, so it is not imported."
 msgid_plural "%(values)s are outside the range this app stores, so they are not imported."
