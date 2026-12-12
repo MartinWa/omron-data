@@ -16,6 +16,7 @@ ENVIRONMENT_KEYS = (
     "OMRON_TRUSTED_PROXY",
     "OMRON_TIME_ZONE",
     "OMRON_STATIC_ROOT",
+    "OMRON_UPDATE_CHECK",
     "OMRON_VERSION",
     "OMRON_DB_PATH",
 )
@@ -243,6 +244,19 @@ def test_the_default_static_root_ends_with_staticfiles(monkeypatch):
     module = reload_settings(monkeypatch, {"OMRON_SECRET_KEY": REAL_KEY})
 
     assert Path(module.STATIC_ROOT).name == "staticfiles"
+
+
+def test_the_update_check_is_on_unless_the_operator_turns_it_off(monkeypatch):
+    module = reload_settings(monkeypatch, {"OMRON_SECRET_KEY": REAL_KEY})
+
+    assert module.UPDATE_CHECK_ENABLED is True
+
+    turned_off = {"OMRON_SECRET_KEY": REAL_KEY, "OMRON_UPDATE_CHECK": "false"}
+    assert reload_settings(monkeypatch, turned_off).UPDATE_CHECK_ENABLED is False
+
+    word = {"OMRON_SECRET_KEY": REAL_KEY, "OMRON_UPDATE_CHECK": "maybe"}
+    with pytest.raises(ImproperlyConfigured, match="OMRON_UPDATE_CHECK must be true or false"):
+        reload_settings(monkeypatch, word)
 
 
 def test_the_sqlite_connection_waits_for_a_lock_and_takes_the_write_lock_first():
