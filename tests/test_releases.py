@@ -107,6 +107,18 @@ def test_latest_version_reads_and_caches_the_github_release(monkeypatch):
     assert [request.full_url for request, _ in asked] == [releases.LATEST_RELEASE_API]
 
 
+def test_a_page_load_that_finds_the_check_running_answers_without_asking_github(monkeypatch):
+    """A burst of page loads must cost one GitHub call, not one per request."""
+    asked = github_answer(monkeypatch, release_payload("0.2.0"))
+    releases._check_lock.acquire()
+    try:
+        assert releases.latest_version() is None
+    finally:
+        releases._check_lock.release()
+
+    assert asked == []
+
+
 def test_the_github_check_identifies_itself_and_gives_up_after_three_seconds(monkeypatch):
     asked = github_answer(monkeypatch, release_payload("0.2.0"))
 
