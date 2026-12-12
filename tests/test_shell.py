@@ -377,7 +377,7 @@ def test_the_category_dot_colours_keep_a_3_to_1_contrast_on_the_card_surface():
     }
     for name, block in blocks.items():
         variables = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{3,6});", block))
-        for cat_key in ("success", "cat-elevated", "cat-stage1", "danger"):
+        for cat_key in ("success", "cat-elevated", "cat-stage1", "danger", "cat-low"):
             ratio = _contrast(variables[cat_key], variables["surface"])
             assert ratio >= 3, (name, cat_key, round(ratio, 2))
     for name, block in blocks.items():
@@ -576,6 +576,7 @@ def test_the_category_dot_and_legend_styles_exist_for_every_category_class():
     assert "chart-band" not in css
     for cat, variable in (
         ("cat-ok", "success"),
+        ("cat-low", "cat-low"),
         ("cat-elevated", "cat-elevated"),
         ("cat-stage1", "cat-stage1"),
         ("cat-danger", "danger"),

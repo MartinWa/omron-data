@@ -33,8 +33,10 @@ from records.reports import (
     _bp_category,
     _bucket_count,
     _day_start,
+    _diastolic_tone,
     _fetch_window,
     _history,
+    _reference_tone,
     _rolling_average,
     _tick_bucket_label,
     build_metric_report,
@@ -2025,6 +2027,7 @@ def test_the_blood_pressure_card_draws_two_panels_with_coloured_dots_and_a_categ
     assert all(dot["class"].startswith("cat-") for dot in chart["lines"][0]["dots"])
     assert all(dot["class"].startswith("cat-") for dot in chart["lines"][1]["dots"])
     assert [(item["class"], item["label"]) for item in card["category_legend"]] == [
+        ("cat-low", "Low: systolic <90 or diastolic <60"),
         ("cat-ok", "Normal <120 mmHg"),
         ("cat-elevated", "Elevated 120–129 mmHg"),
         ("cat-stage1", "Stage 1 130–139 mmHg"),
@@ -2036,9 +2039,11 @@ def test_the_blood_pressure_card_draws_two_panels_with_coloured_dots_and_a_categ
     assert card["pulse_chart"]["xlabels"] == chart["xlabels"]
     assert response.context["period_label"] in chart["aria_label"]
     assert "All three series share one axis" not in body
-    assert "135/85" in body
+    assert "A 7-day average of 130/80 mmHg or higher is stage 1 hypertension." in body
+    assert "pairs a home 135/85 with an office 140/90" in body
     assert "coloured by the AHA/ACC 2017 category" in body
     assert '<span class="legend-swatch legend-dot cat-danger"></span>Stage 2 ≥140 mmHg' in body
+    assert '<div class="card-head-notes">' in body
     assert "AHA category:" in body
     assert card["category"]["text"] in body
     assert '<th scope="col">Note</th>' in body
@@ -2117,6 +2122,7 @@ def test_the_blood_pressure_dots_carry_the_aha_tone_and_the_axis_is_not_stretche
         )
     ]
     assert swatches == [
+        ("cat-low", "Low: systolic <90 or diastolic <60"),
         ("cat-ok", "Normal <120 mmHg"),
         ("cat-elevated", "Elevated 120–129 mmHg"),
         ("cat-stage1", "Stage 1 130–139 mmHg"),
@@ -2187,6 +2193,195 @@ def test_the_latest_reading_pair_is_classified_into_an_aha_category():
     assert _bp_category(120, 90) == {"text": "Stage 2", "class": "band-danger"}
     assert _bp_category(181, 110) == {"text": "Hypertensive crisis", "class": "band-danger"}
     assert _bp_category(130, 121) == {"text": "Hypertensive crisis", "class": "band-danger"}
+
+
+def test_a_reading_below_the_low_threshold_is_called_low_and_anything_high_still_wins():
+    assert _bp_category(85, 55) == {"text": "Low", "class": "band-low"}
+    assert _bp_category(105, 55) == {"text": "Low", "class": "band-low"}
+    assert _bp_category(85, 95) == {"text": "Stage 2", "class": "band-danger"}
+    assert _bp_category(90, 60) == {"text": "Normal", "class": "band-ok"}
+
+
+def test_a_reading_is_classified_by_the_whole_number_it_is_printed_as():
+    assert _bp_category(129.5, 70) == {"text": "Stage 1", "class": "band-warn"}
+    assert _bp_category(119.4, 79) == {"text": "Normal", "class": "band-ok"}
+
+
+@pytest.mark.django_db
+def test_the_blood_pressure_card_reports_the_window_average_and_the_two_day_moments(client, db):
+    user = get_user_model().objects.create_user(username="moments")
+    today = timezone.localdate()
+    readings = (
+        (today - timedelta(days=2), time(8, 0), 130, 85),
+        (today - timedelta(days=1), time(8, 0), 128, 84),
+        (today, time(8, 0), 132, 86),
+        (today, time(20, 0), 122, 78),
+    )
+    rows = []
+    for day, clock, systolic, diastolic in readings:
+        at = datetime.combine(day, clock, tzinfo=zone())
+        panel = Measurement.objects.create(owner=user, metric=PANEL, at=at, unit="", note="")
+        for metric, value in (("systolic_bp", systolic), ("diastolic_bp", diastolic)):
+            row = measurement(user, metric, at, value)
+            row.parent = panel
+            rows.append(row)
+    Measurement.objects.bulk_create(rows)
+    client.force_login(user)
+
+    response = client.get(bp_url(), {"range": "30d"})
+    body = content_of(response)
+    card = response.context["blood_pressure"]
+
+    assert card["latest"] == "122/78 mmHg"
+    assert card["average"]["text"] == "128/83 mmHg"
+    assert card["average"]["category"]["text"] == "Stage 1"
+    assert card["moments"] == (
+        "Morning 04:00–10:59: 130/85 mmHg · Stage 1 · 3 readings"
+        " · Evening 16:00–23:59: 122/78 mmHg · Elevated · 1 reading"
+    )
+    assert "Average 128/83 mmHg of 4 readings · AHA category:" in body
+    assert "Morning 04:00–10:59" in body
+    assert '<th scope="col" class="num">7-day average</th>' in body
+    assert card["rows"][-1]["average"] == "128/83"
+    assert len(card["chart"]["references"]) == 2
+
+
+@pytest.mark.django_db
+def test_the_average_column_stays_empty_until_the_window_holds_three_readings(client, db):
+    user = get_user_model().objects.create_user(username="two-readings")
+    today = timezone.localdate()
+    rows = []
+    for offset in (1, 0):
+        at = moment(today - timedelta(days=offset))
+        panel = Measurement.objects.create(owner=user, metric=PANEL, at=at, unit="", note="")
+        for metric, value in (("systolic_bp", 130), ("diastolic_bp", 85)):
+            row = measurement(user, metric, at, value)
+            row.parent = panel
+            rows.append(row)
+    Measurement.objects.bulk_create(rows)
+    client.force_login(user)
+
+    card = client.get(bp_url(), {"range": "30d"}).context["blood_pressure"]
+
+    assert [row["average"] for row in card["rows"]] == ["—", "—"]
+    assert card["average"]["text"] == "130/85 mmHg"
+    assert [line["label"] for line in card["chart"]["lines"]] == ["Systolic", "Diastolic"]
+
+
+def _pairs(owner, readings):
+    rows = []
+    for day, clock, systolic, diastolic in readings:
+        at = datetime.combine(day, clock, tzinfo=zone())
+        rows.append(Measurement(owner=owner, metric=PANEL, at=at, unit="", note=""))
+        rows.append(measurement(owner, "systolic_bp", at, systolic))
+        rows.append(measurement(owner, "diastolic_bp", at, diastolic))
+    Measurement.objects.bulk_create(rows)
+
+
+@pytest.mark.django_db
+def test_the_overview_reports_the_window_average_of_the_complete_pairs(client, db):
+    user = get_user_model().objects.create_user(username="overview-average")
+    today = timezone.localdate()
+    _pairs(
+        user,
+        [
+            (today - timedelta(days=2), time(8, 0), 130, 85),
+            (today - timedelta(days=1), time(8, 0), 128, 84),
+            (today, time(8, 0), 132, 86),
+        ],
+    )
+    client.force_login(user)
+
+    response = client.get(reverse("reports"), {"range": "30d"})
+    summary = response.context["blood_pressure"]
+
+    assert response.status_code == 200
+    assert summary["latest"] == "132/86 mmHg"
+    assert summary["average"] == {
+        "text": "130/85 mmHg",
+        "category": {"text": "Stage 1", "class": "band-warn"},
+        "count": 3,
+    }
+    assert "Average 130/85 mmHg of 3 readings ·" in content_of(response)
+
+
+@pytest.mark.django_db
+def test_a_crisis_reading_gets_the_thicker_ring_on_the_page(client, db):
+    user = get_user_model().objects.create_user(username="crisis-ring")
+    _pairs(user, [(timezone.localdate(), time(8, 0), 185, 125)])
+    client.force_login(user)
+
+    response = client.get(bp_url(), {"range": "all"})
+    body = content_of(response)
+    marks = [
+        mark
+        for line in response.context["blood_pressure"]["chart"]["lines"]
+        for mark in line["marks"]
+    ]
+
+    assert [(mark["class"], mark["crisis"]) for mark in marks] == [
+        ("series-1 outlier-crisis", True),
+        ("series-2 outlier-crisis", True),
+    ]
+    assert 'class="chart-dot series-1 outlier-crisis outlier"' in body
+    assert 'class="chart-dot series-2 outlier-crisis outlier"' in body
+
+
+@pytest.mark.django_db
+def test_an_unpaired_reading_stays_out_of_the_pair_average(client, db):
+    user = get_user_model().objects.create_user(username="orphan-average")
+    today = timezone.localdate()
+    _pairs(
+        user,
+        [
+            (today - timedelta(days=2), time(8, 0), 130, 85),
+            (today - timedelta(days=1), time(8, 0), 128, 84),
+            (today, time(8, 0), 132, 86),
+        ],
+    )
+    orphan = datetime.combine(today - timedelta(days=5), time(8, 0), tzinfo=zone())
+    Measurement.objects.create(
+        owner=user, metric="diastolic_bp", at=orphan, value=Decimal("150"), unit="mmHg"
+    )
+    client.force_login(user)
+
+    card = client.get(bp_url(), {"range": "30d"}).context["blood_pressure"]
+
+    assert card["average"]["text"] == "130/85 mmHg"
+    assert card["average"]["count"] == 3
+    assert card["rows"][0]["diastolic"] == "150"
+    assert card["rows"][0]["average"] == "—"
+    assert card["rows"][-1]["average"] == "130/85"
+
+
+def test_the_fallback_tone_is_the_whole_number_the_reading_prints_as():
+    assert _reference_tone(129.5) == "cat-stage1"
+    assert _reference_tone(129.4) == "cat-elevated"
+    assert _reference_tone(89.5) == "cat-ok"
+    assert _reference_tone(89.4) == "cat-low"
+    assert _diastolic_tone(89.5) == "cat-danger"
+    assert _diastolic_tone(59.5) == "cat-ok"
+    assert _diastolic_tone(59.4) == "cat-low"
+
+
+@pytest.mark.django_db
+def test_a_reading_half_a_millimetre_over_a_threshold_rings_the_dot_it_prints_as(client, db):
+    user = get_user_model().objects.create_user(username="half-mm")
+    today = timezone.localdate()
+    _pairs(user, [(today, time(8, 0), 139.5, 89.5)])
+    client.force_login(user)
+
+    chart = client.get(bp_url(), {"range": "all"}).context["blood_pressure"]["chart"]
+    stamp = f"{today:%d %b %Y} 08:00"
+
+    assert [dot["class"] for dot in chart["lines"][0]["dots"]] == ["cat-danger"]
+    assert [dot["class"] for dot in chart["lines"][1]["dots"]] == ["cat-danger"]
+    assert [mark["title"] for mark in chart["lines"][0]["marks"]] == [
+        f"Systolic 140 mmHg on {stamp}"
+    ]
+    assert [mark["title"] for mark in chart["lines"][1]["marks"]] == [
+        f"Diastolic 90 mmHg on {stamp}"
+    ]
 
 
 def test_the_weight_card_draws_daily_points_a_seven_day_average_and_a_latest_dot(signed_in):

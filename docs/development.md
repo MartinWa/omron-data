@@ -260,14 +260,21 @@ page computes a coordinate, and no template does arithmetic.
   `<title>`) with the arrow keys (Home/End jump to the ends) and marks it with
   `.chart-point-active`. A line may carry `marks` — outlier readings —
   rendered as decorative `chart-dot … outlier` rings (`fill: none; pointer-events: none`, no
-  `<title>`, so the category-coloured dot underneath keeps the hover and AT text). The
+  `<title>`, so the category-coloured dot underneath keeps the hover and AT text); a mark whose
+  fourth element is true draws as `outlier-crisis` with a thicker ring, which the blood-pressure
+  card sets for a crisis reading. A `references` tuple of `(value, label)` pairs draws one
+  dashed horizontal line per value that falls inside the axis, and `line_chart` drops the ones
+  the domain does not reach (`BP_REFERENCES` is 130 and 80). The
   `<svg>` only gets `tabindex="0"` when the chart actually has markers (any bars, or lines with
   dots), and `chart-tips.js` no-ops on keydown when there are none. The blood-pressure category
   thresholds are data in `records/models.py` (`REFERENCE_BANDS`), never hex in Python, and each
   band also carries a `tone` class (`cat-elevated` / `cat-stage1` / `cat-danger`, with `cat-ok`
-  below 120) that `_reference_tone`, `_diastolic_tone` and the category legend use for the dot
-  and legend-swatch fills, so all four AHA categories are visually distinct; dots get a thin
-  surface-coloured halo stroke so the fill reads clearly. Systolic and diastolic are paired by
+  below 120 and `cat-low` under the low thresholds) that `_reference_tone`, `_diastolic_tone`
+  and the category legend use for the dot and legend-swatch fills, so all five AHA categories
+  are visually distinct and no two legend swatches share a colour; dots get a thin
+  surface-coloured halo stroke so the fill reads clearly. `_reference_tone`, `_diastolic_tone`,
+  the outlier filters and `_category_rank` all classify `_whole(value)`, never the raw decimal,
+  so a `129.5` that prints as `130` also colours, rings and reads as stage 1. Systolic and diastolic are paired by
   timestamp and both dots of a reading get the higher category (`_category_rank` +
   `RANK_TONES`), with the pair and category name in the dot's `<title>` (`141/92 mmHg —
   Stage 2`); single-component readings fall back to their own value's band. The
@@ -310,9 +317,12 @@ page computes a coordinate, and no template does arithmetic.
   hover.
 - The card builders (`_blood_pressure_card`, `_weight_card`, `_composition_card`,
   `_consistency_card`, `_weekly_card`, `_weekday_card`) sit on top of those
-  two functions. `_rolling_average(points)` is a single pass: points are grouped by day, sorted
-  once, and a `deque` with a running sum keeps the trailing 7-day window, averaging every
-  reading day from the first one on; an `avg` line only breaks where `max_gap` splits it.
+  two functions. `_rolling_average(points, minimum=1)` is a single pass: points are grouped by
+  day, sorted once, and a `deque` with a running sum keeps the trailing 7-day window, averaging
+  every reading day from the first one on unless the caller raises `minimum`, as the
+  blood-pressure card does with `AVERAGE_READINGS` (3) so a single reading is never called an
+  average; that card also feeds it complete pairs only, falling back to the metric's own series
+  when the window holds no pair at all; an `avg` line only breaks where `max_gap` splits it.
   `_consistency_card` always grids the same strip: `HEATMAP_WEEKS` (53) whole Monday-to-Sunday
   columns — a year and a week — running from the Monday 370 days before the Sunday of the week
   that holds the resolved end. That strip ends on or up to six days after the resolved end, so a
@@ -455,8 +465,9 @@ page computes a coordinate, and no template does arithmetic.
   helpers over the series and the resolved window: `_bp_summary(series, resolved)` pairs each
   systolic reading with the diastolic one stored at the same moment, and returns the latest
   pair with `_pressure_text` and `_bp_category`, the first-to-latest change of the systolic
-  value as `delta(..., suffix=" mmHg", precision=0, harm="up")`, the number of
-  pairs and the window; `_weight_summary(series, resolved)` returns the latest weight through
+  value as `delta(..., suffix=" mmHg", precision=0, harm="up")`, the mean of those pairs with
+  its own category under `average` (left `None` for a single pair, which `latest` already
+  names), the number of pairs and the window; `_weight_summary(series, resolved)` returns the latest weight through
   `_kg_text` with the first-to-last change in kilograms (`harm="none"`) and the same count and
   window; `_composition_summary(series, resolved)` returns one row per metric in
   `COMBINED_COMPOSITION` with `_pct_text`, its own first-to-last change in percent

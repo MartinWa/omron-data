@@ -8,6 +8,14 @@
     <text class="chart-tick chart-tick-x" x="{{ label.x|unlocalize }}" y="{{ chart.plot_bottom|unlocalize }}" dy="20" text-anchor="{% if forloop.first %}start{% elif forloop.last %}end{% else %}middle{% endif %}">{{ label.label }}</text>
     {% endfor %}
   </g>
+  {% if chart.references %}
+  <g class="chart-references" aria-hidden="true">
+    {% for reference in chart.references %}
+    <line class="chart-reference" x1="{{ chart.left|unlocalize }}" y1="{{ reference.y|unlocalize }}" x2="{{ chart.right_edge|unlocalize }}" y2="{{ reference.y|unlocalize }}"></line>
+    <text class="chart-reference-label" x="{{ chart.right_edge|unlocalize }}" y="{{ reference.y|unlocalize }}" dy="-4" text-anchor="end">{{ reference.label }}</text>
+    {% endfor %}
+  </g>
+  {% endif %}
   {% if chart.kind == "bars" %}
   <g class="chart-bars">
     {% for bar in chart.bars %}
@@ -36,7 +44,7 @@
     {% endif %}
     {% endfor %}
     {% for mark in line.marks %}
-    <circle class="chart-dot {{ mark.class }} outlier" cx="{{ mark.x|unlocalize }}" cy="{{ mark.y|unlocalize }}" r="4"></circle>
+    <circle class="chart-dot {{ mark.class }} outlier" cx="{{ mark.x|unlocalize }}" cy="{{ mark.y|unlocalize }}" r="{% if mark.crisis %}6{% else %}4{% endif %}"></circle>
     {% endfor %}
     {% endfor %}
   </g>

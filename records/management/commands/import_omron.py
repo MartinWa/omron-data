@@ -12,6 +12,7 @@ from parsing.report import UnknownReportError
 from records.importer import (
     COUNTS,
     INVALID,
+    MISMATCH,
     REPORTED,
     UNSTORABLE,
     Rejected,
@@ -61,10 +62,15 @@ def _rejected_line(item: Rejected) -> str:
             f"  {item.at:%Y-%m-%d %H:%M} does not exist in {settings.OMRON_TIME_ZONE}, "
             "so it was not imported; check OMRON_TIME_ZONE if the zone is wrong"
         )
+    if item.kind == MISMATCH:
+        return (
+            f"  {stamp(item.at)} {item.metric}: {_value(item.incoming)} does not form a blood "
+            "pressure reading together with the other row of that moment, so it was not imported"
+        )
     if item.kind == UNSTORABLE:
         return (
-            f"  {stamp(item.at)} {item.metric}: {_value(item.incoming)} is not a number the "
-            "column can hold, so it was not imported"
+            f"  {stamp(item.at)} {item.metric}: {_value(item.incoming)} is outside the range "
+            "this app stores, so it was not imported"
         )
     return (
         f"  {stamp(item.at)} {item.metric}: stored {_value(item.stored)}, "
