@@ -1,16 +1,18 @@
-from django.db import IntegrityError
+from django.db import IntegrityError, OperationalError
 from ninja import File, Router, UploadedFile
 
 from parsing.report import UnknownReportError, parse_text
 
 from .. import pending
 from ..contract import ApiError, envelope
+from ..db import is_lock_contention
 from ..importer import REPORTED, import_report
 from ..limits import MAX_UPLOAD_BYTES, MAX_UPLOAD_MEGABYTES
 from ..params import LIMIT_QUERY, NO_VALUE, OFFSET_QUERY, IntParam, NoQuery, validate_pagination
 from ..queries import imports_data, optional_timestamp
 from ..schemas import ImportResultOut, ImportsOut
 
+CONFLICT_MESSAGE = "Another import landed at the same time; retry to merge the file."
 UNREADABLE_MESSAGE = "That file does not look like an OMRON connect CSV export."
 NO_ROWS_MESSAGE = "CSV export contains no importable rows"
 STORE_FAILED_MESSAGE = "The upload could not be stored. Try again."
@@ -57,12 +59,16 @@ def import_csv(
     try:
         staged = pending.save(import_id, csv_file.name, content)
         report = import_report(request.auth, staged)
+    except UnknownReportError as exc:
+        raise ApiError(422, "validation_error", UNREADABLE_MESSAGE) from exc
+    except OperationalError as exc:
+        if not is_lock_contention(exc):
+            raise
+        raise ApiError(409, "conflict", CONFLICT_MESSAGE) from exc
     except (OSError, ValueError) as exc:
         raise ApiError(500, "internal_error", STORE_FAILED_MESSAGE) from exc
     except IntegrityError as exc:
-        raise ApiError(
-            409, "conflict", "Another import landed at the same time; retry to merge the file."
-        ) from exc
+        raise ApiError(409, "conflict", CONFLICT_MESSAGE) from exc
     finally:
         pending.discard(import_id)
 

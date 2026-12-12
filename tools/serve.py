@@ -103,7 +103,7 @@ def main() -> int:
         listen=listen,
         threads=threads,
         channel_timeout=CHANNEL_TIMEOUT_SECONDS,
-        max_request_body_size=MAX_REQUEST_BODY_BYTES,
+        max_request_body_size=MAX_REQUEST_BODY_BYTES + 2,
         ident="omron-data",
         **proxy_options(),
     )

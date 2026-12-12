@@ -227,9 +227,10 @@ public network as described in [Proxy headers](#proxy-headers).
 Two patterns cover the usual home lab setups. Terminate TLS at the proxy, keep the app
 unreachable from the public network except through it, and raise the proxy's body limit
 only as far as needed for the 10 MB upload limit. The application refuses a request body
-above 11 MB before reading it, and `tools/serve.py` caps what waitress will spool at
-`MAX_REQUEST_BODY_BYTES` (11 MB), so a proxy that forgets its own limit cannot fill the
-container's temporary storage.
+above 11 MB before reading it, and `tools/serve.py` caps what waitress will spool just
+above `MAX_REQUEST_BODY_BYTES`, so a proxy that forgets its own limit cannot fill the
+container's temporary storage, and the refusal is the API's own answer rather than
+waitress's plain-text one.
 
 ### A proxy container on a shared Docker network
 

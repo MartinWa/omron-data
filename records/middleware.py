@@ -1,7 +1,7 @@
 from django.conf import settings
 
 from .contract import API_PREFIX, STATUS_CODES, error_response, is_api_path
-from .limits import MAX_REQUEST_BODY_BYTES, MAX_UPLOAD_MEGABYTES
+from .limits import MAX_REQUEST_BODY_BYTES
 
 CONVERTED_STATUSES = (400, 403, 404, 405, 500)
 IMPORT_PATH = f"{API_PREFIX}imports"
@@ -50,7 +50,9 @@ class ApiResponseMiddleware:
         size = _content_length(request)
         if size > MAX_REQUEST_BODY_BYTES:
             return error_response(
-                413, "payload_too_large", f"Request body exceeds {MAX_UPLOAD_MEGABYTES} MB"
+                413,
+                "payload_too_large",
+                f"Request body exceeds {MAX_REQUEST_BODY_BYTES // (1024 * 1024)} MB",
             )
         if request.method != "GET" and not _is_import_post(request):
             return error_response(

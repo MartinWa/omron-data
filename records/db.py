@@ -70,7 +70,7 @@ def _probe_connection(database):
             del connections[probe.alias]
 
 
-def _is_lock_contention(error) -> bool:
+def is_lock_contention(error) -> bool:
     code = getattr(error.__cause__, "sqlite_errorcode", 0)
     return code & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
@@ -93,7 +93,7 @@ def _check_sqlite_write_access(probe) -> bool:
         try:
             cursor.execute("BEGIN IMMEDIATE")
         except OperationalError as error:
-            if not _is_lock_contention(error):
+            if not is_lock_contention(error):
                 raise
             logger.info("The SQLite write lock is held elsewhere; write access was not checked.")
             return False

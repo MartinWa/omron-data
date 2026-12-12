@@ -246,8 +246,7 @@ run that first stored this exact file, or `null` when this request did the work.
 token is the whole authentication: no session cookie and no CSRF token is involved, so any
 HTTP client can post.
 
-The file is capped at 10 MB, and the whole body is capped at 11 MB, so the multipart
-envelope is not free: a file that just fits the web UI's 10 MB limit may be rejected here.
+The file is capped at 10 MB and the whole body at 11 MB.
 A non-empty body that is not `multipart/form-data` is `415 unsupported_media_type`; a
 malformed multipart body, such as a `Content-Type` without a boundary, is `400
 bad_request`; a form field too large to hold in memory is `413 payload_too_large`, so send

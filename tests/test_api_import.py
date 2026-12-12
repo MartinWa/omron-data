@@ -1,7 +1,8 @@
+import sqlite3
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError
+from django.db import IntegrityError, OperationalError
 from django.test import Client
 
 from records.limits import MAX_REQUEST_BODY_BYTES
@@ -176,9 +177,31 @@ def test_import_reports_a_concurrent_import_as_a_conflict(auth):
     assert "retry" in body["error"]["message"].lower()
 
 
-def test_import_leaves_no_staged_file_behind(auth):
+def locked_error(error_code=None):
+    cause = sqlite3.OperationalError("database is locked")
+    if error_code is not None:
+        cause.sqlite_errorcode = error_code
+    error = OperationalError("database is locked")
+    error.__cause__ = cause
+    return error
+
+
+def test_import_reports_a_lock_wait_as_a_conflict(auth):
+    with mock.patch(
+        "records.routers.imports.import_report", side_effect=locked_error(sqlite3.SQLITE_BUSY)
+    ):
+        assert_error(upload(auth, NEW_CSV), 409, "conflict")
+
+
+def test_import_reports_another_database_error_as_internal(auth):
+    with mock.patch("records.routers.imports.import_report", side_effect=locked_error()):
+        assert_error(upload(auth, NEW_CSV), 500, "internal_error")
+
+
+def test_import_leaves_no_staged_file_behind(auth, monkeypatch, tmp_path):
     from records import pending
 
+    monkeypatch.setattr(pending, "pending_base", lambda: tmp_path)
     upload(auth, NEW_CSV)
 
     assert not list(pending.pending_root().glob("*/omron.csv"))
